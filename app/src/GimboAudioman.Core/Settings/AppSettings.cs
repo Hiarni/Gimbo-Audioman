@@ -68,6 +68,10 @@ public sealed class AppSettings
     public int Parallel { get; set; } = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
 
     public string RenamePattern { get; set; } = Renamer.DefaultPattern;
+    /// <summary>Eigene Vorlagen (die mitgelieferten stehen in Renamer.BuiltInTemplates).</summary>
+    public List<RenameTemplate> RenameTemplates { get; set; } = [];
+    public RenameMode RenameMode { get; set; } = RenameMode.InPlace;
+    public string RenameTargetFolder { get; set; } = "";
     /// <summary>Aus: nur Dateinamen ändern, jede Datei bleibt in ihrem Ordner. An: Ordner nach dem Muster anlegen.</summary>
     public bool RenameFolders { get; set; }
 
@@ -102,6 +106,8 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(RenamePattern) || RenamePattern == Renamer.OldDefaultPattern) RenamePattern = Renamer.DefaultPattern;
         if (!Enum.IsDefined(Target)) Target = ConvertTarget.Opus;
         if (!Enum.IsDefined(OutputMode)) OutputMode = OutputMode.SubFolder;
+        if (!Enum.IsDefined(RenameMode)) RenameMode = RenameMode.InPlace;
+        RenameTemplates = RenameTemplates.Where(t => !string.IsNullOrWhiteSpace(t.Name) && !string.IsNullOrWhiteSpace(t.Pattern)).ToList();
         if (!Enum.IsDefined(Updates)) Updates = UpdateMode.Notify;
     }
 }

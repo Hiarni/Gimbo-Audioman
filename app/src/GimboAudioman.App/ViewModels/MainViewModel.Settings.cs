@@ -40,6 +40,7 @@ public sealed partial class MainViewModel
     public static List<Choice> OutputChoices { get; } =
         [new(L.T("Neben der Quelle, Unterordner je Format", "Next to the source, subfolder per format"), (int)OutputMode.SubFolder),
          new(L.T("Neben der Quelle", "Next to the source"), (int)OutputMode.SameFolder),
+         new(L.T("Quelle ersetzen (alte Datei in den Papierkorb)", "Replace the source (old file to the recycle bin)"), (int)OutputMode.Replace),
          new(L.T("Eigener Ordner (gleiche Ordnerstruktur)", "Own folder (same folder structure)"), (int)OutputMode.Folder)];
 
     public int LanguageValue
@@ -83,7 +84,11 @@ public sealed partial class MainViewModel
     public int OutputValue
     {
         get => (int)Settings.OutputMode;
-        set => Set(() => Settings.OutputMode = (OutputMode)value, nameof(IsOwnFolder));
+        set
+        {
+            Set(() => Settings.OutputMode = (OutputMode)value, nameof(IsOwnFolder), nameof(OutputValue));
+            if (IsOwnFolder && Settings.OutputFolder.Length == 0) PickOutputFolder();
+        }
     }
 
     public bool IsOwnFolder => Settings.OutputMode == OutputMode.Folder;
@@ -129,6 +134,8 @@ public sealed partial class MainViewModel
     private void PickOutputFolder()
     {
         var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Zielordner für umgewandelte Dateien", "Target folder for converted files") };
+        if (App.Demo is not null) return;
+        if (Settings.OutputFolder.Length > 0 && Directory.Exists(Settings.OutputFolder)) dlg.InitialDirectory = Settings.OutputFolder;
         if (dlg.ShowDialog() != true) return;
         OutputFolder = dlg.FolderName;
         OnPropertyChanged(nameof(OutputFolder));

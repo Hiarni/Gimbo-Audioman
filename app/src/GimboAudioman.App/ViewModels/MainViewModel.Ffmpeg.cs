@@ -216,7 +216,14 @@ public sealed partial class MainViewModel
         try
         {
             using var http = FfmpegSetup.CreateClient(App.VersionText);
-            var folder = await FfmpegSetup.InstallAsync(http, _ffmpegOffer, Store.FfmpegUpdateFolder, new Progress<double>(p => FfmpegProgress = p * 100));
+            var eta = new Eta();
+            var version = _ffmpegOffer.Version;
+            var folder = await FfmpegSetup.InstallAsync(http, _ffmpegOffer, Store.FfmpegUpdateFolder, new Progress<double>(p =>
+            {
+                FfmpegProgress = p * 100;
+                // bis 90 % Download, danach Prüfsumme, Entpacken und Probelauf
+                FfmpegUpdateText = (p < 0.9 ? L.T($"Lade ffmpeg {version} · ", $"Downloading ffmpeg {version} · ") : L.T("Prüfe und entpacke · ", "Checking and unpacking · ")) + eta.Text(p);
+            }));
             Settings.FfmpegPreviousDir = Settings.FfmpegUpdateDir;
             Settings.FfmpegUpdateDir = folder;
             SaveSettings();

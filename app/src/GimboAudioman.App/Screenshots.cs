@@ -55,6 +55,17 @@ public static class Screenshots
 
                 window.NavigateTo(typeof(ConvertPage));
                 await Save(window, folder, "konvertieren" + suffix);
+                // laufendes Umwandeln nur zum Prüfen der Fortschrittsanzeige (nicht in der README)
+                var work = vm.ConvertRows.Where(r => r.Track.IsChecked && r.Plan.Action != Core.Audio.ConvertAction.Skip).ToList();
+                for (var i = 0; i < work.Count; i++) (work[i].State, work[i].Tone) = i < 3 ? ("−38 %", "Ok") : i < 5 ? (L.T("läuft …", "running …"), "Info") : (work[i].State, work[i].Tone);
+                vm.Converting = true;
+                vm.Progress = 0.42;
+                vm.ProgressText = L.T($"3 von {work.Count} Dateien fertig · Musik 12:31 von 29:48 · ", $"3 of {work.Count} files done · music 12:31 of 29:48 · ")
+                                  + new Eta(DateTime.Now.AddSeconds(-84)).Text(0.42) + L.T(" · 8,9× Echtzeit", " · 8.9× real time");
+                vm.ProgressDetail = L.T("Gerade: ", "Now: ") + string.Join(", ", work.Skip(3).Take(2).Select(r => r.Name));
+                await Save(window, folder, "konvertieren-laeuft" + suffix);
+                vm.Converting = false;
+                vm.RefreshConvert();
 
                 window.NavigateTo(typeof(SettingsPage));
                 await Save(window, folder, "einstellungen" + suffix);

@@ -131,13 +131,45 @@ public sealed class RenameTests : IDisposable
     }
 
     [Fact]
+    public void Copy_into_a_target_folder_keeps_sources_and_undo_deletes_the_copies()
+    {
+        var src = Path.Combine(_dir, "quelle");
+        var dst = Path.Combine(_dir, "ziel");
+        Directory.CreateDirectory(src);
+        var a = Path.Combine(src, "a.flac");
+        File.WriteAllText(a, "a");
+        File.WriteAllText(Path.Combine(src, "cover.jpg"), "img");
+        var plan = Renamer.Plan([T(a, "Eins", "Band", "Platte", 1)], src, Renamer.DefaultPattern, targetDir: dst);
+        Assert.Equal(Path.Combine(dst, "Band", "Platte", "01 - Eins.flac"), plan[0].New);
+        // ohne Ordner: alle Dateien direkt in den Zielordner
+        Assert.Equal(Path.Combine(dst, "01 - Eins.flac"), Renamer.Plan([T(a, "Eins", "Band", "Platte", 1)], src, Renamer.DefaultPattern, folders: false, targetDir: dst)[0].New);
+        var errors = new List<string>();
+
+        var moves = Renamer.Apply(plan, src, errors, copy: true);
+
+        Assert.Empty(errors);
+        Assert.True(File.Exists(a));
+        Assert.True(File.Exists(Path.Combine(dst, "Band", "Platte", "cover.jpg")));
+        Assert.Equal(2, Renamer.Undo(moves, dst, errors, copy: true));
+        Assert.Empty(errors);
+        Assert.True(File.Exists(a) && File.Exists(Path.Combine(src, "cover.jpg")));
+        Assert.False(Directory.Exists(Path.Combine(dst, "Band")));
+    }
+
+    [Fact]
+    public void Built_in_templates_are_valid_patterns()
+    {
+        foreach (var t in Renamer.BuiltInTemplates)
+            Assert.False(string.IsNullOrWhiteSpace(Renamer.Format(t.Pattern, T(@"C:\x\a.mp3", "Titel", "Band", "Album", 3))), t.Name);
+    }
+
+    [Fact]
     public void Journal_round_trips()
     {
         var file = Path.Combine(_dir, "j.json");
-        Renamer.SaveJournal(file, _dir, [new RenameMove("a", "b")]);
+        Renamer.SaveJournal(file, new Renamer.Journal(_dir, [new RenameMove("a", "b")], @"D:\Ziel", Copy: true));
         var j = Renamer.LoadJournal(file);
         Assert.NotNull(j);
-        Assert.Equal(_dir, j.Value.Root);
-        Assert.Equal("b", j.Value.Moves[0].To);
+        Assert.Equal((_dir, "b", @"D:\Ziel", true), (j.Root, j.Moves[0].To, j.CleanRoot, j.Copy));
     }
 }

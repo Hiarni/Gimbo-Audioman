@@ -1,5 +1,6 @@
 using GimboAudioman.Core.Audio;
 using GimboAudioman.Core.Media;
+using GimboAudioman.Core.Util;
 
 namespace GimboAudioman.Core.Tests;
 
@@ -78,5 +79,22 @@ public sealed class FfmpegSetupTests
         Assert.Null(FfmpegSetup.ParseMirror(Json("ffmpeg-8.0.1-full_build-shared.zip", "sha256:" + sha, pre: true)));
         Assert.True(FfmpegSetup.IsNewer(ok!, "8.0-full_build"));
         Assert.False(FfmpegSetup.IsNewer(ok!, "8.0.1-full_build-shared"));
+    }
+}
+
+public sealed class EtaTests
+{
+    [Fact]
+    public void Remaining_time_and_end_follow_the_done_share()
+    {
+        var start = new DateTime(2026, 12, 13, 14, 0, 0);
+        var eta = new Eta(start);
+        var now = start.AddMinutes(1);
+        Assert.Equal(TimeSpan.FromMinutes(3), eta.Remaining(0.25, now));
+        Assert.Null(eta.Remaining(0.01, now));
+        Assert.Null(eta.Remaining(0.5, start.AddSeconds(1)));
+        Assert.Contains("14:04", eta.Text(0.25, now));
+        Assert.Equal("1:02:03", Eta.Clock(new TimeSpan(1, 2, 3)));
+        Assert.Equal("2:05", Eta.Clock(TimeSpan.FromSeconds(125)));
     }
 }

@@ -281,13 +281,13 @@ public sealed partial class MainViewModel
             }
             if (images.Count == 0)
             {
-                Show(L.T("Kein Cover gefunden (Cover Art Archive und Deezer). Album und Interpret prüfen oder ein Bild wählen.", "No cover found (Cover Art Archive and Deezer). Check album and artist or choose an image."), InfoBarSeverity.Warning);
+                Show(L.T("Kein Cover gefunden (Cover Art Archive, iTunes und Deezer). Album und Interpret prüfen oder ein Bild wählen.", "No cover found (Cover Art Archive, iTunes and Deezer). Check album and artist or choose an image."), InfoBarSeverity.Warning);
                 return;
             }
             var groups = Selected.GroupBy(r => Key(r.Info)).Count();
             Online = false;
             await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),
-                L.T($"Cover Art Archive (MusicBrainz) oder Deezer · {images.Count} von {groups} Alben gefunden.", $"Cover Art Archive (MusicBrainz) or Deezer · {images.Count} of {groups} albums found."),
+                L.T($"Cover Art Archive (MusicBrainz), iTunes oder Deezer · {images.Count} von {groups} Alben gefunden.", $"Cover Art Archive (MusicBrainz), iTunes or Deezer · {images.Count} of {groups} albums found."),
                 Selected.Where(r => images.ContainsKey(Key(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[Key(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
                 images.Count < groups ? L.T("Für die übrigen Alben gab es kein Bild; sie bleiben, wie sie sind.", "There was no image for the other albums; they stay as they are.") : null);
         }
@@ -309,30 +309,41 @@ public sealed partial class MainViewModel
         var artist = FAlbumArtist.Text.Length > 0 ? FAlbumArtist.Text : FArtist.Text.Length > 0 ? FArtist.Text : guess.Artist;
         var album = FAlbum.Text;
         var title = FTitle.Text.Length > 0 ? FTitle.Text : guess.Title;
-        // Erst MusicBrainz, dahinter Deezer (kennt viele Singles und Sampler, die MusicBrainz fehlen)
-        await SearchAsync(album.Length > 0
-            ? async ct => [.. await MbOrNothing(new MusicBrainz(Web).SearchReleasesAsync(artist, album, Selected.Count, ct)), .. await new Deezer(Web).SearchAlbumsAsync(artist, album, ct)]
-            : async ct => [.. await MbOrNothing(new MusicBrainz(Web).SearchRecordingsAsync(artist, title, ct)),
-                           .. (await new Deezer(Web).SearchTracksAsync(artist, title, ct)).DistinctBy(t => t.AlbumId)
-                               .Select(t => new ReleaseHit(Deezer.Prefix + t.AlbumId, t.Album, t.Artist, "", "", 0, "Deezer", 0) { Cover = t.Cover })]);
+        // Alle drei Quellen zugleich; was ausgelastet ist, fehlt nur in der Liste. Beste Treffer zuerst.
+        static List<ReleaseHit> Hits(List<OnlineTrack> tracks) => tracks.DistinctBy(t => t.AlbumId)
+            .Select(t => new ReleaseHit(t.AlbumId, t.Album, t.Artist, "", "", 0, Lookup.SourceOf(t.AlbumId), 0) { Cover = t.Cover }).ToList();
+        await SearchAsync(async ct =>
+        {
+            var parts = await Task.WhenAll(album.Length > 0
+                ? [OrNothing("MusicBrainz", new MusicBrainz(Web).SearchReleasesAsync(artist, album, Selected.Count, ct)),
+                   OrNothing("iTunes", new ITunes(Web).SearchAlbumsAsync(artist, album, ct)),
+                   OrNothing("Deezer", new Deezer(Web).SearchAlbumsAsync(artist, album, ct))]
+                : new[]
+                  {
+                      OrNothing("MusicBrainz", new MusicBrainz(Web).SearchRecordingsAsync(artist, title, ct)),
+                      OrNothing("iTunes", Task.Run(async () => Hits(await new ITunes(Web).SearchTracksAsync(artist, title, ct)), ct)),
+                      OrNothing("Deezer", Task.Run(async () => Hits(await new Deezer(Web).SearchTracksAsync(artist, title, ct)), ct)),
+                  });
+            var down = parts.Where(p => p.Down is not null).Select(p => p.Down!).ToList();
+            if (down.Count > 0)
+                Show(L.T($"Nicht erreichbar oder ausgelastet: {string.Join(", ", down)}. Gezeigt wird, was die anderen Quellen fanden.",
+                         $"Not reachable or busy: {string.Join(", ", down)}. Showing what the other sources found."), InfoBarSeverity.Warning);
+            return parts.SelectMany(p => p.Hits).OrderByDescending(h => h.Score).ToList();
+        });
     }
 
-    /// <summary>MusicBrainz ausgelastet (503) oder weg: ohne seine Treffer weiter, Deezer sucht trotzdem.</summary>
-    private async Task<List<ReleaseHit>> MbOrNothing(Task<List<ReleaseHit>> mb)
+    /// <summary>Eine Quelle ausgelastet (503, 429) oder weg: ohne ihre Treffer weiter.</summary>
+    private static async Task<(List<ReleaseHit> Hits, string? Down)> OrNothing(string source, Task<List<ReleaseHit>> search)
     {
-        try { return await mb; }
-        catch (HttpRequestException)
-        {
-            Show(L.T("MusicBrainz ist gerade ausgelastet, gezeigt werden nur Treffer von Deezer.", "MusicBrainz is busy right now, only Deezer results are shown."), InfoBarSeverity.Warning);
-            return [];
-        }
+        try { return (await search, null); }
+        catch (HttpRequestException) { return ([], source); }
     }
 
     private async Task SearchAsync(Func<CancellationToken, Task<List<ReleaseHit>>> search)
     {
         Online = true;
         Hits.Clear();
-        HitsText = L.T("Suche bei MusicBrainz und Deezer …", "Searching MusicBrainz and Deezer …");
+        HitsText = L.T("Suche bei MusicBrainz, iTunes und Deezer …", "Searching MusicBrainz, iTunes and Deezer …");
         try
         {
             var hits = await search(CancellationToken.None);
@@ -374,7 +385,7 @@ public sealed partial class MainViewModel
                 catch (HttpRequestException) { }
             }
             var missing = Selected.Where(r => !match.ContainsKey(r.Info)).Select(r => r.FileName).ToList();
-            var source = release.FromDeezer ? "Deezer" : "MusicBrainz";
+            var source = release.Source;
             var details = string.Join(" · ", new[] { source, release.Artist, release.Year > 0 ? release.Year.ToString() : "", L.T($"{release.Tracks.Count} Titel", $"{release.Tracks.Count} tracks") }.Where(x => x.Length > 0));
             Online = false;
             await ReviewAndWriteAsync(L.T($"„{release.Title}“ übernehmen", $"Apply “{release.Title}”"),

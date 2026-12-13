@@ -3,8 +3,8 @@ using System.Text.Json;
 
 namespace GimboAudioman.Core.Online;
 
-/// <summary>Ein Titel aus der Deezer-Suche.</summary>
-public sealed record DeezerTrack(long Id, string Title, string Artist, long AlbumId, string Album, string Cover);
+/// <summary>Ein Titel aus der Suche von Deezer oder iTunes; Kennungen mit Vorsilbe („dz:“, „it:“).</summary>
+public sealed record OnlineTrack(string Id, string Title, string Artist, string AlbumId, string Album, string Cover);
 
 /// <summary>
 /// Deezer als zweite Quelle (frei, ohne Konto und Schlüssel): kennt viele Singles, Sampler und neuere Titel, die MusicBrainz
@@ -51,19 +51,31 @@ public sealed class Deezer(HttpClient http)
 
     private static string Q(string field, string value) => string.IsNullOrWhiteSpace(value) ? "" : $"{field}:\"{value.Replace("\"", "")}\" ";
 
-    public async Task<List<DeezerTrack>> SearchTracksAsync(string artist, string title, CancellationToken ct = default)
+    /// <summary>
+    /// Erst mit Feldern (artist:"…" track:"…"), ohne Treffer die freie Suche „Interpret Titel“: Deezers Feldsuche liefert zeitweise
+    /// gar nichts (Dezember 2026: artist:"…" immer 0). Was passt, entscheidet danach die eigene Ähnlichkeitsprüfung.
+    /// </summary>
+    private async Task<JsonDocument> SearchAsync(string path, string strict, string loose, CancellationToken ct)
+    {
+        var doc = await GetAsync($"{path}?limit=25&q=" + Uri.EscapeDataString(strict.Trim()), ct).ConfigureAwait(false);
+        if (doc.RootElement.TryGetProperty("data", out var d) && d.GetArrayLength() > 0 || string.IsNullOrWhiteSpace(loose)) return doc;
+        doc.Dispose();
+        return await GetAsync($"{path}?limit=25&q=" + Uri.EscapeDataString(loose.Trim()), ct).ConfigureAwait(false);
+    }
+
+    public async Task<List<OnlineTrack>> SearchTracksAsync(string artist, string title, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(title)) return [];
-        using var doc = await GetAsync("search?limit=15&q=" + Uri.EscapeDataString((Q("artist", artist) + Q("track", title)).Trim()), ct).ConfigureAwait(false);
+        using var doc = await SearchAsync("search", Q("artist", artist) + Q("track", title), $"{artist} {title}", ct).ConfigureAwait(false);
         return ParseTracks(doc.RootElement);
     }
 
-    public static List<DeezerTrack> ParseTracks(JsonElement root) =>
+    public static List<OnlineTrack> ParseTracks(JsonElement root) =>
         root.TryGetProperty("data", out var data)
             ? data.EnumerateArray().Select(t =>
             {
                 var album = Obj(t, "album");
-                return new DeezerTrack(Long(t, "id"), Str(t, "title"), Str(Obj(t, "artist"), "name"), Long(album, "id"), Str(album, "title"), Str(album, "cover_xl"));
+                return new OnlineTrack(Prefix + Long(t, "id"), Str(t, "title"), Str(Obj(t, "artist"), "name"), Prefix + Long(album, "id"), Str(album, "title"), Str(album, "cover_xl"));
             }).ToList()
             : [];
 
@@ -71,8 +83,8 @@ public sealed class Deezer(HttpClient http)
     public async Task<List<ReleaseHit>> SearchAlbumsAsync(string artist, string album, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(album)) return [];
-        using var doc = await GetAsync("search/album?limit=15&q=" + Uri.EscapeDataString((Q("artist", artist) + Q("album", album)).Trim()), ct).ConfigureAwait(false);
-        return ParseAlbumHits(doc.RootElement, artist, album);
+        using var doc = await SearchAsync("search/album", Q("artist", artist) + Q("album", album), $"{artist} {album}", ct).ConfigureAwait(false);
+        return ParseAlbumHits(doc.RootElement, artist, album).OrderByDescending(h => h.Score).ToList();
     }
 
     public static List<ReleaseHit> ParseAlbumHits(JsonElement root, string artist, string album) =>

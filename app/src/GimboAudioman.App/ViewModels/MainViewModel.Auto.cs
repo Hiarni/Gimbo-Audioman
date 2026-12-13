@@ -10,7 +10,7 @@ namespace GimboAudioman.App.ViewModels;
 
 /// <summary>
 /// Automatisch taggen (Regeln in <see cref="Core.Online.AutoTag"/>): Alben als Ganzes, Titel ohne Album einzeln,
-/// erst MusicBrainz, dann Deezer. Nur eindeutige Treffer werden geschrieben; vollständige Dateien bleiben unberührt.
+/// erst MusicBrainz, dann iTunes, dann Deezer. Nur eindeutige Treffer werden geschrieben; vollständige Dateien bleiben unberührt.
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -65,7 +65,13 @@ public sealed partial class MainViewModel
         var n = new Tally();
         var step = 0;
         var stopped = "";
-        void Progress(string what) => Show(L.T($"Suche online ({++step} von {steps}): ", $"Searching online ({step} of {steps}): ") + what, InfoBarSeverity.Informational, sticky: true);
+        var eta = new Eta();
+        void Progress(string what)
+        {
+            step++;
+            Show(L.T($"Suche online: {step} von {steps} · ", $"Searching online: {step} of {steps} · ") + eta.Text((double)(step - 1) / steps)
+                 + L.T($"\nGerade: {what}", $"\nNow: {what}"), InfoBarSeverity.Informational, sticky: true);
+        }
         try
         {
             foreach (var album in albums)
@@ -101,7 +107,7 @@ public sealed partial class MainViewModel
                                  $"Not found clearly, stay unchanged (by hand with “Find album”): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}") : null);
     }
 
-    private static string Src(Release r) => r.FromDeezer ? "Deezer" : "MusicBrainz";
+    private static string Src(Release r) => r.Source;
 
     private async Task AutoAlbumAsync(List<TrackInfo> album, Dictionary<string, TrackRow> rowOf, Tally n, CancellationToken ct)
     {

@@ -12,6 +12,27 @@
 
 </div>
 
+## 0.1.3
+
+- Dritte Quelle für Tags und Cover: die iTunes-Suche von Apple (kostenlos, ohne Konto), mit sauberen Daten der Plattenfirmen und Covern bis 3000 px; „Album suchen“ fragt MusicBrainz, iTunes und Deezer zugleich, automatisches Taggen nimmt sie der Reihe nach
+- Umbenennen mit Vorlagen: sechs mitgelieferte (etwa „Flach für USB-Stick und Auto“ oder „Nach Genre“) und eigene, die sich speichern, ändern, umbenennen und löschen lassen
+- Ziel überall frei wählbar: Umbenennen im Quellordner oder in einen Zielordner verschieben bzw. kopieren; Konvertieren mit Zielwahl direkt auf der Seite und neu „Quelle ersetzen“ (die alte Datei wandert in den Papierkorb, bei Fehlern bleibt sie)
+- Ausführlicher Fortschritt beim Umwandeln: Stand, Musikdauer, Prozent, vergangene Zeit, Restzeit, Uhrzeit des Endes, Tempo und welche Dateien gerade laufen, dazu in der Taskleiste; automatisches Taggen und ffmpeg-Update zeigen ebenfalls Restzeit und Ende
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Online--Suche-0EA5E9?style=flat-square" alt="Online-Suche"></picture> | Die Online-Suche fand nichts mehr: Deezers Feldsuche liefert zurzeit keine Treffer; jetzt springt die freie Suche ein, Treffer werden nach Passgenauigkeit sortiert |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-0EA5E9?style=flat-square" alt="Online-Suche"></picture> | War MusicBrainz ausgelastet, wartete jedes Album erneut; jetzt pausiert MusicBrainz zwei Minuten und die anderen Quellen übernehmen sofort |
+| <picture><img src="https://img.shields.io/badge/Darstellung-F59E0B?style=flat-square" alt="Darstellung"></picture> | Bei kleinem Fenster drückten die Einstellungen die Dateiliste beim Umbenennen und Konvertieren auf null; jetzt scrollt die Seite und die Liste behält Platz |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Der Knopf „Neu suchen“ im Reiter ffmpeg hing schief neben der Überschrift; jetzt eine eigene Zeile mit Erklärung |
+
+</details>
+
 ## 0.1.2
 
 - Erst prüfen, dann schreiben: Speichern, „Übernehmen“, Cover holen, eigenes Bild, Cover entfernen und automatisches Taggen zeigen vorher je Datei jedes Feld bisher → neu (Cover als Bild), jede Änderung einzeln abwählbar; danach eine Meldung mit der Zahl der Änderungen

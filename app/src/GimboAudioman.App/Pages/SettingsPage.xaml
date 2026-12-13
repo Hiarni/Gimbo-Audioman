@@ -134,10 +134,12 @@
                             </c:SettingCard>
                         </c:SettingGroup>
 
-                        <DockPanel Margin="0,0,0,0">
-                            <ui:Button Margin="0,18,0,0" Padding="8,4" VerticalAlignment="Bottom" DockPanel.Dock="Right" Command="{Binding RescanFfmpegCommand}" Content="{l:T 'Neu suchen', 'Search again'}" Icon="{ui:SymbolIcon ArrowClockwise24}" />
-                            <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Gefunden auf diesem PC', 'Found on this PC'}" />
-                        </DockPanel>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Gefunden auf diesem PC', 'Found on this PC'}" />
+                        <c:SettingGroup Margin="0,0,0,6">
+                            <c:SettingCard Header="{l:T 'Auf diesem PC suchen', 'Search this PC'}" Description="{l:T 'Sucht ffmpeg in winget, PATH, FFMPEG_DIR, C:\\ffmpeg und Programme und prüft, ob es Opus, AAC, MP3 und FLAC kann.', 'Looks for ffmpeg in winget, PATH, FFMPEG_DIR, C:\\ffmpeg and Program Files and checks that it can do Opus, AAC, MP3 and FLAC.'}" Icon="Search24">
+                                <ui:Button Command="{Binding RescanFfmpegCommand}" Content="{l:T 'Neu suchen', 'Search again'}" Icon="{ui:SymbolIcon ArrowClockwise24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
                         <!-- eigene Kästen je Fund: SettingGroup gliedert nur feste Zeilen, keine gebundene Liste -->
                         <ItemsControl ItemsSource="{Binding FfmpegRows}">
                                 <ItemsControl.ItemTemplate>
@@ -160,7 +162,7 @@
                         <c:SettingGroup>
                             <c:SettingCard Header="{l:T 'Neuere Fassung', 'Newer version'}" Description="{Binding FfmpegUpdateText}" Icon="ArrowDownload24">
                                 <StackPanel Orientation="Horizontal">
-                                    <ui:Button Margin="0,0,8,0" Command="{Binding CheckFfmpegUpdateCommand}" Content="{l:T 'Suchen', 'Check'}" Icon="{ui:SymbolIcon ArrowSync24}" />
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding CheckFfmpegUpdateCommand}" Content="{l:T 'Nach Update suchen', 'Check for update'}" Icon="{ui:SymbolIcon ArrowSync24}" />
                                     <ui:Button Appearance="Primary" Command="{Binding InstallFfmpegUpdateCommand}" Content="{l:T 'Aktualisieren', 'Update'}" Icon="{ui:SymbolIcon ArrowDownload24}" Visibility="{Binding FfmpegUpdateReady, Converter={StaticResource Vis}}" />
                                 </StackPanel>
                             </c:SettingCard>
@@ -181,7 +183,7 @@
                     <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Tags und Cover', 'Tags and covers'}" />
                         <c:SettingGroup>
-                            <c:SettingCard Header="{l:T 'Nach dem Laden automatisch taggen', 'Tag automatically after loading'}" Description="{l:T 'Wie der Knopf „Automatisch taggen“ in der Bibliothek: sucht Alben und einzelne Titel bei MusicBrainz und Deezer und übernimmt nur eindeutige Treffer. Vollständige Dateien bleiben unberührt, unsichere für „Album suchen“.', 'Like the “Tag automatically” button in the library: looks up albums and single tracks on MusicBrainz and Deezer and applies only clear matches. Complete files are left alone, uncertain ones for “Find album”.'}" Icon="Wand24">
+                            <c:SettingCard Header="{l:T 'Nach dem Laden automatisch taggen', 'Tag automatically after loading'}" Description="{l:T 'Wie der Knopf „Automatisch taggen“ in der Bibliothek: sucht Alben und einzelne Titel bei MusicBrainz, iTunes und Deezer und übernimmt nur eindeutige Treffer. Vollständige Dateien bleiben unberührt, unsichere für „Album suchen“.', 'Like the “Tag automatically” button in the library: looks up albums and single tracks on MusicBrainz, iTunes and Deezer and applies only clear matches. Complete files are left alone, uncertain ones for “Find album”.'}" Icon="Wand24">
                                 <ui:ToggleSwitch IsChecked="{Binding AutoTagOnLoad}" />
                             </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Cover automatisch einbetten', 'Embed covers automatically'}" Description="{l:T 'Beim automatischen Taggen das Titelbild mitnehmen, wenn eine Datei noch keins hat.', 'Take the front cover along when tagging automatically, if a file has none yet.'}" Icon="ImageAdd24">
@@ -192,7 +194,7 @@
                             </c:SettingCard>
                         </c:SettingGroup>
                         <Border Margin="0,16,0,0" Padding="16,12" Style="{StaticResource Card}">
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'Tags kommen von MusicBrainz, Cover vom Cover Art Archive; was dort fehlt (viele Singles und Sampler), von Deezer. Alle drei sind kostenlos und brauchen kein Konto. Gesendet werden nur Album, Interpret, Titel und Titelanzahl der Suche, keine Dateien.', 'Tags come from MusicBrainz, covers from the Cover Art Archive; what is missing there (many singles and compilations) from Deezer. All three are free and need no account. Only album, artist, title and track count of the search are sent, no files.'}" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'Tags kommen von MusicBrainz, Cover vom Cover Art Archive; was dort fehlt oder ausgelastet ist, von der iTunes-Suche (Apple) und Deezer. Alle sind kostenlos und brauchen kein Konto. Gesendet werden nur Album, Interpret, Titel und Titelanzahl der Suche, keine Dateien.', 'Tags come from MusicBrainz, covers from the Cover Art Archive; what is missing there or busy, from the iTunes search (Apple) and Deezer. All are free and need no account. Only album, artist, title and track count of the search are sent, no files.'}" />
                         </Border>
                     </StackPanel>
                 </ScrollViewer>

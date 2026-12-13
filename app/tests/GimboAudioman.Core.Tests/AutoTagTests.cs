@@ -133,8 +133,34 @@ public sealed class LookupTests
         Assert.Equal(1, Match.Same("One More Time", hit.Value.Track.Title));
         var dz = await new Deezer(http).SearchTracksAsync("Daft Punk", "One More Time");
         Assert.NotEmpty(dz);
-        var album = await new Deezer(http).GetAlbumAsync(dz[0].AlbumId.ToString());
-        Assert.Contains(album.Tracks, t => t.RecordingId == Deezer.Prefix + dz[0].Id && t.Number > 0);
+        var album = await new Deezer(http).GetAlbumAsync(dz[0].AlbumId);
+        Assert.Contains(album.Tracks, t => t.RecordingId == dz[0].Id && t.Number > 0);
         Assert.NotNull(await Lookup.DownloadAsync(http, album.Cover, 500));
+        // Deezers Feldsuche (artist:"…") findet zeitweise nichts: die freie Suche muss einspringen
+        var albums = await new Deezer(http).SearchAlbumsAsync("Klangkarussell", "Netzwerk");
+        Assert.True(albums.Count > 0 && albums[0].Score >= 90, string.Join(", ", albums.Select(h => $"{h.Title} {h.Score}")));
+        Assert.NotEmpty(await new Deezer(http).SearchTracksAsync("Klangkarussell", "Sonnentanz"));
+        // iTunes: Album samt Titeln, Nummern und Cover
+        var it = await new ITunes(http).SearchAlbumsAsync("Daft Punk", "Discovery");
+        Assert.True(it.Count > 0 && it[0].Score >= 90, string.Join(", ", it.Select(h => $"{h.Title} {h.Score}")));
+        var itAlbum = await Lookup.GetReleaseAsync(http, it[0].Id);
+        Assert.Equal("iTunes", itAlbum.Source);
+        Assert.Contains(itAlbum.Tracks, t => t.Number == 1 && Match.Same("One More Time", t.Title) == 1);
+        Assert.NotNull(await Lookup.DownloadAsync(http, itAlbum.Cover, 1200));
+    }
+
+    [Fact]
+    public void ITunes_album_lookup_is_parsed()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            {"results":[{"wrapperType":"collection","collectionId":5,"collectionName":"Netzwerk - Single","artistName":"Klangkarussell","releaseDate":"2014-05-02T07:00:00Z","primaryGenreName":"Dance","artworkUrl100":"https://x/a/100x100bb.jpg"},
+                        {"wrapperType":"track","trackId":9,"trackName":"B","artistName":"K","trackNumber":2,"discNumber":1,"trackTimeMillis":1000},
+                        {"wrapperType":"track","trackId":8,"trackName":"A","artistName":"K","trackNumber":1,"discNumber":1,"trackTimeMillis":2000}]}
+            """);
+        var r = ITunes.ParseAlbum(doc.RootElement);
+        Assert.Equal(("it:5", "Netzwerk", 2014u, "Dance", "https://x/a/1000x1000bb.jpg"), (r.Id, r.Title, r.Year, r.Genre, r.Cover));
+        Assert.Equal(["it:8", "it:9"], r.Tracks.Select(t => t.RecordingId));
+        Assert.False(r.FromMusicBrainz);
+        Assert.Equal("https://x/a/1200x1200bb.jpg", Deezer.CoverUrl(r.Cover, 1200));
     }
 }

@@ -13,6 +13,9 @@
     <Page.InputBindings>
         <KeyBinding Key="F5" Command="{Binding ConvertSource.RefreshCommand}" />
     </Page.InputBindings>
+    <!-- Fenster niedriger als die Seite braucht: die ganze Seite scrollt, die Liste behält Platz (sonst drücken die Karten sie auf null) -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <Border Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinHeight="760">
     <Grid Margin="24,16,24,20" MaxWidth="{StaticResource PageWide}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -25,7 +28,7 @@
 
         <StackPanel Margin="0,0,0,14">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Konvertieren', 'Convert'}" />
-            <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{l:T 'Wandelt in ein anderes Format um. Die Quelle bleibt erhalten, Tags und Cover kommen mit.', 'Converts to another format. The source is kept, tags and covers come along.'}" />
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{l:T 'Wandelt in ein anderes Format um, Tags und Cover kommen mit. Wohin, wählst du unten.', 'Converts to another format, tags and covers come along. Where to, you choose below.'}" />
         </StackPanel>
 
         <ui:InfoBar Grid.Row="1" Margin="0,0,0,12" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
@@ -43,9 +46,21 @@
                     <RadioButton Content="WAV" GroupName="T" IsChecked="{Binding Target, Converter={StaticResource Eq}, ConverterParameter=Wav}" Style="{StaticResource Segment}" />
                 </WrapPanel>
                 <TextBlock Margin="0,4,0,0" Text="{Binding TargetHint}" TextWrapping="Wrap" />
-                <TextBlock Margin="0,4,0,0" Style="{StaticResource Faint}" Text="{Binding OutputText}" />
+                <!-- Ziel frei wählbar: Unterordner, daneben, eigener Ordner oder Quelle ersetzen -->
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{l:T 'Ziel', 'Target'}" />
+                    <ComboBox Grid.Column="1" MinWidth="340" DisplayMemberPath="Label" SelectedValuePath="Value" AutomationProperties.Name="{l:T 'Ziel', 'Target'}" ItemsSource="{Binding OutputChoices}" SelectedValue="{Binding OutputValue}" />
+                    <ui:Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding PickOutputFolderCommand}" Content="{l:T 'Zielordner …', 'Target folder …'}" Icon="{ui:SymbolIcon FolderOpen24}" Visibility="{Binding IsOwnFolder, Converter={StaticResource Vis}}" />
+                </Grid>
+                <TextBlock Margin="0,6,0,0" Style="{StaticResource Muted}" Text="{Binding OutputText}" TextWrapping="Wrap" />
                 <ui:ToggleSwitch Margin="0,10,0,0" Content="{l:T 'Auch verlustbehaftete Quellen umwandeln (MP3, AAC …)', 'Also convert lossy sources (MP3, AAC …)'}" IsChecked="{Binding ConvertLossy}" />
-                <TextBlock Margin="0,4,0,0" Style="{StaticResource Faint}" TextWrapping="Wrap" Text="{l:T 'Für Geräte, die nur ein bestimmtes Format abspielen. Jede weitere Komprimierung kostet etwas Qualität, und WAV oder FLAC aus MP3 wird nur größer, nicht besser. Tags und Cover kommen mit; Qualität und Ziel unter Einstellungen → Konvertieren.', 'For devices that only play one format. Every extra compression costs some quality, and WAV or FLAC from MP3 only gets bigger, not better. Tags and covers come along; quality and target in Settings → Convert.'}" />
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource Faint}" TextWrapping="Wrap" Text="{l:T 'Für Geräte, die nur ein bestimmtes Format abspielen. Jede weitere Komprimierung kostet etwas Qualität, und WAV oder FLAC aus MP3 wird nur größer, nicht besser. Qualität je Format unter Einstellungen → Konvertieren.', 'For devices that only play one format. Every extra compression costs some quality, and WAV or FLAC from MP3 only gets bigger, not better. Quality per format in Settings → Convert.'}" />
             </StackPanel>
         </Border>
 
@@ -56,7 +71,7 @@
                     <CheckBox Margin="0,0,10,0" AutomationProperties.Name="{l:T 'Alle markieren', 'Mark all'}" IsChecked="{Binding ConvertSource.AllChecked}" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle markieren oder keine', 'Mark all or none'}" />
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding ConvertSource.CheckedText}" />
                     <ui:Button DockPanel.Dock="Right" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding AutoRunning, Converter={StaticResource Vis}}" />
-                    <ui:Button DockPanel.Dock="Right" Command="{Binding AutoTagSourceCommand}" CommandParameter="{Binding ConvertSource}" Content="{l:T 'Markierte automatisch taggen', 'Tag marked automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Tags und Cover der markierten Dateien bei MusicBrainz und Deezer suchen, nur eindeutige Treffer übernehmen; danach plant die Seite neu', 'Look up tags and covers of the marked files on MusicBrainz and Deezer, apply only clear matches; then the page plans again'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
+                    <ui:Button DockPanel.Dock="Right" Command="{Binding AutoTagSourceCommand}" CommandParameter="{Binding ConvertSource}" Content="{l:T 'Markierte automatisch taggen', 'Tag marked automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Tags und Cover der markierten Dateien bei MusicBrainz, iTunes und Deezer suchen, nur eindeutige Treffer übernehmen; danach plant die Seite neu', 'Look up tags and covers of the marked files on MusicBrainz, iTunes and Deezer, apply only clear matches; then the page plans again'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
                 </DockPanel>
                 <ui:ListView BorderThickness="0" ItemsSource="{Binding ConvertRows}" VirtualizingPanel.ScrollUnit="Pixel">
                     <ui:ListView.Resources>
@@ -119,20 +134,27 @@
         </Border>
 
         <Grid Grid.Row="5" Margin="0,12,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding ConvertSummary}" />
-            <StackPanel Grid.Column="1" Margin="24,0" VerticalAlignment="Center" Visibility="{Binding Converting, Converter={StaticResource Vis}}">
+            <!-- Fortschritt über die ganze Breite: Stand, Musik, Zeiten, Tempo, was gerade läuft -->
+            <StackPanel Grid.ColumnSpan="2" Margin="0,0,0,10" Visibility="{Binding Converting, Converter={StaticResource Vis}}">
                 <ProgressBar Maximum="1" Value="{Binding Progress}" />
-                <TextBlock Margin="0,2,0,0" Style="{StaticResource Faint}" Text="{Binding ProgressText}" />
+                <TextBlock Margin="0,6,0,0" Text="{Binding ProgressText}" TextWrapping="Wrap" />
+                <TextBlock Margin="0,2,0,0" Style="{StaticResource Faint}" Text="{Binding ProgressDetail}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProgressDetail}" />
             </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal">
+            <TextBlock Grid.Row="1" VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding ConvertSummary}" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal">
                 <ui:Button Margin="0,0,8,0" Command="{Binding CancelConvertCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding Converting, Converter={StaticResource Vis}}" />
                 <ui:Button Appearance="Primary" Command="{Binding StartConvertCommand}" Content="{l:T 'Starten', 'Start'}" Icon="{ui:SymbolIcon Play24}" />
             </StackPanel>
         </Grid>
     </Grid>
+    </Border>
+    </ScrollViewer>
 </Page>

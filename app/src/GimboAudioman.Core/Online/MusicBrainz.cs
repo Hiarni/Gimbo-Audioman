@@ -7,8 +7,9 @@ namespace GimboAudioman.Core.Online;
 public sealed record ReleaseHit(string Id, string Title, string Artist, string Date, string Country, int Tracks, string Format, int Score)
 {
     public string Year => Date.Length >= 4 ? Date[..4] : Date;
-    /// <summary>Bild-Adresse, wenn die Quelle sie gleich mitliefert (Deezer).</summary>
+    /// <summary>Bild-Adresse, wenn die Quelle sie gleich mitliefert (Deezer, iTunes).</summary>
     public string Cover { get; init; } = "";
+    public string Source => Lookup.SourceOf(Id);
 }
 
 public sealed record ReleaseTrack(int Disc, int Number, string Title, string Artist, TimeSpan Length, string RecordingId);
@@ -16,9 +17,10 @@ public sealed record ReleaseTrack(int Disc, int Number, string Title, string Art
 public sealed record Release(string Id, string Title, string Artist, string ArtistId, string Date, string ReleaseGroupId, string Genre, List<ReleaseTrack> Tracks, int Discs)
 {
     public uint Year => Date.Length >= 4 && uint.TryParse(Date[..4], out var y) ? y : 0;
-    /// <summary>Bild-Adresse bei Deezer; bei MusicBrainz leer (dann Cover Art Archive).</summary>
+    /// <summary>Bild-Adresse bei Deezer und iTunes; bei MusicBrainz leer (dann Cover Art Archive).</summary>
     public string Cover { get; init; } = "";
-    public bool FromDeezer => Id.StartsWith(Deezer.Prefix, StringComparison.Ordinal);
+    public string Source => Lookup.SourceOf(Id);
+    public bool FromMusicBrainz => Source == "MusicBrainz";
 }
 
 /// <summary>
@@ -40,8 +42,12 @@ public sealed class MusicBrainz(HttpClient http)
         return h;
     }
 
+    /// <summary>Nach anhaltendem 503 eine Weile gar nicht fragen: sonst wartet jedes Album erneut, bevor Deezer drankommt.</summary>
+    private static DateTime _busyUntil;
+
     private async Task<JsonDocument> GetAsync(string query, CancellationToken ct)
     {
+        if (DateTime.UtcNow < _busyUntil) throw new HttpRequestException("MusicBrainz ausgelastet (503)", null, HttpStatusCode.ServiceUnavailable);
         await Gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -52,9 +58,15 @@ public sealed class MusicBrainz(HttpClient http)
                 _last = DateTime.UtcNow;
                 using var resp = await http.GetAsync(Api + query, ct).ConfigureAwait(false);
                 // 503 = MusicBrainz gerade ausgelastet (die Grenze gilt für alle Programme zusammen): länger warten, noch einmal.
-                if (resp.StatusCode == HttpStatusCode.ServiceUnavailable && attempt < 3)
+                if (resp.StatusCode == HttpStatusCode.ServiceUnavailable)
                 {
-                    var retry = resp.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2 << attempt);
+                    if (attempt >= 3)
+                    {
+                        _busyUntil = DateTime.UtcNow.AddMinutes(2);
+                        resp.EnsureSuccessStatusCode();
+                    }
+                    // Retry-After sagt oft nur 1 s, die Last bleibt aber: mindestens 2, 4, 8 s
+                    var retry = TimeSpan.FromSeconds(Math.Max(resp.Headers.RetryAfter?.Delta?.TotalSeconds ?? 0, 2 << attempt));
                     await Task.Delay(retry > TimeSpan.FromSeconds(20) ? TimeSpan.FromSeconds(20) : retry, ct).ConfigureAwait(false);
                     continue;
                 }
@@ -270,10 +282,10 @@ public static class AlbumMatch
         DiscCount = (uint)r.Discs,
         Genre = r.Genre.Length > 0 ? r.Genre : null,
         // Kennungen nur von MusicBrainz; Deezer-Nummern gehören nicht in die MusicBrainz-Felder der Datei.
-        ReleaseId = r.FromDeezer ? null : r.Id,
-        ReleaseGroupId = r.FromDeezer ? null : r.ReleaseGroupId,
-        RecordingId = r.FromDeezer ? null : t.RecordingId,
-        ArtistId = r.FromDeezer ? null : r.ArtistId,
+        ReleaseId = r.FromMusicBrainz ? r.Id : null,
+        ReleaseGroupId = r.FromMusicBrainz ? r.ReleaseGroupId : null,
+        RecordingId = r.FromMusicBrainz ? t.RecordingId : null,
+        ArtistId = r.FromMusicBrainz ? r.ArtistId : null,
     };
 }
 

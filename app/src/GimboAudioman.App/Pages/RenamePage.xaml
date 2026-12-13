@@ -13,6 +13,9 @@
     <Page.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RenameSource.RefreshCommand}" />
     </Page.InputBindings>
+    <!-- Fenster niedriger als die Seite braucht: die ganze Seite scrollt, die Liste behält Platz (sonst drücken die Karten sie auf null) -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <Border Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinHeight="740">
     <Grid Margin="24,16,24,20" MaxWidth="{StaticResource PageWide}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -34,18 +37,35 @@
 
         <Border Grid.Row="3" Margin="0,0,0,12" Padding="16" Style="{StaticResource Card}">
             <StackPanel>
+                <!-- Vorlage: mitgelieferte und eigene; eigene lassen sich speichern, umbenennen und löschen -->
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="72" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{l:T 'Muster', 'Pattern'}" />
-                    <ui:TextBox Grid.Column="1" FontFamily="Cascadia Mono, Consolas" Text="{Binding RenamePattern, UpdateSourceTrigger=PropertyChanged, Delay=300}" />
-                    <ui:Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding ResetPatternCommand}" Icon="{ui:SymbolIcon ArrowReset24}" ToolTip="{l:T 'Standardmuster', 'Default pattern'}" />
+                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{l:T 'Vorlage', 'Template'}" />
+                    <ComboBox Grid.Column="1" AutomationProperties.Name="{l:T 'Vorlage', 'Template'}" DisplayMemberPath="Name" ItemsSource="{Binding Templates}" SelectedItem="{Binding CurrentTemplate}" />
+                    <StackPanel Grid.Column="2" Margin="8,0,0,0" Orientation="Horizontal">
+                        <ui:Button Margin="0,0,6,0" Command="{Binding SaveTemplateCommand}" Content="{l:T 'Speichern', 'Save'}" Icon="{ui:SymbolIcon Save24}" IsEnabled="{Binding CanSaveTemplate}" ToolTip="{l:T 'Das geänderte Muster in diese eigene Vorlage übernehmen', 'Put the changed pattern into this own template'}" />
+                        <ui:Button Margin="0,0,6,0" Command="{Binding SaveTemplateAsCommand}" Content="{l:T 'Als neue …', 'Save as …'}" Icon="{ui:SymbolIcon Add24}" ToolTip="{l:T 'Das aktuelle Muster als neue Vorlage speichern', 'Save the current pattern as a new template'}" />
+                        <ui:Button Margin="0,0,6,0" AutomationProperties.Name="{l:T 'Vorlage umbenennen', 'Rename template'}" Command="{Binding RenameTemplateCommand}" Icon="{ui:SymbolIcon Rename24}" IsEnabled="{Binding CurrentIsOwn}" ToolTip="{l:T 'Eigene Vorlage umbenennen', 'Rename own template'}" />
+                        <ui:Button AutomationProperties.Name="{l:T 'Vorlage löschen', 'Delete template'}" Command="{Binding DeleteTemplateCommand}" Icon="{ui:SymbolIcon Delete24}" IsEnabled="{Binding CurrentIsOwn}" ToolTip="{l:T 'Eigene Vorlage löschen (mitgelieferte bleiben)', 'Delete own template (built-in ones stay)'}" />
+                    </StackPanel>
                 </Grid>
-                <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource Ui.Error}" Text="{Binding PatternError}" Visibility="{Binding PatternError, Converter={StaticResource TextVis}}" />
-                <WrapPanel Margin="0,10,0,0">
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="72" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{l:T 'Muster', 'Pattern'}" />
+                    <ui:TextBox Grid.Column="1" AutomationProperties.Name="{l:T 'Muster', 'Pattern'}" FontFamily="Cascadia Mono, Consolas" Text="{Binding RenamePattern, UpdateSourceTrigger=PropertyChanged, Delay=300}" ToolTip="{l:T '/ trennt Ordner. Ein Teil in [eckigen Klammern] erscheint nur, wenn alle Platzhalter darin einen Wert haben, z. B. [{CD}-] nur bei mehreren CDs. Bilder wie cover.jpg ziehen mit um, leere Ordner werden gelöscht.', '/ separates folders. A part in [square brackets] only appears if all placeholders in it have a value, e.g. [{Disc}-] only for several discs. Images like cover.jpg move along, empty folders are deleted.'}" />
+                    <ui:Button Grid.Column="2" Margin="8,0,0,0" AutomationProperties.Name="{l:T 'Standardmuster', 'Default pattern'}" Command="{Binding ResetPatternCommand}" Icon="{ui:SymbolIcon ArrowReset24}" ToolTip="{l:T 'Standardmuster', 'Default pattern'}" />
+                </Grid>
+                <TextBlock Margin="72,4,0,0" Style="{StaticResource Faint}" Text="{Binding TemplateState}" />
+                <TextBlock Margin="72,4,0,0" Foreground="{DynamicResource Ui.Error}" Text="{Binding PatternError}" Visibility="{Binding PatternError, Converter={StaticResource TextVis}}" />
+                <WrapPanel Margin="72,8,0,0">
                     <WrapPanel.Resources>
                         <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
                             <Setter Property="Margin" Value="0,0,6,6" />
@@ -67,9 +87,21 @@
                     <ui:Button Content="Genre" />
                     <ui:Button Content="/" />
                 </WrapPanel>
-                <ui:ToggleSwitch Margin="0,4,0,6" Content="{l:T 'Ordner nach dem Muster anlegen', 'Create folders from the pattern'}" IsChecked="{Binding RenameFolders}" />
-                <TextBlock Margin="0,0,0,4" Style="{StaticResource Muted}" Text="{Binding RenameModeText}" TextWrapping="Wrap" />
-                <TextBlock Style="{StaticResource Faint}" TextWrapping="Wrap" Text="{l:T '/ trennt Ordner. Ein Teil in [eckigen Klammern] erscheint nur, wenn alle Platzhalter darin einen Wert haben, z. B. [{CD}-] nur bei mehreren CDs. Bilder wie cover.jpg ziehen mit um, leere Ordner werden gelöscht.', '/ separates folders. A part in [square brackets] only appears if all placeholders in it have a value, e.g. [{Disc}-] only for several discs. Images like cover.jpg move along, empty folders are deleted.'}" />
+                <!-- Ziel: im Quellordner, oder in einen frei wählbaren Ordner verschieben bzw. kopieren -->
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="72" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{l:T 'Ziel', 'Target'}" />
+                    <ComboBox Grid.Column="1" MinWidth="320" DisplayMemberPath="Label" SelectedValuePath="Value" AutomationProperties.Name="{l:T 'Ziel', 'Target'}" ItemsSource="{Binding RenameModeChoices}" SelectedValue="{Binding RenameModeValue}" />
+                    <ui:Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding PickRenameTargetCommand}" Content="{l:T 'Zielordner …', 'Target folder …'}" Icon="{ui:SymbolIcon FolderOpen24}" Visibility="{Binding RenameToFolder, Converter={StaticResource Vis}}" />
+                    <TextBlock Grid.Column="3" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding RenameTargetText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding RenameTargetText}" Visibility="{Binding RenameToFolder, Converter={StaticResource Vis}}" />
+                </Grid>
+                <ui:ToggleSwitch Margin="72,8,0,4" Content="{l:T 'Ordner nach dem Muster anlegen', 'Create folders from the pattern'}" IsChecked="{Binding RenameFolders}" />
+                <TextBlock Margin="72,0,0,0" Style="{StaticResource Muted}" Text="{Binding RenameModeText}" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 
@@ -80,7 +112,7 @@
                     <CheckBox Margin="0,0,10,0" AutomationProperties.Name="{l:T 'Alle markieren', 'Mark all'}" IsChecked="{Binding RenameSource.AllChecked}" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle markieren oder keine', 'Mark all or none'}" />
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding RenameSource.CheckedText}" />
                     <ui:Button DockPanel.Dock="Right" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding AutoRunning, Converter={StaticResource Vis}}" />
-                    <ui:Button DockPanel.Dock="Right" Command="{Binding AutoTagSourceCommand}" CommandParameter="{Binding RenameSource}" Content="{l:T 'Markierte automatisch taggen', 'Tag marked automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Tags und Cover der markierten Dateien bei MusicBrainz und Deezer suchen, nur eindeutige Treffer übernehmen; danach plant die Seite neu', 'Look up tags and covers of the marked files on MusicBrainz and Deezer, apply only clear matches; then the page plans again'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
+                    <ui:Button DockPanel.Dock="Right" Command="{Binding AutoTagSourceCommand}" CommandParameter="{Binding RenameSource}" Content="{l:T 'Markierte automatisch taggen', 'Tag marked automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Tags und Cover der markierten Dateien bei MusicBrainz, iTunes und Deezer suchen, nur eindeutige Treffer übernehmen; danach plant die Seite neu', 'Look up tags and covers of the marked files on MusicBrainz, iTunes and Deezer, apply only clear matches; then the page plans again'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
                 </DockPanel>
                 <ui:ListView BorderThickness="0" ItemsSource="{Binding RenameRows}" VirtualizingPanel.ScrollUnit="Pixel">
                     <ui:ListView.Resources>
@@ -150,4 +182,6 @@
             </StackPanel>
         </Grid>
     </Grid>
+    </Border>
+    </ScrollViewer>
 </Page>

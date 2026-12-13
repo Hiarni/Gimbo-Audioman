@@ -16,6 +16,17 @@ public sealed record RenameItem(string Old, string New, RenameState State);
 
 public sealed record RenameMove(string From, string To);
 
+/// <summary>Ein gespeichertes Muster mit Namen; eigene liegen in den Einstellungen.</summary>
+public sealed record RenameTemplate(string Name, string Pattern);
+
+/// <summary>Wohin: Dateien bleiben im Quellordner, oder sie wandern (verschieben) bzw. kommen als Kopie in einen Zielordner.</summary>
+public enum RenameMode
+{
+    InPlace,
+    Move,
+    Copy,
+}
+
 /// <summary>
 /// Neue Namen aus Tags nach einem Muster. Platzhalter (deutsch oder englisch, Groß/klein egal):
 /// {Interpret}, {Albuminterpret}, {Album}, {Titel}, {Nr}, {CD}, {Jahr}, {Genre} und {Titelinterpret}
@@ -28,6 +39,17 @@ public static class Renamer
 
     /// <summary>Muster bis 0.1.0, wird beim Laden der Einstellungen auf das neue gehoben.</summary>
     public const string OldDefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}";
+
+    /// <summary>Mitgelieferte Vorlagen (nicht löschbar).</summary>
+    public static IReadOnlyList<RenameTemplate> BuiltInTemplates =>
+    [
+        new(L.T("Standard: Interpret / Album / Nr - Titel", "Default: Artist / Album / No - Title"), DefaultPattern),
+        new(L.T("Album mit Jahr: Interpret / Jahr - Album / Nr - Titel", "Album with year: Artist / Year - Album / No - Title"), "{Albuminterpret}/[{Jahr} - ]{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}"),
+        new(L.T("Nach Genre: Genre / Interpret / Album / Nr - Titel", "By genre: Genre / Artist / Album / No - Title"), "{Genre}/{Albuminterpret}/{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}"),
+        new(L.T("Flach (USB-Stick, Auto): Interpret - Album - Nr - Titel", "Flat (USB stick, car): Artist - Album - No - Title"), "{Albuminterpret} - {Album} - [{CD}-][{Nr} - ]{Titel}"),
+        new(L.T("Nr - Titel", "No - Title"), "[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}"),
+        new(L.T("Interpret - Titel", "Artist - Title"), "{Interpret} - {Titel}"),
+    ];
 
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
 
@@ -116,15 +138,17 @@ public static class Renamer
     }
 
     /// <param name="folders">An: Ordner nach dem Muster unter <paramref name="root"/>. Aus: nur der letzte Teil des Musters als Dateiname, die Datei bleibt in ihrem Ordner.</param>
-    public static List<RenameItem> Plan(IEnumerable<TrackInfo> tracks, string root, string pattern, Func<string, bool>? exists = null, bool folders = true)
+    /// <param name="targetDir">Zielordner statt des Quellordners: Ordner nach dem Muster darunter, sonst alle Dateien direkt hinein.</param>
+    public static List<RenameItem> Plan(IEnumerable<TrackInfo> tracks, string root, string pattern, Func<string, bool>? exists = null, bool folders = true, string? targetDir = null)
     {
+        if (string.IsNullOrWhiteSpace(targetDir)) targetDir = null;
         exists ??= File.Exists;
         var items = new List<RenameItem>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var t in tracks)
         {
             var name = Format(pattern, t) + Path.GetExtension(t.Path).ToLowerInvariant();
-            var target = Path.GetFullPath(folders ? Path.Combine(root, name) : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(t.Path))!, Path.GetFileName(name)));
+            var target = Path.GetFullPath(folders ? Path.Combine(targetDir ?? root, name) : Path.Combine(targetDir ?? Path.GetDirectoryName(Path.GetFullPath(t.Path))!, Path.GetFileName(name)));
             var old = Path.GetFullPath(t.Path);
             RenameState state;
             if (string.Equals(old, target, StringComparison.Ordinal)) state = RenameState.Unchanged;
@@ -142,8 +166,9 @@ public static class Renamer
     /// <summary>
     /// Führt die Zeilen mit Zustand Ok aus. Bleiben in einem alten Ordner danach nur Bilder (cover.jpg …), ziehen sie mit um;
     /// leere alte Ordner unter <paramref name="root"/> werden gelöscht. Gibt alle Verschiebungen in Reihenfolge zurück (für Rückgängig).
+    /// Mit <paramref name="copy"/> bleiben die Quellen, Bilder werden dazukopiert.
     /// </summary>
-    public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors)
+    public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors, bool copy = false)
     {
         var done = new List<RenameMove>();
         var lastTargetDir = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -151,7 +176,8 @@ public static class Renamer
         {
             try
             {
-                Move(it.Old, it.New);
+                if (copy) Copy(it.Old, it.New);
+                else Move(it.Old, it.New);
                 done.Add(new RenameMove(it.Old, it.New));
                 lastTargetDir[Path.GetDirectoryName(it.Old)!] = Path.GetDirectoryName(it.New)!;
             }
@@ -164,14 +190,17 @@ public static class Renamer
         {
             if (string.Equals(oldDir, newDir, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(oldDir)) continue;
             var rest = Directory.GetFileSystemEntries(oldDir);
-            if (rest.Length == 0 || !rest.All(f => File.Exists(f) && ImageExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))) continue;
+            bool IsImage(string f) => File.Exists(f) && ImageExtensions.Contains(Path.GetExtension(f).ToLowerInvariant());
+            if (copy) rest = rest.Where(IsImage).ToArray();
+            else if (rest.Length == 0 || !rest.All(IsImage)) continue;
             foreach (var img in rest)
             {
                 var to = Path.Combine(newDir, Path.GetFileName(img));
                 if (File.Exists(to)) continue;
                 try
                 {
-                    Move(img, to);
+                    if (copy) Copy(img, to);
+                    else Move(img, to);
                     done.Add(new RenameMove(img, to));
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -180,12 +209,15 @@ public static class Renamer
                 }
             }
         }
-        RemoveEmptyDirs(done.Select(m => Path.GetDirectoryName(m.From)!), root);
+        if (!copy) RemoveEmptyDirs(done.Select(m => Path.GetDirectoryName(m.From)!), root);
         return done;
     }
 
-    /// <summary>Macht Verschiebungen rückwärts rückgängig. Gibt zurück, wie viele zurückgingen.</summary>
-    public static int Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors)
+    /// <summary>
+    /// Macht Verschiebungen rückwärts rückgängig, Kopien werden gelöscht. Leere Ordner unter <paramref name="root"/> (dem Ziel)
+    /// verschwinden danach. Gibt zurück, wie viele zurückgingen.
+    /// </summary>
+    public static int Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false)
     {
         var n = 0;
         for (var i = moves.Count - 1; i >= 0; i--)
@@ -194,6 +226,12 @@ public static class Renamer
             try
             {
                 if (!File.Exists(m.To)) throw new FileNotFoundException(L.T("Datei nicht mehr da.", "File no longer there."));
+                if (copy)
+                {
+                    File.Delete(m.To);
+                    n++;
+                    continue;
+                }
                 if (File.Exists(m.From) && !string.Equals(m.From, m.To, StringComparison.OrdinalIgnoreCase))
                     throw new IOException(L.T("Der alte Name ist schon wieder belegt.", "The old name is already taken again."));
                 Move(m.To, m.From);
@@ -212,6 +250,12 @@ public static class Renamer
     {
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         File.Move(from, to);
+    }
+
+    private static void Copy(string from, string to)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        File.Copy(from, to);
     }
 
     private static void RemoveEmptyDirs(IEnumerable<string> dirs, string root)
@@ -234,16 +278,15 @@ public static class Renamer
         }
     }
 
-    public static void SaveJournal(string file, string root, List<RenameMove> moves) =>
-        File.WriteAllText(file, JsonSerializer.Serialize(new Journal(root, moves)));
+    public static void SaveJournal(string file, Journal journal) => File.WriteAllText(file, JsonSerializer.Serialize(journal));
 
-    public static (string Root, List<RenameMove> Moves)? LoadJournal(string file)
+    public static Journal? LoadJournal(string file)
     {
         try
         {
             if (!File.Exists(file)) return null;
             var j = JsonSerializer.Deserialize<Journal>(File.ReadAllText(file));
-            return j is null || j.Moves.Count == 0 ? null : (j.Root, j.Moves);
+            return j is null || j.Moves.Count == 0 ? null : j;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -251,5 +294,10 @@ public static class Renamer
         }
     }
 
-    private sealed record Journal(string Root, List<RenameMove> Moves);
+    /// <summary>Der letzte Lauf: Quellordner, Verschiebungen, Zielordner (leer = im Quellordner) und ob kopiert wurde.</summary>
+    public sealed record Journal(string Root, List<RenameMove> Moves, string Target = "", bool Copy = false)
+    {
+        /// <summary>Unter diesem Ordner verschwinden nach Rückgängig leere Ordner.</summary>
+        public string CleanRoot => Target.Length > 0 ? Target : Root;
+    }
 }

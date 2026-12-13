@@ -42,13 +42,14 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
         || FileName.Contains(search, StringComparison.CurrentCultureIgnoreCase);
 }
 
-public sealed class RenameRow(RenameItem item, string root, TrackRow track)
+/// <param name="newRoot">Wozu „Neu“ relativ gezeigt wird: der Zielordner, sonst der Quellordner.</param>
+public sealed class RenameRow(RenameItem item, string root, TrackRow track, string? newRoot = null)
 {
     public RenameItem Item { get; } = item;
     /// <summary>Die Datei dahinter; ihr Haken entscheidet, ob sie umbenannt wird.</summary>
     public TrackRow Track { get; } = track;
     public string Old { get; } = Rel(item.Old, root);
-    public string New { get; } = Rel(item.New, root);
+    public string New { get; } = Rel(item.New, newRoot ?? root);
 
     public string State => Item.State switch
     {
@@ -99,10 +100,10 @@ public sealed partial class ConvertRow(ConvertPlan plan, TrackRow track) : Obser
 public sealed record HitRow(Core.Online.ReleaseHit Hit)
 {
     public string Title => Hit.Title;
-    public string Details => string.Join(" · ", new[] { Hit.Artist, Hit.Year, Hit.Country, Hit.Tracks > 0 ? L.T($"{Hit.Tracks} Titel", $"{Hit.Tracks} tracks") : "", Hit.Format == "Deezer" ? "" : Hit.Format }
+    public string Details => string.Join(" · ", new[] { Hit.Artist, Hit.Year, Hit.Country, Hit.Tracks > 0 ? L.T($"{Hit.Tracks} Titel", $"{Hit.Tracks} tracks") : "", Hit.Format is "Deezer" or "iTunes" ? "" : Hit.Format }
         .Where(s => !string.IsNullOrEmpty(s)));
-    public bool FromDeezer => Hit.Id.StartsWith(Core.Online.Deezer.Prefix, StringComparison.Ordinal);
+
     /// <summary>Quelle und wie gut der Treffer zur Suche passt.</summary>
-    public string Source => (FromDeezer ? "Deezer" : "MusicBrainz") + (Hit.Score > 0 ? $" · {Hit.Score} %" : "");
+    public string Source => Hit.Source + (Hit.Score > 0 ? $" · {Hit.Score} %" : "");
     public string SourceTone => Hit.Score >= 90 ? "Ok" : Hit.Score >= 70 ? "Info" : "Neutral";
 }

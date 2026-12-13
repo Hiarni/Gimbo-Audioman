@@ -22,7 +22,7 @@ public static class Match
 /// <summary>
 /// Automatisch taggen: übernimmt nur eindeutige Treffer, sonst bleibt alles für die Suche von Hand.
 /// Ein Album = Dateien im selben Ordner mit demselben Album-Tag; Titel ohne Album-Tag werden einzeln gesucht.
-/// Erst MusicBrainz, dann Deezer (beide kostenlos, ohne Konto).
+/// Erst MusicBrainz, dann iTunes, dann Deezer (alle kostenlos, ohne Konto).
 /// </summary>
 public static partial class AutoTag
 {
@@ -65,7 +65,7 @@ public static partial class AutoTag
     [GeneratedRegex(@"^\d{1,3}\s*[-._)]?\s+")]
     private static partial Regex LeadingNumber();
 
-    /// <summary>Album suchen: erst MusicBrainz, dann Deezer; nur ein eindeutiger Treffer mit passender Zuordnung zählt.</summary>
+    /// <summary>Album suchen: erst MusicBrainz, dann iTunes, dann Deezer; nur ein eindeutiger Treffer mit passender Zuordnung zählt.</summary>
     public static async Task<(Release Release, Dictionary<TrackInfo, ReleaseTrack> Match)?> FindAlbumAsync(HttpClient http, IReadOnlyList<TrackInfo> album, CancellationToken ct)
     {
         var artist = album[0].AlbumArtist.Length > 0 ? album[0].AlbumArtist : album[0].Artist;
@@ -73,6 +73,7 @@ public static partial class AutoTag
         var sources = new Func<Task<List<ReleaseHit>>>[]
         {
             () => new MusicBrainz(http).SearchReleasesAsync(artist, name, album.Count, ct),
+            () => new ITunes(http).SearchAlbumsAsync(artist, name, ct),
             () => new Deezer(http).SearchAlbumsAsync(artist, name, ct),
         };
         for (var i = 0; i < sources.Length; i++)
@@ -84,7 +85,7 @@ public static partial class AutoTag
                 var match = AlbumMatch.Match(album, release);
                 if (Sure(album, match)) return (release, match);
             }
-            // Ist MusicBrainz ausgelastet oder weg, übernimmt Deezer; erst wenn auch das scheitert, geht der Fehler hoch.
+            // Ist eine Quelle ausgelastet oder weg, übernimmt die nächste; erst wenn auch Deezer scheitert, geht der Fehler hoch.
             catch (HttpRequestException) when (i < sources.Length - 1)
             {
             }
@@ -92,7 +93,7 @@ public static partial class AutoTag
         return null;
     }
 
-    /// <summary>Einzelnen Titel suchen: gleicher Titel und Interpret, bei MusicBrainz das erste passende Album, sonst Deezer.</summary>
+    /// <summary>Einzelnen Titel suchen: gleicher Titel und Interpret, bei MusicBrainz das erste passende Album, sonst iTunes, sonst Deezer.</summary>
     public static async Task<(Release Release, ReleaseTrack Track)?> FindTrackAsync(HttpClient http, TrackInfo f, CancellationToken ct)
     {
         var (artist, title) = Guess(f);
@@ -116,15 +117,21 @@ public static partial class AutoTag
         }
         catch (HttpRequestException)
         {
-            // MusicBrainz ausgelastet oder nicht erreichbar: weiter mit Deezer
+            // MusicBrainz ausgelastet oder nicht erreichbar: weiter mit iTunes und Deezer
         }
 
-        foreach (var dz in await new Deezer(http).SearchTracksAsync(artist, title, ct).ConfigureAwait(false))
+        var others = new Func<Task<List<OnlineTrack>>>[] { () => new ITunes(http).SearchTracksAsync(artist, title, ct), () => new Deezer(http).SearchTracksAsync(artist, title, ct) };
+        for (var i = 0; i < others.Length; i++)
         {
-            if (!Fits(dz.Artist, dz.Title) || dz.AlbumId == 0) continue;
-            var release = await new Deezer(http).GetAlbumAsync(dz.AlbumId.ToString(), ct).ConfigureAwait(false);
-            if (release.Tracks.FirstOrDefault(t => t.RecordingId == Deezer.Prefix + dz.Id) is { } track) return (release, track);
-            break;
+            try
+            {
+                if ((await others[i]().ConfigureAwait(false)).FirstOrDefault(t => Fits(t.Artist, t.Title) && t.AlbumId.Length > 3) is not { } hit) continue;
+                var release = await Lookup.GetReleaseAsync(http, hit.AlbumId, ct).ConfigureAwait(false);
+                if (release.Tracks.FirstOrDefault(t => t.RecordingId == hit.Id) is { } track) return (release, track);
+            }
+            catch (HttpRequestException) when (i < others.Length - 1)
+            {
+            }
         }
         return null;
     }
@@ -139,21 +146,27 @@ public static partial class AutoTag
     };
 }
 
-/// <summary>Alben und Cover aus beiden Quellen.</summary>
+/// <summary>Alben und Cover aus allen Quellen.</summary>
 public static class Lookup
 {
-    public static Task<Release> GetReleaseAsync(HttpClient http, string id, CancellationToken ct = default) =>
-        id.StartsWith(Deezer.Prefix, StringComparison.Ordinal)
-            ? new Deezer(http).GetAlbumAsync(id, ct)
-            : new MusicBrainz(http).GetReleaseAsync(id, ct);
+    /// <summary>Quelle einer Kennung an ihrer Vorsilbe; MusicBrainz-Kennungen haben keine.</summary>
+    public static string SourceOf(string id) =>
+        id.StartsWith(Deezer.Prefix, StringComparison.Ordinal) ? "Deezer" : id.StartsWith(ITunes.Prefix, StringComparison.Ordinal) ? "iTunes" : "MusicBrainz";
 
-    /// <summary>Titelbild zum Album: bei Deezer die mitgelieferte Adresse, sonst das Cover Art Archive. null, wenn es keins gibt.</summary>
+    public static Task<Release> GetReleaseAsync(HttpClient http, string id, CancellationToken ct = default) => SourceOf(id) switch
+    {
+        "Deezer" => new Deezer(http).GetAlbumAsync(id, ct),
+        "iTunes" => new ITunes(http).GetAlbumAsync(id, ct),
+        _ => new MusicBrainz(http).GetReleaseAsync(id, ct),
+    };
+
+    /// <summary>Titelbild zum Album: bei Deezer und iTunes die mitgelieferte Adresse, sonst das Cover Art Archive. null, wenn es keins gibt.</summary>
     public static async Task<byte[]?> CoverAsync(HttpClient http, Release r, int size, CancellationToken ct = default) =>
         r.Cover.Length > 0
             ? await DownloadAsync(http, r.Cover, size, ct).ConfigureAwait(false)
             : await CoverArt.FrontAsync(http, r.Id, r.ReleaseGroupId, size, ct).ConfigureAwait(false);
 
-    /// <summary>Deezer-Bild in der gewünschten Größe; gibt es die nicht, das Bild in 1000 × 1000.</summary>
+    /// <summary>Deezer- oder iTunes-Bild in der gewünschten Größe; gibt es die nicht, das Bild in 1000 × 1000.</summary>
     public static async Task<byte[]?> DownloadAsync(HttpClient http, string coverXl, int size, CancellationToken ct = default)
     {
         foreach (var url in new[] { Deezer.CoverUrl(coverXl, size), coverXl }.Distinct())
@@ -164,17 +177,32 @@ public static class Lookup
         return null;
     }
 
-    /// <summary>Cover für Dateien ohne MusicBrainz-Kennung: das Album (oder ohne Album den Titel) bei Deezer suchen.</summary>
+    /// <summary>Cover für Dateien ohne MusicBrainz-Kennung: das Album (oder ohne Album den Titel) erst bei iTunes, dann bei Deezer suchen.</summary>
     public static async Task<byte[]?> FindCoverAsync(HttpClient http, TrackInfo f, int size, CancellationToken ct = default)
     {
         var artist = f.AlbumArtist.Length > 0 ? f.AlbumArtist : AutoTag.Guess(f).Artist;
-        string? url = null;
-        if (f.Album.Length > 0)
-            url = (await new Deezer(http).SearchAlbumsAsync(artist, f.Album, ct).ConfigureAwait(false))
-                .Where(h => h.Score >= 80).OrderByDescending(h => h.Score).FirstOrDefault()?.Cover;
-        else if (AutoTag.Guess(f) is { Title.Length: > 0 } g)
-            url = (await new Deezer(http).SearchTracksAsync(g.Artist, g.Title, ct).ConfigureAwait(false))
-                .FirstOrDefault(t => Match.Same(g.Title, t.Title) >= 0.85 && Match.Same(g.Artist, t.Artist) >= 0.7)?.Cover;
-        return string.IsNullOrEmpty(url) ? null : await DownloadAsync(http, url, size, ct).ConfigureAwait(false);
+        var g = AutoTag.Guess(f);
+        var sources = new (Func<Task<List<ReleaseHit>>> Albums, Func<Task<List<OnlineTrack>>> Tracks)[]
+        {
+            (() => new ITunes(http).SearchAlbumsAsync(artist, f.Album, ct), () => new ITunes(http).SearchTracksAsync(g.Artist, g.Title, ct)),
+            (() => new Deezer(http).SearchAlbumsAsync(artist, f.Album, ct), () => new Deezer(http).SearchTracksAsync(g.Artist, g.Title, ct)),
+        };
+        for (var i = 0; i < sources.Length; i++)
+        {
+            try
+            {
+                string? url = null;
+                if (f.Album.Length > 0)
+                    url = (await sources[i].Albums().ConfigureAwait(false)).Where(h => h.Score >= 80).OrderByDescending(h => h.Score).FirstOrDefault()?.Cover;
+                else if (g.Title.Length > 0)
+                    url = (await sources[i].Tracks().ConfigureAwait(false))
+                        .FirstOrDefault(t => Match.Same(g.Title, t.Title) >= 0.85 && Match.Same(g.Artist, t.Artist) >= 0.7)?.Cover;
+                if (!string.IsNullOrEmpty(url)) return await DownloadAsync(http, url, size, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException) when (i < sources.Length - 1)
+            {
+            }
+        }
+        return null;
     }
 }

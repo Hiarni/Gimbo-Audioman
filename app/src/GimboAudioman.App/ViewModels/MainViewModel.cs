@@ -67,6 +67,7 @@ public sealed partial class MainViewModel : ObservableObject
         ConvertSource.CheckedChanged += UpdateConvertSummary;
         _target = settings.Target;
         _renamePattern = settings.RenamePattern;
+        LoadTemplates();
         CanUndoRename = Core.Rename.Renamer.LoadJournal(store.RenameJournal) is not null;
     }
 

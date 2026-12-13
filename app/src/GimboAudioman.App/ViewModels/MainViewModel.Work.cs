@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GimboAudioman.Core.Audio;
@@ -46,6 +48,154 @@ public sealed partial class MainViewModel
     {
         Settings.RenamePattern = value;
         SaveSettings();
+        NotifyTemplate();
+        RefreshRename();
+    }
+
+    // ---------- Vorlagen ----------
+
+    /// <summary>Mitgelieferte, dann eigene Vorlagen.</summary>
+    public ObservableCollection<RenameTemplate> Templates { get; } = [];
+
+    /// <summary>Die gewählte Vorlage; wer danach das Muster ändert, kann sie (wenn eigene) überschreiben oder als neue speichern.</summary>
+    [ObservableProperty]
+    private RenameTemplate? _currentTemplate;
+
+    partial void OnCurrentTemplateChanged(RenameTemplate? value)
+    {
+        if (value is not null && value.Pattern != RenamePattern) RenamePattern = value.Pattern;
+        NotifyTemplate();
+    }
+
+    public bool CurrentIsOwn => CurrentTemplate is { } t && Settings.RenameTemplates.Contains(t);
+    public bool TemplateChanged => CurrentTemplate is { } t && t.Pattern != RenamePattern;
+    public bool CanSaveTemplate => CurrentIsOwn && TemplateChanged;
+
+    public string TemplateState => CurrentTemplate is null ? L.T("Eigenes Muster, nicht als Vorlage gespeichert", "Own pattern, not saved as a template")
+        : TemplateChanged ? (CurrentIsOwn ? L.T("Geändert: „Speichern“ übernimmt es in die Vorlage", "Changed: “Save” puts it into the template")
+                                          : L.T("Geändert: als neue Vorlage speichern, die mitgelieferte bleibt", "Changed: save as a new template, the built-in one stays"))
+        : CurrentIsOwn ? L.T("Eigene Vorlage", "Own template") : L.T("Mitgelieferte Vorlage", "Built-in template");
+
+    private void NotifyTemplate()
+    {
+        OnPropertyChanged(nameof(CurrentIsOwn));
+        OnPropertyChanged(nameof(TemplateChanged));
+        OnPropertyChanged(nameof(CanSaveTemplate));
+        OnPropertyChanged(nameof(TemplateState));
+    }
+
+    private void LoadTemplates(string? select = null)
+    {
+        var keep = RenamePattern;
+        Templates.Clear();
+        foreach (var t in Renamer.BuiltInTemplates.Concat(Settings.RenameTemplates)) Templates.Add(t);
+        CurrentTemplate = Templates.FirstOrDefault(t => select is not null ? t.Name == select : t.Pattern == keep);
+        if (RenamePattern != keep) RenamePattern = keep;
+        NotifyTemplate();
+    }
+
+    [RelayCommand]
+    private void SaveTemplate()
+    {
+        if (!CanSaveTemplate) return;
+        var name = CurrentTemplate!.Name;
+        Settings.RenameTemplates[Settings.RenameTemplates.IndexOf(CurrentTemplate)] = new RenameTemplate(name, RenamePattern);
+        SaveSettings();
+        LoadTemplates(name);
+        Show(L.T($"Vorlage „{name}“ gespeichert.", $"Template “{name}” saved."), InfoBarSeverity.Success);
+    }
+
+    [RelayCommand]
+    private async Task SaveTemplateAs()
+    {
+        var name = await Ask.TextAsync(L.T("Als neue Vorlage speichern", "Save as a new template"),
+            L.T("Name der Vorlage (das aktuelle Muster wird gespeichert):", "Name of the template (the current pattern is saved):"),
+            CurrentIsOwn ? CurrentTemplate!.Name : L.T("Meine Vorlage", "My template"), L.T("Speichern", "Save"));
+        if (name is null || !await FreeName(name, null)) return;
+        Settings.RenameTemplates.RemoveAll(t => t.Name == name);
+        Settings.RenameTemplates.Add(new RenameTemplate(name, RenamePattern));
+        SaveSettings();
+        LoadTemplates(name);
+        Show(L.T($"Vorlage „{name}“ gespeichert.", $"Template “{name}” saved."), InfoBarSeverity.Success);
+    }
+
+    [RelayCommand]
+    private async Task RenameTemplate()
+    {
+        if (!CurrentIsOwn) return;
+        var old = CurrentTemplate!;
+        var name = await Ask.TextAsync(L.T("Vorlage umbenennen", "Rename template"), L.T("Neuer Name:", "New name:"), old.Name, L.T("Umbenennen", "Rename"));
+        if (name is null || name == old.Name || !await FreeName(name, old)) return;
+        Settings.RenameTemplates.RemoveAll(t => t.Name == name);
+        Settings.RenameTemplates[Settings.RenameTemplates.IndexOf(old)] = old with { Name = name };
+        SaveSettings();
+        LoadTemplates(name);
+    }
+
+    [RelayCommand]
+    private async Task DeleteTemplate()
+    {
+        if (!CurrentIsOwn) return;
+        var t = CurrentTemplate!;
+        if (!await Ask.YesAsync(L.T($"Vorlage „{t.Name}“ löschen?", $"Delete template “{t.Name}”?"),
+                L.T($"Muster: {t.Pattern}\nDas Muster im Feld bleibt, bis du es änderst.", $"Pattern: {t.Pattern}\nThe pattern in the field stays until you change it."),
+                L.T("Löschen", "Delete"))) return;
+        Settings.RenameTemplates.Remove(t);
+        SaveSettings();
+        LoadTemplates();
+        Show(L.T($"Vorlage „{t.Name}“ gelöscht.", $"Template “{t.Name}” deleted."), InfoBarSeverity.Success);
+    }
+
+    /// <summary>Namen der mitgelieferten sind tabu; eine andere eigene mit dem Namen wird nach Rückfrage ersetzt.</summary>
+    private async Task<bool> FreeName(string name, RenameTemplate? self)
+    {
+        if (Renamer.BuiltInTemplates.Any(t => t.Name == name))
+        {
+            Show(L.T($"„{name}“ heißt schon eine mitgelieferte Vorlage. Bitte einen anderen Namen.", $"A built-in template is already called “{name}”. Please pick another name."), InfoBarSeverity.Warning);
+            return false;
+        }
+        return Settings.RenameTemplates.FirstOrDefault(t => t.Name == name) is not { } other || other == self
+               || await Ask.YesAsync(L.T($"Vorlage „{name}“ ersetzen?", $"Replace template “{name}”?"),
+                   L.T($"Es gibt schon eine eigene Vorlage mit diesem Namen:\n{other.Pattern}", $"There is already an own template with this name:\n{other.Pattern}"), L.T("Ersetzen", "Replace"));
+    }
+
+    // ---------- Ziel beim Umbenennen ----------
+
+    public static List<Choice> RenameModeChoices { get; } =
+        [new(L.T("Im Quellordner umbenennen", "Rename in the source folder"), (int)RenameMode.InPlace),
+         new(L.T("In einen Zielordner verschieben", "Move into a target folder"), (int)RenameMode.Move),
+         new(L.T("In einen Zielordner kopieren (Quelle bleibt)", "Copy into a target folder (source stays)"), (int)RenameMode.Copy)];
+
+    public int RenameModeValue
+    {
+        get => (int)Settings.RenameMode;
+        set
+        {
+            Settings.RenameMode = (RenameMode)value;
+            SaveSettings();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(RenameToFolder));
+            if (RenameToFolder && Settings.RenameTargetFolder.Length == 0) PickRenameTarget();
+            RefreshRename();
+        }
+    }
+
+    public bool RenameToFolder => Settings.RenameMode != RenameMode.InPlace;
+
+    public string RenameTargetText => Settings.RenameTargetFolder.Length > 0 ? Settings.RenameTargetFolder : L.T("Noch kein Zielordner gewählt", "No target folder chosen yet");
+
+    private string? RenameTargetDir => RenameToFolder && Settings.RenameTargetFolder.Length > 0 ? Settings.RenameTargetFolder : null;
+
+    [RelayCommand]
+    private void PickRenameTarget()
+    {
+        if (App.Demo is not null) return;
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Zielordner fürs Umbenennen", "Target folder for renaming") };
+        if (Settings.RenameTargetFolder.Length > 0 && Directory.Exists(Settings.RenameTargetFolder)) dlg.InitialDirectory = Settings.RenameTargetFolder;
+        if (dlg.ShowDialog() != true) return;
+        Settings.RenameTargetFolder = dlg.FolderName;
+        SaveSettings();
+        OnPropertyChanged(nameof(RenameTargetText));
         RefreshRename();
     }
 
@@ -61,11 +211,25 @@ public sealed partial class MainViewModel
         }
     }
 
-    public string RenameModeText => Settings.RenameFolders
-        ? L.T($"Ordner nach dem Muster entstehen unter {(RenameSource.Root.Length > 0 ? RenameSource.Root : "dem gewählten Ordner")}.",
-              $"Folders from the pattern are created below {(RenameSource.Root.Length > 0 ? RenameSource.Root : "the chosen folder")}.")
-        : L.T("Nur die Dateinamen ändern sich (der Teil nach dem letzten /), jede Datei bleibt in ihrem Ordner.",
-              "Only the file names change (the part after the last /), every file stays in its folder.");
+    public string RenameModeText
+    {
+        get
+        {
+            var under = RenameTargetDir ?? (RenameSource.Root.Length > 0 ? RenameSource.Root : L.T("dem gewählten Ordner", "the chosen folder"));
+            var what = Settings.RenameMode switch
+            {
+                RenameMode.Copy => L.T(" Die Dateien werden kopiert, die Quellen bleiben unverändert.", " The files are copied, the sources stay unchanged."),
+                RenameMode.Move => L.T(" Die Dateien werden dorthin verschoben.", " The files are moved there."),
+                _ => "",
+            };
+            return (Settings.RenameFolders
+                       ? L.T($"Ordner nach dem Muster entstehen unter {under}.", $"Folders from the pattern are created below {under}.")
+                       : RenameTargetDir is not null
+                           ? L.T($"Nur der Dateiname kommt aus dem Muster (der Teil nach dem letzten /), alle Dateien direkt nach {under}.", $"Only the file name comes from the pattern (the part after the last /), all files directly into {under}.")
+                           : L.T("Nur die Dateinamen ändern sich (der Teil nach dem letzten /), jede Datei bleibt in ihrem Ordner.", "Only the file names change (the part after the last /), every file stays in its folder."))
+                   + what;
+        }
+    }
 
     [RelayCommand]
     private void InsertToken(string token) => RenamePattern += token == "/" ? "/" : "{" + token + "}";
@@ -79,17 +243,20 @@ public sealed partial class MainViewModel
         PatternError = "";
         OnPropertyChanged(nameof(RenameModeText));
         var root = RenameSource.Root;
-        if (root.Length == 0 || RenameSource.IsEmpty)
+        if (root.Length == 0 || RenameSource.IsEmpty || (RenameToFolder && RenameTargetDir is null))
         {
-            RenameSummary = L.T("Erst oben Ordner oder Dateien wählen.", "Choose folders or files above first.");
+            RenameSummary = RenameToFolder && RenameTargetDir is null && !RenameSource.IsEmpty
+                ? L.T("Erst oben einen Zielordner wählen.", "Choose a target folder above first.")
+                : L.T("Erst oben Ordner oder Dateien wählen.", "Choose folders or files above first.");
             OnPropertyChanged(nameof(CanRename));
             return;
         }
         try
         {
             var rowOf = RenameSource.Rows.ToDictionary(r => r.Info.Path, StringComparer.OrdinalIgnoreCase);
-            foreach (var item in Renamer.Plan(rowOf.Values.Select(r => r.Info), root, RenamePattern, App.Demo is null ? null : _ => false, Settings.RenameFolders))
-                RenameRows.Add(new RenameRow(item, root, rowOf[item.Old]));
+            var target = RenameTargetDir;
+            foreach (var item in Renamer.Plan(rowOf.Values.Select(r => r.Info), root, RenamePattern, App.Demo is null ? null : _ => false, Settings.RenameFolders, target))
+                RenameRows.Add(new RenameRow(item, root, rowOf[item.Old], target));
         }
         catch (FormatException ex)
         {
@@ -116,19 +283,30 @@ public sealed partial class MainViewModel
         var errors = new List<string>();
         var items = RenameRows.Where(r => r.Track.IsChecked).Select(r => r.Item).ToList();
         var count = items.Count(i => i.State == RenameState.Ok);
-        if (!await Ask.YesAsync(L.T($"{count} Dateien umbenennen?", $"Rename {count} files?"),
-                L.T($"Die Dateien bekommen die Namen aus der Spalte „Neu“{(Settings.RenameFolders ? ", Ordner werden nach dem Muster angelegt" : ", jede bleibt in ihrem Ordner")}. Konflikte und nicht markierte bleiben, wie sie sind. „Rückgängig“ stellt alles wieder her, auch nach einem Neustart.",
-                    $"The files get the names from the “New” column{(Settings.RenameFolders ? ", folders are created from the pattern" : ", each stays in its folder")}. Conflicts and unmarked files stay as they are. “Undo” restores everything, even after a restart."),
-                L.T("Umbenennen", "Rename"))) return;
+        var mode = Settings.RenameMode;
+        var target = RenameTargetDir;
+        var (title, verb, done) = mode switch
+        {
+            RenameMode.Copy => (L.T($"{count} Dateien kopieren?", $"Copy {count} files?"), L.T("Kopieren", "Copy"), L.T("kopiert", "copied")),
+            RenameMode.Move => (L.T($"{count} Dateien verschieben?", $"Move {count} files?"), L.T("Verschieben", "Move"), L.T("verschoben", "moved")),
+            _ => (L.T($"{count} Dateien umbenennen?", $"Rename {count} files?"), L.T("Umbenennen", "Rename"), L.T("umbenannt", "renamed")),
+        };
+        if (!await Ask.YesAsync(title,
+                L.T("Die Dateien bekommen die Namen aus der Spalte „Neu“. ", "The files get the names from the “New” column. ") + RenameModeText
+                + L.T("\nKonflikte und nicht markierte bleiben, wie sie sind. „Rückgängig“ stellt alles wieder her (Kopien werden gelöscht), auch nach einem Neustart.",
+                      "\nConflicts and unmarked files stay as they are. “Undo” restores everything (copies are deleted), even after a restart."),
+                verb)) return;
         var root = RenameSource.Root;
-        var moves = await Task.Run(() => Renamer.Apply(items, root, errors));
-        Moved(moves, back: false);
-        Renamer.SaveJournal(Store.RenameJournal, root, moves);
+        var copy = mode == RenameMode.Copy;
+        var moves = await Task.Run(() => Renamer.Apply(items, root, errors, copy));
+        if (!copy) Moved(moves, back: false);
+        Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, moves, target ?? "", copy));
         CanUndoRename = moves.Count > 0;
         RefreshRename();
+        var n = moves.Count(m => Codecs.IsAudio(m.To));
         Show(errors.Count == 0
-                ? L.T($"{moves.Count(m => Codecs.IsAudio(m.To))} Dateien umbenannt.", $"{moves.Count(m => Codecs.IsAudio(m.To))} files renamed.")
-                : L.T("Teilweise umbenannt: ", "Partly renamed: ") + string.Join("; ", errors.Take(3)),
+                ? L.T($"{n} Dateien {done}", $"{n} files {done}") + (target is null ? "." : L.T($" nach {target}.", $" to {target}."))
+                : L.T($"Nur teilweise {done}: ", $"Only partly {done}: ") + string.Join("; ", errors.Take(3)),
             errors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
     }
 
@@ -136,12 +314,14 @@ public sealed partial class MainViewModel
     private async Task UndoRename()
     {
         if (Renamer.LoadJournal(Store.RenameJournal) is not { } j) return;
+        var files = j.Moves.Count(m => Codecs.IsAudio(m.To));
         if (!await Ask.YesAsync(L.T("Letztes Umbenennen rückgängig machen?", "Undo the last rename?"),
-                L.T($"{j.Moves.Count(m => Codecs.IsAudio(m.To))} Dateien bekommen ihre alten Namen und Ordner zurück.", $"{j.Moves.Count(m => Codecs.IsAudio(m.To))} files get their old names and folders back."),
+                j.Copy ? L.T($"Die {files} Kopien in {j.Target} werden gelöscht, die Quellen bleiben.", $"The {files} copies in {j.Target} are deleted, the sources stay.")
+                       : L.T($"{files} Dateien bekommen ihre alten Namen und Ordner zurück.", $"{files} files get their old names and folders back."),
                 L.T("Rückgängig machen", "Undo"))) return;
         var errors = new List<string>();
-        var n = await Task.Run(() => Renamer.Undo(j.Moves, j.Root, errors));
-        Moved(j.Moves, back: true);
+        var n = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy));
+        if (!j.Copy) Moved(j.Moves, back: true);
         try { File.Delete(Store.RenameJournal); } catch (IOException) { }
         CanUndoRename = false;
         RefreshRename();
@@ -169,6 +349,15 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private string _progressText = "";
 
+    /// <summary>Zweite Zeile beim Umwandeln: welche Dateien gerade dran sind.</summary>
+    [ObservableProperty]
+    private string _progressDetail = "";
+
+    /// <summary>Fortschritt auch in der Taskleiste.</summary>
+    public System.Windows.Shell.TaskbarItemProgressState TaskbarState => Converting ? System.Windows.Shell.TaskbarItemProgressState.Normal : System.Windows.Shell.TaskbarItemProgressState.None;
+
+    partial void OnConvertingChanged(bool value) => OnPropertyChanged(nameof(TaskbarState));
+
     private CancellationTokenSource? _convertCts;
 
     public string TargetHint => Target switch
@@ -182,10 +371,14 @@ public sealed partial class MainViewModel
 
     public string OutputText => Settings.OutputMode switch
     {
-        OutputMode.SameFolder => L.T("Ziel: neben der Quelle.", "Target: next to the source."),
-        OutputMode.Folder when Settings.OutputFolder.Length > 0 => L.T($"Ziel: {Settings.OutputFolder} (gleiche Ordner wie in der Bibliothek).", $"Target: {Settings.OutputFolder} (same folders as in the library)."),
-        _ => L.T($"Ziel: neben der Quelle im Unterordner „{Converter.Label(Target)}“.", $"Target: next to the source in the subfolder “{Converter.Label(Target)}”."),
-    } + L.T(" Die Quelle bleibt erhalten.", " The source is kept.");
+        OutputMode.SameFolder => L.T("Neben der Quelle, die Quelle bleibt erhalten.", "Next to the source, the source is kept."),
+        OutputMode.Replace => L.T("Neben der Quelle; ist eine Datei fertig, wandert die alte in den Papierkorb (bei Fehlern bleibt sie).",
+                                  "Next to the source; once a file is done, the old one goes to the recycle bin (on errors it stays)."),
+        OutputMode.Folder when Settings.OutputFolder.Length > 0 => L.T($"In {Settings.OutputFolder}, mit denselben Unterordnern wie die Quelle. Die Quelle bleibt erhalten.",
+                                                                        $"Into {Settings.OutputFolder}, with the same subfolders as the source. The source is kept."),
+        OutputMode.Folder => L.T("Noch kein Zielordner gewählt.", "No target folder chosen yet."),
+        _ => L.T($"Neben der Quelle im Unterordner „{Converter.Label(Target)}“, die Quelle bleibt erhalten.", $"Next to the source in the subfolder “{Converter.Label(Target)}”, the source is kept."),
+    };
 
     partial void OnTargetChanged(ConvertTarget value)
     {
@@ -225,9 +418,15 @@ public sealed partial class MainViewModel
     {
         if (App.Demo is not null) return;
         var jobs = ConvertRows.Where(r => r.Track.IsChecked && r.Plan.Action != ConvertAction.Skip).ToList();
+        var replace = Settings.OutputMode == OutputMode.Replace;
+        if (Settings.OutputMode == OutputMode.Folder && Settings.OutputFolder.Length == 0)
+        {
+            Show(L.T("Erst einen Zielordner wählen.", "Choose a target folder first."), InfoBarSeverity.Warning);
+            return;
+        }
         if (!await Ask.YesAsync(L.T($"{jobs.Count} Dateien umwandeln?", $"Convert {jobs.Count} files?"),
-                TargetHint + "\n" + OutputText + L.T("\nEine schon vorhandene Zieldatei wird nicht überschrieben.", "\nAn existing target file is not overwritten."),
-                L.T("Umwandeln", "Convert"))) return;
+                TargetHint + "\n" + L.T("Ziel: ", "Target: ") + OutputText + L.T("\nEine schon vorhandene Zieldatei wird nicht überschrieben.", "\nAn existing target file is not overwritten."),
+                replace ? L.T("Umwandeln und ersetzen", "Convert and replace") : L.T("Umwandeln", "Convert"))) return;
         _convertCts = new CancellationTokenSource();
         var ct = _convertCts.Token;
         Converting = true;
@@ -236,6 +435,28 @@ public sealed partial class MainViewModel
         long before = 0, after = 0;
         var target = Target;
         var gate = new SemaphoreSlim(Settings.Parallel);
+        // Fortschritt nach Spieldauer (lange Titel dauern länger), dazu Zeiten, Tempo und was gerade läuft; jede Sekunde neu.
+        double Weight(ConvertRow r) => Math.Max(1, r.Plan.Source.Duration.TotalSeconds);
+        var total = jobs.Sum(Weight);
+        double doneSec = 0;
+        var eta = new Eta();
+        var running = new ConcurrentDictionary<ConvertRow, byte>();
+        var replaced = new ConcurrentBag<(ConvertRow Row, string Old, string New)>();
+        void Tick()
+        {
+            var f = doneSec / total;
+            Progress = f;
+            var secs = (DateTime.Now - eta.Start).TotalSeconds;
+            var speed = secs > 1 && doneSec > 0 ? L.T($" · {doneSec / secs:0.#}× Echtzeit", $" · {doneSec / secs:0.#}× real time") : "";
+            ProgressText = L.T($"{done} von {jobs.Count} Dateien fertig", $"{done} of {jobs.Count} files done") + (failed > 0 ? L.T($" ({failed} Fehler)", $" ({failed} errors)") : "")
+                           + L.T($" · Musik {Eta.Clock(TimeSpan.FromSeconds(doneSec))} von {Eta.Clock(TimeSpan.FromSeconds(total))}", $" · music {Eta.Clock(TimeSpan.FromSeconds(doneSec))} of {Eta.Clock(TimeSpan.FromSeconds(total))}")
+                           + " · " + eta.Text(f) + speed;
+            ProgressDetail = running.IsEmpty ? "" : L.T("Gerade: ", "Now: ") + string.Join(", ", running.Keys.Select(r => r.Name));
+        }
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) => Tick();
+        timer.Start();
+        Tick();
         try
         {
             await Task.WhenAll(jobs.Select(async row =>
@@ -245,8 +466,13 @@ public sealed partial class MainViewModel
                 {
                     row.State = L.T("läuft …", "running …");
                     row.Tone = "Info";
+                    running[row] = 0;
+                    Tick();
                     var r = await Converter.RunAsync(row.Plan, target, Settings, ct);
+                    running.TryRemove(row, out _);
                     Interlocked.Increment(ref done);
+                    doneSec += Weight(row);
+                    if (r.Ok && replace && r.Error is null) replaced.Add((row, row.Plan.Source.Path, row.Plan.Target));
                     if (r.Ok)
                     {
                         Interlocked.Add(ref before, r.SizeBefore);
@@ -260,17 +486,19 @@ public sealed partial class MainViewModel
                         row.State = L.T("Fehler: ", "Error: ") + r.Error;
                         row.Tone = "Error";
                     }
-                    Progress = (double)done / jobs.Count;
-                    ProgressText = L.T($"{done} von {jobs.Count}", $"{done} of {jobs.Count}");
+                    Tick();
                 }
                 finally
                 {
                     gate.Release();
                 }
             }));
+            var gone = Replace(replaced);
             Show(L.T($"Fertig: {done - failed} umgewandelt", $"Done: {done - failed} converted")
                  + (failed > 0 ? L.T($", {failed} Fehler", $", {failed} errors") : "")
-                 + (before > 0 ? $", {Fmt(before)} → {Fmt(after)}." : "."),
+                 + (before > 0 ? $", {Fmt(before)} → {Fmt(after)}" : "")
+                 + L.T($" in {Eta.Clock(DateTime.Now - eta.Start)}", $" in {Eta.Clock(DateTime.Now - eta.Start)}")
+                 + (replace ? L.T($". {gone} alte Dateien im Papierkorb.", $". {gone} old files in the recycle bin.") : "."),
                 failed > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
         }
         catch (OperationCanceledException)
@@ -280,10 +508,13 @@ public sealed partial class MainViewModel
                 row.State = L.T("abgebrochen", "cancelled");
                 row.Tone = "Neutral";
             }
-            Show(L.T($"Abgebrochen nach {done} Dateien.", $"Cancelled after {done} files."), InfoBarSeverity.Warning);
+            var gone = Replace(replaced);
+            Show(L.T($"Abgebrochen nach {done} Dateien.", $"Cancelled after {done} files.") + (replace ? L.T($" {gone} alte Dateien im Papierkorb.", $" {gone} old files in the recycle bin.") : ""), InfoBarSeverity.Warning);
         }
         finally
         {
+            timer.Stop();
+            ProgressDetail = "";
             Converting = false;
             StartConvertCommand.NotifyCanExecuteChanged();
             InstallIfAutomatic();
@@ -292,4 +523,29 @@ public sealed partial class MainViewModel
 
     [RelayCommand]
     private void CancelConvert() => _convertCts?.Cancel();
+
+    /// <summary>„Quelle ersetzen“: alte Dateien in den Papierkorb, überall die neue Datei zeigen. Gibt zurück, wie viele weg sind.</summary>
+    private int Replace(IEnumerable<(ConvertRow Row, string Old, string New)> replaced)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (row, old, neu) in replaced)
+        {
+            try
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(old, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+            {
+                row.State += L.T(" · alte Datei blieb: ", " · old file stayed: ") + ex.Message;
+                row.Tone = "Warn";
+                continue;
+            }
+            map[old] = neu;
+            Refresh(row.Track, neu);
+            row.State += L.T(" · ersetzt", " · replaced");
+        }
+        RenameSource.Moved(map);
+        ConvertSource.Moved(map);
+        return map.Count;
+    }
 }

@@ -38,6 +38,8 @@ public enum OutputMode
     SameFolder,
     /// <summary>Eigener Ordner, darin dieselbe Ordnerstruktur wie unter dem geladenen Ordner.</summary>
     Folder,
+    /// <summary>Neben der Quelle; nach dem Umwandeln wandert die Quelle in den Papierkorb (die App erledigt das).</summary>
+    Replace,
 }
 
 public sealed record ConvertPlan(TrackInfo Source, string Target, ConvertAction Action, SkipReason Reason = SkipReason.None);
@@ -82,7 +84,7 @@ public static class Converter
         var dir = Path.GetDirectoryName(source) ?? "";
         switch (s.OutputMode)
         {
-            case OutputMode.SameFolder:
+            case OutputMode.SameFolder or OutputMode.Replace:
                 return Path.Combine(dir, name);
             case OutputMode.Folder when !string.IsNullOrWhiteSpace(s.OutputFolder):
                 var rel = root is not null && IsUnder(dir, root) ? Path.GetRelativePath(root, dir) : "";
