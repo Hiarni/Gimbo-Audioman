@@ -38,6 +38,7 @@ public sealed partial class ReviewItem(Proposal p, string field, string label, s
         "Disc" => "CD",
         "Genre" => "Genre",
         "Composer" => L.T("Komponist", "Composer"),
+        "Lyrics" => L.T("Liedtext", "Lyrics"),
         "Comment" => L.T("Kommentar", "Comment"),
         _ => "Cover",
     };

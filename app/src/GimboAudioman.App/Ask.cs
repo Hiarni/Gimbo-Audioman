@@ -53,6 +53,23 @@ public static class Ask
         return text.Length > 0 ? text : null;
     }
 
+    /// <summary>Eigener Inhalt (Eingaben, Auswahl, Vorschau) mit Bestätigen und Abbrechen.</summary>
+    public static async Task<bool> FormAsync(string title, UIElement content, string ok, double width = 560)
+    {
+        if (App.Demo is not null) return false;
+        var box = new Wpf.Ui.Controls.MessageBox
+        {
+            Title = title,
+            Content = content,
+            PrimaryButtonText = ok,
+            CloseButtonText = L.T("Abbrechen", "Cancel"),
+            MinWidth = width,
+            MaxWidth = width + 80,
+            Owner = Application.Current.MainWindow is { IsVisible: true } w ? w : null,
+        };
+        return await box.ShowDialogAsync() == Wpf.Ui.Controls.MessageBoxResult.Primary;
+    }
+
     private sealed class TextBox : Wpf.Ui.Controls.MessageBox
     {
         public void Accept() => OnButtonClick(Wpf.Ui.Controls.MessageBoxButton.Primary);

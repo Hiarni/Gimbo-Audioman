@@ -27,6 +27,8 @@ public sealed partial class Job : ObservableObject
     [ObservableProperty] private string _remaining = "";
     [ObservableProperty] private string _endsAt = "–";
     [ObservableProperty] private bool _cancelling;
+    /// <summary>Läuft schon ein paar Sekunden: erst dann lohnen Restzeit und Kennzahlen (kurze Vorgänge zeigen nur den Balken).</summary>
+    [ObservableProperty] private bool _isLong;
 
     public string Title { get; }
     public SymbolRegular Icon { get; }
@@ -54,9 +56,9 @@ public sealed partial class Job : ObservableObject
     /// <summary>Stand setzen: Anteil 0…1, „3 von 12“, was gerade dran ist.</summary>
     public void Update(double value, string count, string now = "")
     {
-        Value = Math.Clamp(value, 0, 1);
         Count = count;
         Now = now;
+        Value = Math.Clamp(value, 0, 1);
         Tick();
     }
 
@@ -87,6 +89,7 @@ public sealed partial class Job : ObservableObject
     {
         var n = DateTime.Now;
         Elapsed = Eta.Clock(n - _eta.Start);
+        if (n - _eta.Start >= TimeSpan.FromSeconds(4)) IsLong = true;
         if (_eta.Remaining(Value, n) is { } r)
         {
             Remaining = L.T($"etwa {Eta.Clock(r)}", $"about {Eta.Clock(r)}");

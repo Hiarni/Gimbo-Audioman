@@ -12,6 +12,47 @@
 
 </div>
 
+## 1.1.0
+
+- Library: cover in every row, year and genre as optional columns, sort by clicking a column header
+- Filters “Incomplete”, “No cover”, “Lossy” and “Duplicates” with counts; duplicates show the best quality of each song first
+- Tools with the review window: tags from file names, edit text (capitalisation, replace, spaces, “feat.”), lyrics from LRCLIB, even out volume with ReplayGain
+- Playlist as M3U for USB stick and car radio, preview with one click on the cover
+- Convert: size estimated up front and savings afterwards; “Even out volume” (EBU R128) for devices without ReplayGain
+- Rename highlights the changed part and hides unchanged ones on request
+- Drop area when dragging in, empty library with recently opened folders, short jobs with a slim progress card
+- One job at a time: while converting, saving, renaming, tagging or updating, other write jobs wait with a notice instead of touching the same files at once
+- Updates install only when nothing is running; exiting asks about every running job and waits while saving or renaming
+- Library: F5 reloads, Ctrl+S saves the tags
+- Calmer convert list: files to convert in the accent colour, intentionally skipped ones grey, yellow only for “target exists”
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-17.svg" alt="17 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | Crash when a source was moved or deleted while converting (also when starting again after “Replace source”) |
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | Two sources with the same target (Song.flac and Song.wav) wrote into the same temp file at once; now a temp file each and the second marked “target exists” |
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | After cancelling, temp files were left behind and showed up as tracks on the next load |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | A single timeout aborted “Tag automatically” entirely and said “cancelled”; now the album counts as open and it continues |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | Without title tags, tagging assigned by alphabetical order even when the file names said otherwise; now the name decides, order only for “Track01” etc. |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | Short titles (“Love”) beat longer ones (“Love Song”) in the assignment |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | “Fetch cover” used the selection clicked during the search instead of the searched tracks |
+| <picture><img src="https://img.shields.io/badge/Search_window-F59E0B?style=flat-square" alt="Search window"></picture> | Enter in the search window restarted the search and wiped the hand-picked assignment |
+| <picture><img src="https://img.shields.io/badge/Search_window-F59E0B?style=flat-square" alt="Search window"></picture> | Search window crashed on small or highly scaled screens |
+| <picture><img src="https://img.shields.io/badge/Search_window-F59E0B?style=flat-square" alt="Search window"></picture> | Assignment rows jumped with longer notes; “nothing found” now coloured, plus “For 5 marked tracks” |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | After tagging, rows stayed grey italic and “unreadable” stale |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | One damaged file could abort loading a whole folder |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Returning to the library lost unsaved input, large selections stuttered |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | Progress cards stayed forever after errors while saving or renaming; unexpected errors no longer close the program silently |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | A broken settings file (null lists) crashed every start; program update only with a checksum |
+| <picture><img src="https://img.shields.io/badge/Rename-EC4899?style=flat-square" alt="Rename"></picture> | {CD} gave “0-” without a disc number; page paths were not remembered after renaming; text ran under the buttons; mixed placeholders in English |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | Tags are written via a copy: a full or pulled-out stick no longer damages the file |
+
+</details>
+
 ## 1.0.2
 
 - Light theme with more contrast: cool grey ground instead of Mica, solid white cards, visible borders around cards, fields and buttons, stronger text

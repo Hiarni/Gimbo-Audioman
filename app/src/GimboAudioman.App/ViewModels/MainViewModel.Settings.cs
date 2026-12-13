@@ -101,6 +101,8 @@ public sealed partial class MainViewModel
     }
 
     public bool ConvertLossy { get => Settings.ConvertLossy; set => Set(() => Settings.ConvertLossy = value, nameof(ConvertLossy)); }
+    public bool NormalizeOnConvert { get => Settings.NormalizeOnConvert; set => Set(() => Settings.NormalizeOnConvert = value, nameof(NormalizeOnConvert)); }
+    public bool LyricsSynced { get => Settings.LyricsSynced; set => Set(() => Settings.LyricsSynced = value, nameof(LyricsSynced)); }
     public static List<Choice> UpdateChoices { get; } =
         [new(L.T("Nur per Knopf", "Only on request"), (int)UpdateMode.Manual),
          new(L.T("Suchen und Bescheid geben", "Check and notify"), (int)UpdateMode.Notify),
@@ -224,7 +226,7 @@ public sealed partial class MainViewModel
     /// <summary>Automatisch: einspielen, sobald nichts umgewandelt wird (sonst nach dem Umwandeln).</summary>
     public void InstallIfAutomatic()
     {
-        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && !Converting && !_installing) _ = InstallUpdate();
+        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && Jobs.Count == 0 && !Online && !_installing) _ = InstallUpdate();
     }
 
     private bool _installing;
@@ -253,7 +255,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task InstallUpdate()
     {
-        if (_release is null || Environment.ProcessPath is not { } exe || _installing) return;
+        if (_release is null || Environment.ProcessPath is not { } exe || _installing || Waiting()) return;
         _installing = true;
         Job? job = null;
         try

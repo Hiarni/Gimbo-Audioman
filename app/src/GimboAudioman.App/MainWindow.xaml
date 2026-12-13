@@ -57,7 +57,7 @@
                 </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
-                <ui:NavigationViewItem Content="{l:T 'Einstellungen', 'Settings'}" TargetPageType="{x:Type pages:SettingsPage}">
+                <ui:NavigationViewItem Content="{l:T 'Einstellungen', 'Settings'}" TargetPageType="{x:Type pages:SettingsPage}" ToolTip="{l:T 'Einstellungen', 'Settings'}">
                     <ui:NavigationViewItem.Icon>
                         <ui:SymbolIcon Symbol="Settings24" />
                     </ui:NavigationViewItem.Icon>

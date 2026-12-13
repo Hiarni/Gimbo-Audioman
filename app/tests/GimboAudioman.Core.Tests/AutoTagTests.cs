@@ -158,4 +158,26 @@ public sealed class LookupTests
         Assert.Equal("iTunes", r.Source);
         Assert.Equal("https://x/a/1200x1200bb.jpg", Deezer.CoverUrl(r.Cover, 1200));
     }
+
+    [Fact]
+    public void Sure_checks_file_names_without_title_tags_but_trusts_plain_numbers()
+    {
+        var rel = new Release("it:1", "A", "B", "2020", "", [new(1, 1, "Apfel", "B", TimeSpan.Zero, "t1"), new(1, 2, "Zebra", "B", TimeSpan.Zero, "t2")], 1);
+        TrackInfo F(string name) => new(@"C:\m\" + name) { Album = "A" };
+        var named = new[] { F("Band - Zebra.mp3"), F("Band - Apfel.mp3") };
+        Assert.True(AutoTag.Sure(named, AlbumMatch.Match(named, rel)));
+        var numbered = new[] { F("Track01.mp3"), F("Track02.mp3") };
+        Assert.True(AutoTag.Sure(numbered, AlbumMatch.Match(numbered, rel)));
+        var wrong = new[] { F("Band - Kirsche.mp3"), F("Band - Birne.mp3") };
+        Assert.False(AutoTag.Sure(wrong, AlbumMatch.Match(wrong, rel)));
+    }
+
+    [Fact]
+    public void Longer_contained_title_wins()
+    {
+        var rel = new Release("it:1", "A", "B", "2020", "", [new(1, 1, "Love", "B", TimeSpan.Zero, "t1"), new(1, 2, "Love Song", "B", TimeSpan.Zero, "t2")], 1);
+        var f = new TrackInfo(@"C:\m\03 - Love Song.mp3") { Album = "A" };
+        var g = new TrackInfo(@"C:\m\x.mp3") { Album = "A", Title = "Love" };
+        Assert.Equal("Love Song", AlbumMatch.Match([f, g], rel)[f].Title);
+    }
 }

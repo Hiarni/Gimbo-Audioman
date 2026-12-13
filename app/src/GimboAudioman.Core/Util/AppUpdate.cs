@@ -106,7 +106,9 @@ public static partial class AppUpdate
                     if (total > 0) progress?.Report(0.9 * got / total);
                 }
             }
-            if (release.Sha256 is { Length: 64 } expected)
+            // ohne Prüfsumme von GitHub kein Update: lieber gar nicht als eine unbekannte Datei
+            if (release.Sha256 is not { Length: 64 } expected)
+                throw new InvalidOperationException(L.T("GitHub liefert für dieses Update keine Prüfsumme. Es wurde nichts geändert.", "GitHub gives no checksum for this update. Nothing was changed."));
             {
                 string actual;
                 await using (var fs = File.OpenRead(download)) actual = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false)).ToLowerInvariant();

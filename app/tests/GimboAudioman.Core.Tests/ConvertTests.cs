@@ -147,4 +147,16 @@ public sealed class ConvertTests : IDisposable
         Assert.True(r.ExitCode == 0, r.StdErr);
         return file;
     }
+
+    [Fact]
+    public void Normalize_adds_loudnorm_and_reencodes_remux()
+    {
+        var src = new TrackInfo(@"C:\m\a.aac") { Codec = Codec.Aac, SampleRate = 44100, Duration = TimeSpan.FromMinutes(3) };
+        var s = new AppSettings { NormalizeOnConvert = true };
+        var plan = new ConvertPlan(src, @"C:\m\a.m4a", ConvertAction.Remux);
+        var args = Converter.Args(plan, ConvertTarget.Aac, s, @"C:\m\t.m4a");
+        Assert.Contains("loudnorm=I=-16:TP=-1.5:LRA=11", args);
+        Assert.DoesNotContain("copy", args);
+        Assert.Equal("44100", args[args.IndexOf("-ar") + 1]);
+    }
 }

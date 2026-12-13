@@ -164,6 +164,8 @@ jobs:
             # Haengt das Programm, wird es samt aller Unterprozesse (ffmpeg) beendet.
             if (-not $p.WaitForExit(300000)) { $p.Kill($true); throw "Programm haengt ($lang, keine Antwort nach 300 s)" }
             if (Test-Path "$shots\FEHLER.txt") { Get-Content "$shots\FEHLER.txt"; throw "Fehler beim Start der Oberflaeche ($lang)" }
+            # Kontrastpruefung des Screenshot-Modus: Text, der sich kaum vom Grund abhebt (z. B. schwarz im dunklen Design)
+            if (Test-Path "$shots\KONTRAST.txt") { Get-Content "$shots\KONTRAST.txt"; throw "Zu wenig Kontrast in der Oberflaeche ($lang)" }
             if ($p.ExitCode -ne 0) { throw "Exit-Code $($p.ExitCode) ($lang)" }
             Get-ChildItem $shots | Format-Table Name, Length
             # Alle Bilder auch ins Log (README-Bilder ohne Artefakt-Download)

@@ -40,15 +40,24 @@ public static class Renamer
     /// <summary>Muster bis 0.1.0, wird beim Laden der Einstellungen auf das neue gehoben.</summary>
     public const string OldDefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}";
 
+    /// <summary>Muster in der Sprache der Oberfläche: im Englischen {Artist} statt {Interpret} usw. (beide Schreibweisen gelten immer).</summary>
+    public static string Localize(string pattern) => L.T(pattern, ToEnglish.Aggregate(pattern, (p, t) => p.Replace(t.De, t.En, StringComparison.OrdinalIgnoreCase)));
+
+    internal static readonly (string De, string En)[] ToEnglish =
+    [
+        ("{Albuminterpret}", "{AlbumArtist}"), ("{Titelinterpret}", "{TrackArtist}"), ("{Interpret}", "{Artist}"),
+        ("{Titel}", "{Title}"), ("{Nr}", "{Track}"), ("{CD}", "{Disc}"), ("{Jahr}", "{Year}"),
+    ];
+
     /// <summary>Mitgelieferte Vorlagen (nicht löschbar).</summary>
     public static IReadOnlyList<RenameTemplate> BuiltInTemplates =>
     [
-        new(L.T("Standard: Interpret / Album / Nr - Titel", "Default: Artist / Album / No - Title"), DefaultPattern),
-        new(L.T("Album mit Jahr: Interpret / Jahr - Album / Nr - Titel", "Album with year: Artist / Year - Album / No - Title"), "{Albuminterpret}/[{Jahr} - ]{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}"),
-        new(L.T("Nach Genre: Genre / Interpret / Album / Nr - Titel", "By genre: Genre / Artist / Album / No - Title"), "{Genre}/{Albuminterpret}/{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}"),
-        new(L.T("Flach (USB-Stick, Auto): Interpret - Album - Nr - Titel", "Flat (USB stick, car): Artist - Album - No - Title"), "{Albuminterpret} - {Album} - [{CD}-][{Nr} - ]{Titel}"),
-        new(L.T("Nr - Titel", "No - Title"), "[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}"),
-        new(L.T("Interpret - Titel", "Artist - Title"), "{Interpret} - {Titel}"),
+        new(L.T("Standard: Interpret / Album / Nr - Titel", "Default: Artist / Album / Track - Title"), Localize(DefaultPattern)),
+        new(L.T("Album mit Jahr: Interpret / Jahr - Album / Nr - Titel", "Album with year: Artist / Year - Album / Track - Title"), Localize("{Albuminterpret}/[{Jahr} - ]{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}")),
+        new(L.T("Nach Genre: Genre / Interpret / Album / Nr - Titel", "By genre: Genre / Artist / Album / Track - Title"), Localize("{Genre}/{Albuminterpret}/{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}")),
+        new(L.T("Flach (USB-Stick, Auto): Interpret - Album - Nr - Titel", "Flat (USB stick, car): Artist - Album - Track - Title"), Localize("{Albuminterpret} - {Album} - [{CD}-][{Nr} - ]{Titel}")),
+        new(L.T("Nr - Titel", "Track - Title"), Localize("[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}")),
+        new(L.T("Interpret - Titel", "Artist - Title"), Localize("{Interpret} - {Titel}")),
     ];
 
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
@@ -62,7 +71,7 @@ public static class Renamer
         "album" => Or(t.Album, L.T("Unbekanntes Album", "Unknown album")),
         "titel" or "title" => Or(t.Title, Path.GetFileNameWithoutExtension(t.Path)),
         "nr" or "track" => t.Track > 0 ? t.Track.ToString(t.TrackCount >= 100 ? "000" : "00") : "",
-        "cd" or "disc" => t.Disc > 1 || t.DiscCount > 1 ? t.Disc.ToString() : "",
+        "cd" or "disc" => t.Disc > 1 || t.Disc > 0 && t.DiscCount > 1 ? t.Disc.ToString() : "",
         "jahr" or "year" => t.Year > 0 ? t.Year.ToString() : "",
         "genre" => t.Genre.Split(';')[0].Trim(),
         _ => null,

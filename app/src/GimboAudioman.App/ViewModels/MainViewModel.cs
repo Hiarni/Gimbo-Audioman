@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Rename;
 using GimboAudioman.Core.Settings;
 using GimboAudioman.Core.Util;
 using Wpf.Ui.Controls;
@@ -28,6 +29,18 @@ public sealed partial class MainViewModel : ObservableObject
     public double TaskbarValue => Jobs.FirstOrDefault()?.Value ?? 0;
 
     public Job StartJob(string title, Wpf.Ui.Controls.SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, icon, cancel);
+
+    /// <summary>
+    /// Ein Vorgang nach dem anderen: Umwandeln, Speichern, Umbenennen, Taggen und Updates greifen auf dieselben Dateien zu.
+    /// Läuft schon etwas, Hinweis und true.
+    /// </summary>
+    public bool Waiting()
+    {
+        if (Jobs.Count == 0 && !Online) return false;
+        Show(Jobs.FirstOrDefault() is { } j ? L.T($"Bitte warten, bis „{j.Title}“ fertig ist.", $"Please wait until “{j.Title}” is done.")
+                                           : L.T("Bitte warten, bis die Online-Suche fertig ist.", "Please wait until the online search is done."), InfoBarSeverity.Warning);
+        return true;
+    }
     public ICollectionView TracksView { get; }
 
     /// <summary>Zuletzt geladener Ordner: Grundlage für Umbenennen und die Ordnerstruktur beim Konvertieren.</summary>
@@ -52,24 +65,40 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _noticeOpen;
 
     private readonly DispatcherTimer _noticeTimer = new();
+    private readonly DispatcherTimer _countsTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+
+    private void CountsLater()
+    {
+        _countsTimer.Stop();
+        _countsTimer.Start();
+    }
 
     public MainViewModel(SettingsStore store, AppSettings settings)
     {
         Store = store;
         Settings = settings;
         TracksView = CollectionViewSource.GetDefaultView(Tracks);
-        TracksView.Filter = o => o is TrackRow r && r.Matches(Search.Trim());
+        TracksView.Filter = o => o is TrackRow r && r.Matches(Search.Trim()) && FilterOk(r);
+        // Zähler der Filter gebündelt neu rechnen: beim Laden kommt jede Zeile einzeln
+        _countsTimer.Tick += (_, _) =>
+        {
+            _countsTimer.Stop();
+            UpdateCounts();
+            if (LibFilter != "All") TracksView.Refresh();
+        };
         Jobs.CollectionChanged += (_, e) =>
         {
             foreach (Job j in e.NewItems ?? Array.Empty<Job>())
                 j.PropertyChanged += (_, p) => { if (p.PropertyName == nameof(Job.Value)) OnPropertyChanged(nameof(TaskbarValue)); };
             OnPropertyChanged(nameof(TaskbarState));
             OnPropertyChanged(nameof(TaskbarValue));
+            if (Jobs.Count == 0) InstallIfAutomatic();
         };
         Tracks.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Summary));
             OnPropertyChanged(nameof(HasTracks));
+            CountsLater();
         };
         _noticeTimer.Tick += (_, _) =>
         {
@@ -83,7 +112,7 @@ public sealed partial class MainViewModel : ObservableObject
         RenameSource.CheckedChanged += UpdateRenameSummary;
         ConvertSource.CheckedChanged += UpdateConvertSummary;
         _target = settings.Target;
-        _renamePattern = settings.RenamePattern;
+        _renamePattern = settings.RenamePattern == Renamer.DefaultPattern ? Renamer.Localize(Renamer.DefaultPattern) : settings.RenamePattern;
         LoadTemplates();
         CanUndoRename = Core.Rename.Renamer.LoadJournal(store.RenameJournal) is not null;
     }
@@ -163,6 +192,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 Root = folders[0];
                 Settings.LastFolder = folders[0];
+                Remember(folders[0]);
                 SaveSettings();
             }
             else if (replace)
@@ -230,5 +260,6 @@ public sealed partial class MainViewModel : ObservableObject
             r.Info = info;
             r.Error = err;
         }
+        CountsLater();
     }
 }

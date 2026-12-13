@@ -62,6 +62,7 @@ public sealed record TagEdit
     public string? Genre { get; init; }
     public string? Composer { get; init; }
     public string? Comment { get; init; }
+    public string? Lyrics { get; init; }
 
     public bool IsEmpty => this == new TagEdit();
 }
@@ -154,7 +155,8 @@ public static class TagIo
         {
             return Read(path);
         }
-        catch (Exception ex) when (ex is CorruptFileException or UnsupportedFormatException or IOException or UnauthorizedAccessException)
+        // TagLib wirft bei kaputten Dateien auch ArgumentOutOfRange, IndexOutOfRange, Overflow …: eine Datei darf das Laden nie abbrechen
+        catch (Exception ex)
         {
             error = ex.Message;
             return new TrackInfo(path) { Codec = Codecs.Detect(path, null) };
@@ -164,40 +166,50 @@ public static class TagIo
     public static void Write(string path, TagEdit edit)
     {
         if (edit.IsEmpty) return;
-        using var f = Open(path);
-        var t = f.Tag;
-        if (edit.Title is { } title) t.Title = Null(title);
-        if (edit.Artist is { } artist) t.Performers = Split(artist);
-        if (edit.AlbumArtist is { } aa) t.AlbumArtists = Split(aa);
-        if (edit.Album is { } album) t.Album = Null(album);
-        if (edit.Year is { } y) t.Year = y;
-        if (edit.Track is { } tr) t.Track = tr;
-        if (edit.TrackCount is { } tc) t.TrackCount = tc;
-        if (edit.Disc is { } d) t.Disc = d;
-        if (edit.DiscCount is { } dc) t.DiscCount = dc;
-        if (edit.Genre is { } g) t.Genres = Split(g);
-        if (edit.Composer is { } c) t.Composers = Split(c);
-        if (edit.Comment is { } cm) t.Comment = Null(cm);
-        f.Save();
+        Modify(path, f =>
+        {
+            var t = f.Tag;
+            if (edit.Title is { } title) t.Title = Null(title);
+            if (edit.Artist is { } artist) t.Performers = Split(artist);
+            if (edit.AlbumArtist is { } aa) t.AlbumArtists = Split(aa);
+            if (edit.Album is { } album) t.Album = Null(album);
+            if (edit.Year is { } y) t.Year = y;
+            if (edit.Track is { } tr) t.Track = tr;
+            if (edit.TrackCount is { } tc) t.TrackCount = tc;
+            if (edit.Disc is { } d) t.Disc = d;
+            if (edit.DiscCount is { } dc) t.DiscCount = dc;
+            if (edit.Genre is { } g) t.Genres = Split(g);
+            if (edit.Composer is { } c) t.Composers = Split(c);
+            if (edit.Comment is { } cm) t.Comment = Null(cm);
+            if (edit.Lyrics is { } ly) t.Lyrics = Null(ly);
+        });
     }
 
     /// <summary>Ersetzt alle Bilder durch genau ein Titelbild (Vorderseite, JPEG): so erkennt es jedes Gerät.</summary>
-    public static void SetCover(string path, byte[] image)
-    {
-        using var f = Open(path);
-        f.Tag.Pictures = [Front(image)];
-        f.Save();
-    }
+    public static void SetCover(string path, byte[] image) => Modify(path, f => f.Tag.Pictures = [Front(image)]);
 
     private static Picture Front(byte[] jpeg) =>
         new(new ByteVector(jpeg)) { Type = PictureType.FrontCover, MimeType = "image/jpeg", Description = "" };
 
-    public static void RemoveCovers(string path)
+    public static void RemoveCovers(string path) => Modify(path, f => f.Tag.Pictures = []);
+
+    /// <summary>Liedtext aus dem Tag ("" wenn keiner da ist oder die Datei sich nicht lesen lässt).</summary>
+    public static string ReadLyrics(string path)
     {
-        using var f = Open(path);
-        f.Tag.Pictures = [];
-        f.Save();
+        try
+        {
+            using var f = File.Create(path);
+            return f.Tag.Lyrics ?? "";
+        }
+        // wie TryRead: TagLib wirft bei kaputten Dateien alles Mögliche
+        catch (Exception)
+        {
+            return "";
+        }
     }
+
+    /// <summary>Schreibt den Liedtext; leer = entfernen.</summary>
+    public static void WriteLyrics(string path, string text) => Modify(path, f => f.Tag.Lyrics = Null(text));
 
     /// <summary>Titelbild (oder das erste Bild) oder null.</summary>
     public static byte[]? ReadCover(string path)
@@ -238,10 +250,41 @@ public static class TagIo
         dst.Save();
     }
 
-    // WAV und AIFF haben oft gar keinen Tag-Bereich: einen ID3v2-Tag anlegen, sonst ginge das Schreiben ins Leere.
-    private static File Open(string path)
+    /// <summary>
+    /// Ändert die Tags über eine versteckte Kopie im selben Ordner und tauscht sie dann gegen das Original: ist der Stick voll
+    /// oder wird er mitten im Schreiben abgezogen, bleibt das Original heil (TagLib schreibt sonst direkt in die Datei).
+    /// </summary>
+    internal static void Modify(string path, Action<File> change)
     {
-        var f = File.Create(path);
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!,
+            System.IO.Path.GetFileName(path) + ".gimbo-" + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        var attrs = System.IO.File.GetAttributes(path);
+        System.IO.File.Copy(path, tmp);
+        try
+        {
+            System.IO.File.SetAttributes(tmp, (attrs | FileAttributes.Hidden) & ~FileAttributes.ReadOnly);
+            // TagLib erkennt das Format an der Endung: die der Kopie ist .tmp, darum die des Originals mitgeben
+            using (var f = Open(tmp, "taglib/" + System.IO.Path.GetExtension(path).TrimStart('.').ToLowerInvariant()))
+            {
+                change(f);
+                f.Save();
+            }
+            try { System.IO.File.Replace(tmp, path, null); }
+            catch (Exception ex) when (ex is IOException or PlatformNotSupportedException) { System.IO.File.Move(tmp, path, overwrite: true); }
+            // Replace bzw. Move kann das Versteckt-Merkmal der Kopie mitnehmen
+            System.IO.File.SetAttributes(path, attrs);
+        }
+        catch
+        {
+            try { if (System.IO.File.Exists(tmp)) System.IO.File.Delete(tmp); } catch { }
+            throw;
+        }
+    }
+
+    // WAV und AIFF haben oft gar keinen Tag-Bereich: einen ID3v2-Tag anlegen, sonst ginge das Schreiben ins Leere.
+    private static File Open(string path, string? mime = null)
+    {
+        var f = File.Create(path, mime, ReadStyle.Average);
         if (f is TagLib.Riff.File or TagLib.Aiff.File) f.GetTag(TagTypes.Id3v2, true);
         return f;
     }

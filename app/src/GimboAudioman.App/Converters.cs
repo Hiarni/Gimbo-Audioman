@@ -38,7 +38,7 @@ public sealed class EqualsConverter : IValueConverter
         string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.Ordinal);
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is true && parameter is string s && targetType.IsEnum ? Enum.Parse(targetType, s) : Binding.DoNothing;
+        value is true && parameter is string s ? (targetType.IsEnum ? Enum.Parse(targetType, s) : s) : Binding.DoNothing;
 }
 
 public sealed class TextVisConverter : IValueConverter

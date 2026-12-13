@@ -98,6 +98,7 @@ public sealed partial class MainViewModel
     public void SetSelection(IEnumerable<TrackRow> rows)
     {
         Selected = rows.ToList();
+        if (Playing) StopPlay();
         var infos = Selected.Select(r => r.Info).ToList();
         if (!_watching)
         {
@@ -161,7 +162,7 @@ public sealed partial class MainViewModel
         return string.Join(" · ", new[] { formats, length > TimeSpan.Zero ? Eta.Clock(length) : "", size > 0 ? Fmt(size) : "" }.Where(x => x.Length > 0));
     }
 
-    internal static string Fmt(long bytes) => bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
+    internal static string Fmt(long bytes) => bytes >= 1L << 30 ? $"{bytes / 1073741824.0:0.0} GB" : bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
 
     public static BitmapSource? ToImage(byte[]? bytes)
     {
@@ -205,6 +206,7 @@ public sealed partial class MainViewModel
     /// <summary>Prüffenster zeigen (bisher → neu, abwählbar) und nur das Angehakte schreiben.</summary>
     private async Task ReviewAndWriteAsync(string heading, string detail, IReadOnlyList<Proposal> proposals, string ok, string? note = null)
     {
+        if (Waiting()) return;
         var accepted = ReviewWindow.Show(heading, detail, proposals, ok, note);
         if (accepted is null)
         {
@@ -226,6 +228,8 @@ public sealed partial class MainViewModel
         var errors = new List<string>();
         var job = StartJob(L.T($"Speichert {list.Count} Dateien", $"Saving {list.Count} files"), SymbolRegular.Save24);
         var progress = new Progress<int>(i => job.Update((double)i / list.Count, L.T($"{i} von {list.Count}", $"{i} of {list.Count}"), list[Math.Min(i, list.Count - 1)].Row.FileName));
+        try
+        {
         await Task.Run(() =>
         {
             for (var i = 0; i < list.Count; i++)
@@ -238,13 +242,17 @@ public sealed partial class MainViewModel
                     if (a.Cover is { } c) TagIo.SetCover(a.Row.Info.Path, c);
                     else if (a.RemoveCover) TagIo.RemoveCovers(a.Row.Info.Path);
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TagLib.CorruptFileException or TagLib.UnsupportedFormatException or NotSupportedException)
+                catch (Exception ex)
                 {
                     lock (errors) errors.Add($"{a.Row.FileName}: {ex.Message}");
                 }
             }
         });
-        job.End();
+        }
+        finally
+        {
+            job.End();
+        }
         foreach (var a in list) Refresh(a.Row);
         SetSelection(Selected);
         OnPropertyChanged(nameof(Summary));
@@ -320,8 +328,10 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task FetchCover()
     {
-        if (Selected.Count == 0 || Online || App.Demo is not null) return;
-        var groups = Selected.GroupBy(r => AlbumKey(r.Info)).ToList();
+        if (Selected.Count == 0 || App.Demo is not null || Waiting()) return;
+        // Auswahl jetzt festhalten: während der Suche kann die Liste weiter angeklickt werden
+        var rows = Selected.ToList();
+        var groups = rows.GroupBy(r => AlbumKey(r.Info)).ToList();
         _autoCts = new CancellationTokenSource();
         var ct = _autoCts.Token;
         Online = AutoRunning = true;
@@ -366,7 +376,7 @@ public sealed partial class MainViewModel
         }
         await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),
             stopped + L.T($"Deezer oder iTunes · {images.Count} von {groups.Count} Alben bzw. Titeln gefunden · als Standard-JPEG bis {Settings.CoverSize} px", $"Deezer or iTunes · {images.Count} of {groups.Count} albums or tracks found · as standard JPEG up to {Settings.CoverSize} px"),
-            Selected.Where(r => images.ContainsKey(AlbumKey(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[AlbumKey(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
+            rows.Where(r => images.ContainsKey(AlbumKey(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[AlbumKey(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
             images.Count < groups.Count ? L.T($"Für {groups.Count - images.Count} Alben bzw. Titel gab es kein Bild; sie bleiben, wie sie sind.", $"There was no image for {groups.Count - images.Count} albums or tracks; they stay as they are.") + problems : null);
     }
 
@@ -374,7 +384,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task FindAlbum()
     {
-        if (Selected.Count == 0 || Online || App.Demo is not null) return;
+        if (Selected.Count == 0 || App.Demo is not null || Waiting()) return;
         // Ein Suchfenster ordnet ein Album zu; für viele Alben oder Einzeltitel auf einmal ist „Automatisch taggen“ da.
         var albums = Selected.Select(r => AlbumKey(r.Info)).Distinct().Count();
         if (albums > 1)

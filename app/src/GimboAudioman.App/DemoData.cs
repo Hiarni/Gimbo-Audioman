@@ -62,7 +62,38 @@ public sealed class DemoData
             {
                 Title = d[i].Title, Artist = d[i].Artist, AlbumArtist = "Various Artists", Album = "Sommer Mix 2024", Year = 2024,
                 Track = (uint)(i + 1), Genre = "House", Codec = Codec.Mp3, Bitrate = 256, SampleRate = 44100,
+                Duration = TimeSpan.FromSeconds(214 + i * 30),
             });
+        // dasselbe Lied noch einmal verlustfrei: für den Filter „Doppelte“
+        Tracks.Add(new TrackInfo($@"{Root}\Downloads\Gruppe D - Sommerwind.flac")
+        {
+            Title = "Sommerwind", Artist = "Gruppe D", Genre = "House", Codec = Codec.Flac, Bitrate = 1010, SampleRate = 44100,
+            BitsPerSample = 16, Duration = TimeSpan.FromSeconds(215),
+        });
+        // Länge und Größe, damit die Schätzung beim Konvertieren etwas zeigt
+        for (var i = 0; i < Tracks.Count; i++)
+        {
+            var t = Tracks[i];
+            var sec = t.Duration > TimeSpan.Zero ? t.Duration.TotalSeconds : 190 + i * 13;
+            Tracks[i] = t with { Duration = TimeSpan.FromSeconds(sec), Size = (long)(t.Bitrate * 1000 / 8.0 * sec) };
+        }
+    }
+
+    private readonly Dictionary<string, ImageSource> _thumbs = [];
+
+    /// <summary>Kleines Cover für die Liste im Bildschirmfoto-Modus.</summary>
+    public ImageSource? Thumb(TrackInfo info)
+    {
+        if (_thumbs.TryGetValue(info.Album, out var t)) return t;
+        if (CoverFor(info) is not { } png) return null;
+        var b = new BitmapImage();
+        b.BeginInit();
+        b.StreamSource = new MemoryStream(png);
+        b.DecodePixelWidth = 64;
+        b.CacheOption = BitmapCacheOption.OnLoad;
+        b.EndInit();
+        b.Freeze();
+        return _thumbs[info.Album] = b;
     }
 
     /// <summary>Gemaltes Cover je Album (Verlauf mit Kreisen), damit die Bilder nicht leer wirken.</summary>
