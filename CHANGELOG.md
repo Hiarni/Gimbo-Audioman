@@ -12,6 +12,25 @@
 
 </div>
 
+## 1.0.2
+
+- Helles Design mit mehr Kontrast: kühler grauer Grund statt Mica, deckend weiße Karten, sichtbare Rahmen um Karten, Felder und Knöpfe, kräftigere Schrift
+- Neue Fortschrittskarte für alles, was länger dauert (Umwandeln, automatisch taggen, Cover holen, Speichern, Umbenennen, Rückgängig, Updates): große Prozentzahl, Balken, Stand, vergangene Zeit, Restzeit, „Fertig gegen“, Tempo bzw. Treffer, was gerade dran ist, und Abbrechen
+- Die Karte erscheint auf jeder Seite, mehrere Vorgänge stehen untereinander; Taskleiste und Infobereich zeigen den Stand ebenfalls
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Darstellung-F59E0B?style=flat-square" alt="Darstellung"></picture> | Im hellen Design verschwammen Karten, Eingabefelder und Knopfränder im fast gleich hellen Grund |
+| <picture><img src="https://img.shields.io/badge/Fortschritt-0EA5E9?style=flat-square" alt="Fortschritt"></picture> | Speichern, Umbenennen und Rückgängig liefen bei vielen Dateien ohne jede Anzeige |
+| <picture><img src="https://img.shields.io/badge/Fortschritt-0EA5E9?style=flat-square" alt="Fortschritt"></picture> | „Abbrechen“ stand doppelt (Kopfzeile und unten); jetzt einmal auf der Karte, mit „Bricht ab …“ bis zum Halt |
+
+</details>
+
 ## 1.0.1
 
 - „Online suchen“ und „Änderungen prüfen“ öffnen groß, lassen sich maximieren und merken sich ihre Größe; im Prüffenster wachsen die Spalten mit dem Fenster

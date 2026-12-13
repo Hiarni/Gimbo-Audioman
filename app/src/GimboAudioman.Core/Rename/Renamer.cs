@@ -168,12 +168,15 @@ public static class Renamer
     /// leere alte Ordner unter <paramref name="root"/> werden gelöscht. Gibt alle Verschiebungen in Reihenfolge zurück (für Rückgängig).
     /// Mit <paramref name="copy"/> bleiben die Quellen, Bilder werden dazukopiert.
     /// </summary>
-    public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors, bool copy = false)
+    public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         var done = new List<RenameMove>();
         var lastTargetDir = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var it in items.Where(i => i.State == RenameState.Ok))
+        var todo = items.Where(i => i.State == RenameState.Ok).ToList();
+        for (var n = 0; n < todo.Count; n++)
         {
+            var it = todo[n];
+            progress?.Report((n, todo.Count, Path.GetFileName(it.Old)));
             try
             {
                 if (copy) Copy(it.Old, it.New);
@@ -217,12 +220,13 @@ public static class Renamer
     /// Macht Verschiebungen rückwärts rückgängig, Kopien werden gelöscht. Leere Ordner unter <paramref name="root"/> (dem Ziel)
     /// verschwinden danach. Gibt zurück, wie viele zurückgingen.
     /// </summary>
-    public static int Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false)
+    public static int Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         var n = 0;
         for (var i = moves.Count - 1; i >= 0; i--)
         {
             var m = moves[i];
+            progress?.Report((moves.Count - 1 - i, moves.Count, Path.GetFileName(m.To)));
             try
             {
                 if (!File.Exists(m.To)) throw new FileNotFoundException(L.T("Datei nicht mehr da.", "File no longer there."));

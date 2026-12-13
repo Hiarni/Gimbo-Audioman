@@ -65,12 +65,12 @@ public sealed partial class MainViewModel
         var n = new Tally();
         var step = 0;
         var stopped = "";
-        var eta = new Eta();
+        var job = StartJob(L.T($"Taggt {list.Count} Titel automatisch", $"Tagging {list.Count} tracks automatically"), SymbolRegular.Wand24, _autoCts.Cancel);
         void Progress(string what)
         {
+            job.SetExtra(L.T("Gefunden", "Found"), $"{n.Albums + n.Filled}" + (n.NotFound > 0 ? L.T($" · {n.NotFound} offen", $" · {n.NotFound} open") : ""));
+            job.Update((double)step / steps, L.T($"{step + 1} von {steps}", $"{step + 1} of {steps}"), what);
             step++;
-            Show(L.T($"Suche online: {step} von {steps} · ", $"Searching online: {step} of {steps} · ") + eta.Text((double)(step - 1) / steps)
-                 + L.T($"\nGerade: {what}", $"\nNow: {what}"), InfoBarSeverity.Informational, sticky: true);
         }
         try
         {
@@ -96,6 +96,7 @@ public sealed partial class MainViewModel
         finally
         {
             Online = AutoRunning = false;
+            job.End();
         }
         if (n.Found.Count == 0)
         {

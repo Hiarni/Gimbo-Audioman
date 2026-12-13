@@ -298,7 +298,9 @@ public sealed partial class MainViewModel
                 verb)) return;
         var root = RenameSource.Root;
         var copy = mode == RenameMode.Copy;
-        var moves = await Task.Run(() => Renamer.Apply(items, root, errors, copy));
+        var job = StartJob(title.TrimEnd('?'), SymbolRegular.Rename24);
+        var moves = await Task.Run(() => Renamer.Apply(items, root, errors, copy, JobProgress(job)));
+        job.End();
         if (!copy) Moved(moves, back: false);
         Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, moves, target ?? "", copy));
         CanUndoRename = moves.Count > 0;
@@ -310,6 +312,10 @@ public sealed partial class MainViewModel
             errors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
     }
 
+    /// <summary>Stand aus einem Hintergrund-Thread („3 von 12“, Dateiname) auf die Karte bringen.</summary>
+    private static IProgress<(int Done, int Total, string Name)> JobProgress(Job job) =>
+        new Progress<(int Done, int Total, string Name)>(p => job.Update((double)p.Done / Math.Max(1, p.Total), L.T($"{p.Done} von {p.Total}", $"{p.Done} of {p.Total}"), p.Name));
+
     [RelayCommand]
     private async Task UndoRename()
     {
@@ -320,7 +326,9 @@ public sealed partial class MainViewModel
                        : L.T($"{files} Dateien bekommen ihre alten Namen und Ordner zurück.", $"{files} files get their old names and folders back."),
                 L.T("Rückgängig machen", "Undo"))) return;
         var errors = new List<string>();
-        var n = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy));
+        var job = StartJob(L.T("Mache das Umbenennen rückgängig", "Undoing the rename"), SymbolRegular.ArrowUndo24);
+        var n = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, JobProgress(job)));
+        job.End();
         if (!j.Copy) Moved(j.Moves, back: true);
         try { File.Delete(Store.RenameJournal); } catch (IOException) { }
         CanUndoRename = false;
@@ -342,21 +350,6 @@ public sealed partial class MainViewModel
 
     [ObservableProperty]
     private bool _converting;
-
-    [ObservableProperty]
-    private double _progress;
-
-    [ObservableProperty]
-    private string _progressText = "";
-
-    /// <summary>Zweite Zeile beim Umwandeln: welche Dateien gerade dran sind.</summary>
-    [ObservableProperty]
-    private string _progressDetail = "";
-
-    /// <summary>Fortschritt auch in der Taskleiste.</summary>
-    public System.Windows.Shell.TaskbarItemProgressState TaskbarState => Converting ? System.Windows.Shell.TaskbarItemProgressState.Normal : System.Windows.Shell.TaskbarItemProgressState.None;
-
-    partial void OnConvertingChanged(bool value) => OnPropertyChanged(nameof(TaskbarState));
 
     private CancellationTokenSource? _convertCts;
 
@@ -396,8 +389,6 @@ public sealed partial class MainViewModel
         var root = ConvertSource.Root;
         foreach (var r in ConvertSource.Rows)
             ConvertRows.Add(new ConvertRow(Converter.Plan(r.Info, Target, Settings, root.Length > 0 ? root : null, App.Demo is null ? null : _ => false), r));
-        Progress = 0;
-        ProgressText = "";
         UpdateConvertSummary();
     }
 
@@ -441,17 +432,14 @@ public sealed partial class MainViewModel
         double doneSec = 0;
         var eta = new Eta();
         var running = new ConcurrentDictionary<ConvertRow, byte>();
+        var job = StartJob(L.T($"Wandle {jobs.Count} Dateien nach {Converter.Label(target)} um", $"Converting {jobs.Count} files to {Converter.Label(target)}"), SymbolRegular.ArrowSwap24, _convertCts.Cancel);
         var replaced = new ConcurrentBag<(ConvertRow Row, string Old, string New)>();
         void Tick()
         {
-            var f = doneSec / total;
-            Progress = f;
             var secs = (DateTime.Now - eta.Start).TotalSeconds;
-            var speed = secs > 1 && doneSec > 0 ? L.T($" · {doneSec / secs:0.#}× Echtzeit", $" · {doneSec / secs:0.#}× real time") : "";
-            ProgressText = L.T($"{done} von {jobs.Count} Dateien fertig", $"{done} of {jobs.Count} files done") + (failed > 0 ? L.T($" ({failed} Fehler)", $" ({failed} errors)") : "")
-                           + L.T($" · Musik {Eta.Clock(TimeSpan.FromSeconds(doneSec))} von {Eta.Clock(TimeSpan.FromSeconds(total))}", $" · music {Eta.Clock(TimeSpan.FromSeconds(doneSec))} of {Eta.Clock(TimeSpan.FromSeconds(total))}")
-                           + " · " + eta.Text(f) + speed;
-            ProgressDetail = running.IsEmpty ? "" : L.T("Gerade: ", "Now: ") + string.Join(", ", running.Keys.Select(r => r.Name));
+            job.SetExtra(L.T("Tempo", "Speed"), secs > 1 && doneSec > 0 ? L.T($"{doneSec / secs:0.#}× Echtzeit", $"{doneSec / secs:0.#}× real time") : "…");
+            job.Update(doneSec / total, L.T($"{done} von {jobs.Count}", $"{done} of {jobs.Count}") + (failed > 0 ? L.T($" · {failed} Fehler", $" · {failed} errors") : ""),
+                string.Join(", ", running.Keys.Select(r => r.Name)));
         }
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) => Tick();
@@ -514,7 +502,7 @@ public sealed partial class MainViewModel
         finally
         {
             timer.Stop();
-            ProgressDetail = "";
+            job.End();
             Converting = false;
             StartConvertCommand.NotifyCanExecuteChanged();
             InstallIfAutomatic();

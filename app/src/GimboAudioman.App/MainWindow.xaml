@@ -17,9 +17,9 @@
     WindowCornerPreference="Round"
     WindowStartupLocation="CenterScreen">
     <Window.TaskbarItemInfo>
-        <TaskbarItemInfo ProgressState="{Binding TaskbarState}" ProgressValue="{Binding Progress}" />
+        <TaskbarItemInfo ProgressState="{Binding TaskbarState}" ProgressValue="{Binding TaskbarValue}" />
     </Window.TaskbarItemInfo>
-    <Grid>
+    <Grid Background="{DynamicResource Ui.WindowGround}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

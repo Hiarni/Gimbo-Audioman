@@ -12,6 +12,25 @@
 
 </div>
 
+## 1.0.2
+
+- Light theme with more contrast: cool grey ground instead of Mica, solid white cards, visible borders around cards, fields and buttons, stronger text
+- New progress card for everything that takes a while (converting, tagging automatically, fetching covers, saving, renaming, undo, updates): large percentage, bar, count, elapsed time, time left, “done around”, speed or hits, what is running now, and cancel
+- The card shows on every page, several jobs stack; the taskbar and the notification area show the progress too
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Layout-F59E0B?style=flat-square" alt="Layout"></picture> | In the light theme cards, input fields and button borders blurred into an almost equally light ground |
+| <picture><img src="https://img.shields.io/badge/Progress-0EA5E9?style=flat-square" alt="Progress"></picture> | Saving, renaming and undo ran without any display with many files |
+| <picture><img src="https://img.shields.io/badge/Progress-0EA5E9?style=flat-square" alt="Progress"></picture> | “Cancel” appeared twice (header and bottom); now once on the card, with “Cancelling …” until it stops |
+
+</details>
+
 ## 1.0.1
 
 - “Search online” and “Review changes” open large, can be maximized and remember their size; in the review window the columns grow with the window

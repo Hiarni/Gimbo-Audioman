@@ -18,6 +18,16 @@ public sealed partial class MainViewModel : ObservableObject
     public AppSettings Settings { get; }
 
     public ObservableCollection<TrackRow> Tracks { get; } = [];
+
+    /// <summary>Laufende Vorgänge; jede Seite zeigt sie als Fortschrittskarte, die Taskleiste den ersten.</summary>
+    public ObservableCollection<Job> Jobs { get; } = [];
+
+    public System.Windows.Shell.TaskbarItemProgressState TaskbarState =>
+        Jobs.Count > 0 ? System.Windows.Shell.TaskbarItemProgressState.Normal : System.Windows.Shell.TaskbarItemProgressState.None;
+
+    public double TaskbarValue => Jobs.FirstOrDefault()?.Value ?? 0;
+
+    public Job StartJob(string title, Wpf.Ui.Controls.SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, icon, cancel);
     public ICollectionView TracksView { get; }
 
     /// <summary>Zuletzt geladener Ordner: Grundlage für Umbenennen und die Ordnerstruktur beim Konvertieren.</summary>
@@ -49,6 +59,13 @@ public sealed partial class MainViewModel : ObservableObject
         Settings = settings;
         TracksView = CollectionViewSource.GetDefaultView(Tracks);
         TracksView.Filter = o => o is TrackRow r && r.Matches(Search.Trim());
+        Jobs.CollectionChanged += (_, e) =>
+        {
+            foreach (Job j in e.NewItems ?? Array.Empty<Job>())
+                j.PropertyChanged += (_, p) => { if (p.PropertyName == nameof(Job.Value)) OnPropertyChanged(nameof(TaskbarValue)); };
+            OnPropertyChanged(nameof(TaskbarState));
+            OnPropertyChanged(nameof(TaskbarValue));
+        };
         Tracks.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Summary));

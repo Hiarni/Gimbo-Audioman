@@ -41,7 +41,6 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string _ffmpegUpdateText = L.T("Noch nicht gesucht.", "Not checked yet.");
     [ObservableProperty] private bool _ffmpegUpdateReady;
     [ObservableProperty] private bool _ffmpegUpdating;
-    [ObservableProperty] private double _ffmpegProgress;
 
     private FfmpegRelease? _ffmpegOffer;
 
@@ -211,8 +210,8 @@ public sealed partial class MainViewModel
                     $"Downloads ffmpeg {_ffmpegOffer.Version} (about 100 MB) from the gyan.dev mirror on GitHub, checks the checksum and that all audio encoders are there. The current version is kept for “Back”."),
                 L.T("Laden und umstellen", "Download and switch"))) return;
         FfmpegUpdating = true;
-        FfmpegProgress = 0;
         FfmpegUpdateText = L.T($"Lade ffmpeg {_ffmpegOffer.Version} …", $"Downloading ffmpeg {_ffmpegOffer.Version} …");
+        var job = StartJob(L.T($"Aktualisiert ffmpeg auf {_ffmpegOffer.Version}", $"Updating ffmpeg to {_ffmpegOffer.Version}"), SymbolRegular.ArrowDownload24);
         try
         {
             using var http = FfmpegSetup.CreateClient(App.VersionText);
@@ -220,9 +219,10 @@ public sealed partial class MainViewModel
             var version = _ffmpegOffer.Version;
             var folder = await FfmpegSetup.InstallAsync(http, _ffmpegOffer, Store.FfmpegUpdateFolder, new Progress<double>(p =>
             {
-                FfmpegProgress = p * 100;
-                // bis 90 % Download, danach Prüfsumme, Entpacken und Probelauf
+                // bis 90 % Download (etwa 100 MB), danach Prüfsumme, Entpacken und Probelauf
                 FfmpegUpdateText = (p < 0.9 ? L.T($"Lade ffmpeg {version} · ", $"Downloading ffmpeg {version} · ") : L.T("Prüfe und entpacke · ", "Checking and unpacking · ")) + eta.Text(p);
+                job.Update(p, p < 0.9 ? $"{p / 0.9 * 100:0} % " + L.T("geladen", "downloaded") : L.T("prüfen", "checking"),
+                    p < 0.9 ? L.T("Download vom gyan.dev-Spiegel", "Download from the gyan.dev mirror") : L.T("Prüfsumme, Entpacken, Probelauf", "Checksum, unpacking, test run"));
             }));
             Settings.FfmpegPreviousDir = Settings.FfmpegUpdateDir;
             Settings.FfmpegUpdateDir = folder;
@@ -240,6 +240,7 @@ public sealed partial class MainViewModel
         finally
         {
             FfmpegUpdating = false;
+            job.End();
         }
     }
 

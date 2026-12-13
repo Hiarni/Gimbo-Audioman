@@ -255,11 +255,17 @@ public sealed partial class MainViewModel
     {
         if (_release is null || Environment.ProcessPath is not { } exe || _installing) return;
         _installing = true;
+        Job? job = null;
         try
         {
             UpdateText = L.T("Lädt …", "Downloading …");
+            job = StartJob(L.T($"Lädt das Update {_release.Version}", $"Downloading update {_release.Version}"), Wpf.Ui.Controls.SymbolRegular.ArrowDownload24);
             using var http = AppUpdate.CreateClient();
-            var fresh = await AppUpdate.PrepareAsync(http, _release, exe, new Progress<double>(p => UpdateText = L.T($"Lädt … {p:P0}", $"Downloading … {p:P0}")));
+            var fresh = await AppUpdate.PrepareAsync(http, _release, exe, new Progress<double>(p =>
+            {
+                UpdateText = L.T($"Lädt … {p:P0}", $"Downloading … {p:P0}");
+                job.Update(p, $"{p * 100:0} %", "GitHub");
+            }));
             AppUpdate.Swap(exe, fresh);
             App.Restart(saveSettings: true, afterUpdate: true);
         }
@@ -271,6 +277,7 @@ public sealed partial class MainViewModel
         finally
         {
             _installing = false;
+            job?.End();
         }
     }
 }

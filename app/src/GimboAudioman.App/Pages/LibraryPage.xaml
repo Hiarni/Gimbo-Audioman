@@ -52,14 +52,16 @@
                 <ui:ProgressRing Width="20" Height="20" Margin="0,0,12,0" IsIndeterminate="True" Visibility="{Binding Online, Converter={StaticResource Vis}}" ToolTip="{l:T 'Online-Abfrage läuft', 'Online lookup running'}" />
                 <ui:TextBox Width="220" Margin="0,0,8,0" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:T 'Suchen: Titel, Album …', 'Search: title, album …'}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding AutoTagCommand}" Content="{l:T 'Automatisch taggen', 'Tag automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Die markierten Titel (ohne Markierung alle) bei iTunes und Deezer suchen und eindeutige Treffer samt Cover übernehmen; vollständige Dateien bleiben unberührt', 'Look up the marked tracks (without marks all) on iTunes and Deezer and apply clear matches with covers; complete files are left alone'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
-                <ui:Button Margin="0,0,6,0" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding AutoRunning, Converter={StaticResource Vis}}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding OpenFolderCommand}" Content="{l:T 'Ordner öffnen', 'Open folder'}" Icon="{ui:SymbolIcon FolderOpen24}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding AddFilesCommand}" Content="{l:T 'Dateien', 'Files'}" Icon="{ui:SymbolIcon DocumentAdd24}" ToolTip="{l:T 'Einzelne Dateien hinzufügen', 'Add single files'}" />
                 <ui:Button Command="{Binding ReloadCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}" ToolTip="{l:T 'Neu einlesen', 'Reload'}" />
             </StackPanel>
         </Grid>
 
-        <ui:InfoBar Grid.Row="1" Margin="0,0,0,12" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+        <StackPanel Grid.Row="1">
+            <ItemsControl Focusable="False" ItemsSource="{Binding Jobs}" />
+            <ui:InfoBar Margin="0,0,0,12" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+        </StackPanel>
 
         <!-- Leerzustand -->
         <Border Grid.Row="2" Style="{StaticResource Card}" Visibility="{Binding HasTracks, Converter={StaticResource NotVis}}">

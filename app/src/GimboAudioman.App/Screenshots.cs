@@ -58,11 +58,18 @@ public static class Screenshots
                 var work = vm.ConvertRows.Where(r => r.Track.IsChecked && r.Plan.Action != Core.Audio.ConvertAction.Skip).ToList();
                 for (var i = 0; i < work.Count; i++) (work[i].State, work[i].Tone) = i < 3 ? ("−38 %", "Ok") : i < 5 ? (L.T("läuft …", "running …"), "Info") : (work[i].State, work[i].Tone);
                 vm.Converting = true;
-                vm.Progress = 0.42;
-                vm.ProgressText = L.T($"3 von {work.Count} Dateien fertig · Musik 12:31 von 29:48 · ", $"3 of {work.Count} files done · music 12:31 of 29:48 · ")
-                                  + new Eta(DateTime.Now.AddSeconds(-84)).Text(0.42) + L.T(" · 8,9× Echtzeit", " · 8.9× real time");
-                vm.ProgressDetail = L.T("Gerade: ", "Now: ") + string.Join(", ", work.Skip(3).Take(2).Select(r => r.Name));
+                var job = ViewModels.Job.Demo(vm.Jobs, L.T($"Wandle {work.Count} Dateien nach Opus um", $"Converting {work.Count} files to Opus"), Wpf.Ui.Controls.SymbolRegular.ArrowSwap24,
+                    TimeSpan.FromSeconds(84), 0.42, L.T($"3 von {work.Count}", $"3 of {work.Count}"), string.Join(", ", work.Skip(3).Take(2).Select(r => r.Name)));
+                job.SetExtra(L.T("Tempo", "Speed"), L.T("8,9× Echtzeit", "8.9× real time"));
                 await Save(window, folder, "konvertieren-laeuft" + suffix);
+                // Cover-Suche in der Bibliothek, nur zum Prüfen der Karte
+                job.End();
+                window.NavigateTo(typeof(LibraryPage));
+                var cover = ViewModels.Job.Demo(vm.Jobs, L.T("Sucht Cover für 12 Alben bzw. Titel", "Searching covers for 12 albums or tracks"), Wpf.Ui.Controls.SymbolRegular.Image24,
+                    TimeSpan.FromSeconds(23), 0.58, L.T("8 von 12", "8 of 12"), "Sommer Mix 2024");
+                cover.SetExtra(L.T("Gefunden", "Found"), "6");
+                await Save(window, folder, "bibliothek-laeuft" + suffix);
+                cover.End();
                 vm.Converting = false;
                 vm.RefreshConvert();
 

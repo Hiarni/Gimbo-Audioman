@@ -25,7 +25,10 @@
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Einstellungen', 'Settings'}" />
             <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{l:T 'Gelten für diesen PC und werden sofort gespeichert.', 'Apply to this PC and are saved immediately.'}" />
         </StackPanel>
-        <ui:InfoBar Grid.Row="1" MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,4" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+        <StackPanel Grid.Row="1" MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,4">
+            <ItemsControl Focusable="False" ItemsSource="{Binding Jobs}" />
+            <ui:InfoBar IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+        </StackPanel>
         <TabControl Grid.Row="2" Margin="0,8,0,0" Padding="0,0,12,0" Style="{StaticResource PageTabs}" Tag="{StaticResource PageNarrow}">
 
             <TabItem Header="{l:T 'Allgemein', 'General'}">
@@ -171,9 +174,6 @@
                                     <ui:Button Margin="0,0,8,0" Command="{Binding CheckFfmpegUpdateCommand}" Content="{l:T 'Nach Update suchen', 'Check for update'}" Icon="{ui:SymbolIcon ArrowSync24}" />
                                     <ui:Button Appearance="Primary" Command="{Binding InstallFfmpegUpdateCommand}" Content="{l:T 'Aktualisieren', 'Update'}" Icon="{ui:SymbolIcon ArrowDownload24}" Visibility="{Binding FfmpegUpdateReady, Converter={StaticResource Vis}}" />
                                 </StackPanel>
-                            </c:SettingCard>
-                            <c:SettingCard Sub="True" Header="{l:T 'Fortschritt', 'Progress'}" Icon="Empty" Visibility="{Binding FfmpegUpdating, Converter={StaticResource Vis}}">
-                                <ProgressBar Width="220" Maximum="100" Value="{Binding FfmpegProgress}" />
                             </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Zurück zur vorigen Fassung', 'Back to the previous version'}" Description="{l:T 'Nach einem Update: wieder die Fassung davor (oder die im Programm enthaltene).', 'After an update: the version before it again (or the one included in the program).'}" Icon="ArrowUndo24" Visibility="{Binding CanFfmpegRollback, Converter={StaticResource Vis}}">
                                 <ui:Button Command="{Binding RollbackFfmpegCommand}" Content="{l:T 'Zurück', 'Back'}" Icon="{ui:SymbolIcon ArrowUndo24}" />

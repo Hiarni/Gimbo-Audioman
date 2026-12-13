@@ -6,6 +6,7 @@
     xmlns:c="clr-namespace:GimboAudioman.App.Controls"
     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:GimboAudioman.App.ViewModels"
     ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <ResourceDictionary>
@@ -260,6 +261,119 @@
                 <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
                 <Setter Property="MaxWidth" Value="400" />
             </Style>
+
+            <!-- Fortschrittsbalken der Vorgangskarte: 8 px, rund, Akzent auf getönter Spur -->
+            <Style x:Key="JobBar" TargetType="ProgressBar">
+                <Setter Property="Height" Value="8" />
+                <Setter Property="Minimum" Value="0" />
+                <Setter Property="Maximum" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ProgressBar">
+                            <Grid>
+                                <Border x:Name="PART_Track" Background="{DynamicResource Ui.Accent.Fill}" CornerRadius="4" />
+                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="4" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="JobStat" TargetType="Border">
+                <Setter Property="Padding" Value="16,0" />
+                <Setter Property="BorderThickness" Value="1,0,0,0" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="JobStatLabel" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="JobStatValue" TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,2,0,0" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+
+            <!-- Laufender Vorgang (Seiten zeigen {Binding Jobs} in einem ItemsControl): Symbol mit Drehring, Titel, was gerade dran ist,
+                 große Prozentzahl, Balken, darunter Stand, vergangen, Restzeit, Ende und Tempo bzw. Treffer -->
+            <DataTemplate DataType="{x:Type vm:Job}">
+                <Border Margin="0,0,0,12" Style="{StaticResource Card}" ClipToBounds="True">
+                    <Grid>
+                        <Border Width="4" HorizontalAlignment="Left" Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                        <Grid Margin="20,14,18,14">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="46" Height="46" Margin="0,0,14,0" VerticalAlignment="Center">
+                                <Ellipse Margin="5" Fill="{DynamicResource Ui.Accent.Fill}" />
+                                <ui:SymbolIcon FontSize="20" Foreground="{DynamicResource Ui.Accent}" Symbol="{Binding Icon}" />
+                                <ui:ProgressRing Width="46" Height="46" IsIndeterminate="True" />
+                            </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Now}" Visibility="{Binding HasNow, Converter={StaticResource Vis}}">
+                                    <Run Text="{local:T 'Gerade:', 'Now:'}" /> <Run FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Now, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Margin="16,0,16,0" VerticalAlignment="Center" FontSize="30" FontWeight="SemiBold" Foreground="{DynamicResource Ui.Accent}" Text="{Binding Percent}" />
+                            <ui:Button Grid.Column="3" VerticalAlignment="Center" Command="{Binding CancelCommand}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding CanCancel, Converter={StaticResource Vis}}">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                        <Setter Property="Content" Value="{local:T 'Abbrechen', 'Cancel'}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Cancelling}" Value="True">
+                                                <Setter Property="Content" Value="{local:T 'Bricht ab …', 'Cancelling …'}" />
+                                                <Setter Property="IsEnabled" Value="False" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                            </ui:Button>
+                            <ProgressBar Grid.Row="1" Grid.ColumnSpan="4" Margin="0,14,0,12" Style="{StaticResource JobBar}" Value="{Binding Value, Mode=OneWay}" />
+                            <WrapPanel Grid.Row="2" Grid.ColumnSpan="4" Margin="-16,0,0,0">
+                                <Border Style="{StaticResource JobStat}" BorderThickness="0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{local:T 'Stand', 'Progress'}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Count}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource JobStat}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{local:T 'Vergangen', 'Elapsed'}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Elapsed}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource JobStat}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{local:T 'Restzeit', 'Time left'}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Remaining}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource JobStat}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{local:T 'Fertig gegen', 'Done around'}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding EndsAt}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource JobStat}" Visibility="{Binding HasExtra, Converter={StaticResource Vis}}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource JobStatLabel}" Text="{Binding ExtraLabel}" />
+                                        <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Extra}" />
+                                    </StackPanel>
+                                </Border>
+                            </WrapPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -44,7 +44,7 @@ public sealed class Tray : IDisposable
         };
         _vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(MainViewModel.ProgressText) or nameof(MainViewModel.Converting)) SetStatus();
+            if (e.PropertyName is nameof(MainViewModel.TaskbarValue) or nameof(MainViewModel.TaskbarState)) SetStatus();
         };
     }
 
@@ -54,9 +54,7 @@ public sealed class Tray : IDisposable
         set => _icon.Visible = value;
     }
 
-    private string Status => _vm.Converting
-        ? L.T("Wandelt um", "Converting") + (_vm.ProgressText.Length > 0 ? ": " + _vm.ProgressText : " …")
-        : L.T("Bereit", "Ready");
+    private string Status => _vm.Jobs.FirstOrDefault() is { } job ? $"{job.Title}: {job.Count} · {job.Percent}" : L.T("Bereit", "Ready");
 
     private void SetStatus()
     {

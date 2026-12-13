@@ -224,10 +224,14 @@ public sealed partial class MainViewModel
     {
         var changes = list.Sum(a => TagDiff.Changes(a.Row.Info, a.Edit).Count + (a.Cover is not null || a.RemoveCover ? 1 : 0));
         var errors = new List<string>();
+        var job = StartJob(L.T($"Speichert {list.Count} Dateien", $"Saving {list.Count} files"), SymbolRegular.Save24);
+        var progress = new Progress<int>(i => job.Update((double)i / list.Count, L.T($"{i} von {list.Count}", $"{i} of {list.Count}"), list[Math.Min(i, list.Count - 1)].Row.FileName));
         await Task.Run(() =>
         {
-            foreach (var a in list)
+            for (var i = 0; i < list.Count; i++)
             {
+                var a = list[i];
+                ((IProgress<int>)progress).Report(i);
                 try
                 {
                     if (!a.Edit.IsEmpty) TagIo.Write(a.Row.Info.Path, a.Edit);
@@ -240,6 +244,7 @@ public sealed partial class MainViewModel
                 }
             }
         });
+        job.End();
         foreach (var a in list) Refresh(a.Row);
         SetSelection(Selected);
         OnPropertyChanged(nameof(Summary));
@@ -321,7 +326,7 @@ public sealed partial class MainViewModel
         var ct = _autoCts.Token;
         Online = AutoRunning = true;
         var images = new Dictionary<string, byte[]>();
-        var eta = new Eta();
+        var job = StartJob(L.T($"Sucht Cover für {groups.Count} Alben bzw. Titel", $"Searching covers for {groups.Count} albums or tracks"), SymbolRegular.Image24, _autoCts.Cancel);
         var (failed, lastError, stopped) = (0, "", "");
         try
         {
@@ -329,8 +334,8 @@ public sealed partial class MainViewModel
             {
                 var f = groups[i].First().Info;
                 var name = f.Album.Length > 0 ? f.Album : Path.GetFileNameWithoutExtension(f.Path);
-                Show(L.T($"Suche Cover: {i + 1} von {groups.Count} · ", $"Searching covers: {i + 1} of {groups.Count} · ") + eta.Text((double)i / groups.Count)
-                     + L.T($" · {images.Count} gefunden\nGerade: {name}", $" · {images.Count} found\nNow: {name}"), InfoBarSeverity.Informational, sticky: true);
+                job.SetExtra(L.T("Gefunden", "Found"), $"{images.Count}" + (failed > 0 ? L.T($" · {failed} nicht erreichbar", $" · {failed} unreachable") : ""));
+                job.Update((double)i / groups.Count, L.T($"{i + 1} von {groups.Count}", $"{i + 1} of {groups.Count}"), name);
                 try
                 {
                     if (await Lookup.FindCoverAsync(Web, f, Settings.CoverSize, ct) is { } img) images[groups[i].Key] = img;
@@ -350,6 +355,7 @@ public sealed partial class MainViewModel
         finally
         {
             Online = AutoRunning = false;
+            job.End();
         }
         var problems = failed > 0 ? L.T($" {failed} Abfragen nicht erreichbar ({lastError}).", $" {failed} lookups not reachable ({lastError}).") : "";
         if (images.Count == 0)
@@ -358,7 +364,6 @@ public sealed partial class MainViewModel
                 failed > 0 ? InfoBarSeverity.Error : InfoBarSeverity.Warning);
             return;
         }
-        NoticeOpen = false;
         await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),
             stopped + L.T($"Deezer oder iTunes · {images.Count} von {groups.Count} Alben bzw. Titeln gefunden · als Standard-JPEG bis {Settings.CoverSize} px", $"Deezer or iTunes · {images.Count} of {groups.Count} albums or tracks found · as standard JPEG up to {Settings.CoverSize} px"),
             Selected.Where(r => images.ContainsKey(AlbumKey(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[AlbumKey(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
@@ -393,10 +398,11 @@ public sealed partial class MainViewModel
         if (search.TakeCover)
         {
             Online = true;
-            Show(L.T("Lade das Cover …", "Loading the cover …"), InfoBarSeverity.Informational, sticky: true);
+            var job = StartJob(L.T("Lädt das Cover", "Loading the cover"), SymbolRegular.Image24);
+            job.Update(0, L.T($"„{release.Title}“", $"“{release.Title}”"), release.Source);
             try { cover = await Lookup.CoverAsync(Web, release, Settings.CoverSize); }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { }
-            finally { Online = false; NoticeOpen = false; }
+            finally { Online = false; job.End(); }
         }
         var details = string.Join(" · ", new[] { release.Source, release.Artist, release.Year > 0 ? release.Year.ToString() : "", L.T($"{release.Tracks.Count} Titel", $"{release.Tracks.Count} tracks") }.Where(x => x.Length > 0))
                       + L.T($" · {pairs.Count} von {Selected.Count} Dateien zugeordnet", $" · {pairs.Count} of {Selected.Count} files assigned")
