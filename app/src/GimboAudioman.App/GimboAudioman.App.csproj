@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>GimboAudioman</AssemblyName>
+    <RootNamespace>GimboAudioman.App</RootNamespace>
+    <Version>0.1.0</Version>
+    <InformationalVersion>0.1.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Gimbo Audioman</Product>
+    <AssemblyTitle>Gimbo Audioman</AssemblyTitle>
+    <Company>Hiarni</Company>
+    <Copyright>Copyright © 2026 Hiarni</Copyright>
+    <ApplicationIcon>Assets\GimboAudioman.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="ffmpeg-bundle.zip" LogicalName="ffmpeg-bundle.zip" Condition="Exists('ffmpeg-bundle.zip')" />
+    <Resource Include="Assets\GimboAudioman.ico" />
+    <Resource Include="Assets\icon-32.png" />
+    <Resource Include="Assets\icon-256.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GimboAudioman.Core\GimboAudioman.Core.csproj" />
+  </ItemGroup>
+
+</Project>

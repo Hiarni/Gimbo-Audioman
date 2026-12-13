@@ -1,0 +1,126 @@
+using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Rename;
+using GimboAudioman.Core.Util;
+
+namespace GimboAudioman.Core.Tests;
+
+public sealed class RenameTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gimbo-audioman-tests", Guid.NewGuid().ToString("N")[..8]);
+
+    public RenameTests()
+    {
+        L.Set(UiLanguage.German);
+        Directory.CreateDirectory(_dir);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, true); } catch { }
+    }
+
+    private static TrackInfo T(string path, string title = "", string artist = "", string album = "", uint nr = 0, uint disc = 0, uint discs = 0, string albumArtist = "") =>
+        new(path) { Title = title, Artist = artist, Album = album, Track = nr, Disc = disc, DiscCount = discs, AlbumArtist = albumArtist };
+
+    [Fact]
+    public void Default_pattern_builds_artist_album_number_title()
+    {
+        var t = T(@"C:\x\a.flac", "Morgenlicht", "Band A", "Album Eins", 1, 1, 1);
+        Assert.Equal(Path.Combine("Band A", "Album Eins", "01 - Morgenlicht"), Renamer.Format(Renamer.DefaultPattern, t));
+    }
+
+    [Fact]
+    public void Optional_parts_disappear_without_value_and_fallbacks_fill_gaps()
+    {
+        var t = T(@"C:\x\track03.wav");
+        Assert.Equal(Path.Combine("Unbekannter Interpret", "Unbekanntes Album", "track03"), Renamer.Format(Renamer.DefaultPattern, t));
+        var multi = T(@"C:\x\a.mp3", "Lied", "B", "Doppel", 4, 2, 2);
+        Assert.Equal(Path.Combine("B", "Doppel", "2-04 - Lied"), Renamer.Format(Renamer.DefaultPattern, multi));
+    }
+
+    [Fact]
+    public void Album_artist_wins_and_english_tokens_work()
+    {
+        var t = T(@"C:\x\a.mp3", "Song", "Guest feat. X", "Comp", 7, albumArtist: "Various");
+        Assert.Equal(Path.Combine("Various", "07 Song"), Renamer.Format("{albumartist}/{TRACK} {title}", t));
+    }
+
+    [Fact]
+    public void Slashes_and_forbidden_characters_in_values_do_not_create_folders()
+    {
+        var t = T(@"C:\x\a.mp3", "Wer? Was: Wie*", "AC/DC", "Live.", 1);
+        Assert.Equal(Path.Combine("AC_DC", "Live", "01 - Wer_ Was- Wie_"), Renamer.Format(Renamer.DefaultPattern, t));
+        Assert.Equal("_CON", Renamer.Clean("CON"));
+        Assert.Equal("_com1.mp3", Renamer.Clean("com1.mp3"));
+    }
+
+    [Fact]
+    public void Unknown_placeholder_is_an_error()
+    {
+        Assert.Throws<FormatException>(() => Renamer.Format("{Künstler}", T(@"C:\x\a.mp3")));
+        Assert.Throws<FormatException>(() => Renamer.Format("[{Nr}", T(@"C:\x\a.mp3")));
+    }
+
+    [Fact]
+    public void Plan_marks_unchanged_duplicates_and_existing_targets()
+    {
+        var root = @"C:\Musik";
+        var tracks = new[]
+        {
+            T(@"C:\Musik\A\B\01 - X.flac", "X", "A", "B", 1),
+            T(@"C:\Musik\eins.flac", "Y", "A", "B", 2),
+            T(@"C:\Musik\zwei.flac", "Y", "A", "B", 2),
+            T(@"C:\Musik\drei.flac", "Z", "A", "B", 3),
+        };
+        var existing = Path.GetFullPath(@"C:\Musik\A\B\03 - Z.flac");
+        var plan = Renamer.Plan(tracks, root, "{Interpret}/{Album}/{Nr} - {Titel}", p => p == existing);
+        Assert.Equal([RenameState.Unchanged, RenameState.Conflict, RenameState.Conflict, RenameState.Conflict], plan.Select(p => p.State));
+    }
+
+    [Fact]
+    public void Case_only_change_is_no_conflict()
+    {
+        var t = T(@"C:\Musik\a\b\01 - x.mp3", "X", "A", "B", 1);
+        var plan = Renamer.Plan([t], @"C:\Musik", "{Interpret}/{Album}/{Nr} - {Titel}", _ => true);
+        Assert.Equal(RenameState.Ok, plan[0].State);
+    }
+
+    [Fact]
+    public void Apply_moves_files_takes_cover_images_along_and_undo_restores_everything()
+    {
+        var old = Path.Combine(_dir, "unsortiert");
+        Directory.CreateDirectory(old);
+        var a = Path.Combine(old, "a.flac");
+        var b = Path.Combine(old, "b.flac");
+        File.WriteAllText(a, "a");
+        File.WriteAllText(b, "b");
+        File.WriteAllText(Path.Combine(old, "cover.jpg"), "img");
+        var plan = Renamer.Plan([T(a, "Eins", "Band", "Platte", 1), T(b, "Zwei", "Band", "Platte", 2)], _dir, Renamer.DefaultPattern);
+        var errors = new List<string>();
+
+        var moves = Renamer.Apply(plan, _dir, errors);
+
+        Assert.Empty(errors);
+        var album = Path.Combine(_dir, "Band", "Platte");
+        Assert.True(File.Exists(Path.Combine(album, "01 - Eins.flac")));
+        Assert.True(File.Exists(Path.Combine(album, "cover.jpg")));
+        Assert.False(Directory.Exists(old));
+
+        Assert.Equal(3, Renamer.Undo(moves, _dir, errors));
+        Assert.Empty(errors);
+        Assert.Equal("a", File.ReadAllText(a));
+        Assert.True(File.Exists(Path.Combine(old, "cover.jpg")));
+        Assert.False(Directory.Exists(Path.Combine(_dir, "Band")));
+    }
+
+    [Fact]
+    public void Journal_round_trips()
+    {
+        var file = Path.Combine(_dir, "j.json");
+        Renamer.SaveJournal(file, _dir, [new RenameMove("a", "b")]);
+        var j = Renamer.LoadJournal(file);
+        Assert.NotNull(j);
+        Assert.Equal(_dir, j.Value.Root);
+        Assert.Equal("b", j.Value.Moves[0].To);
+    }
+}

@@ -1,0 +1,83 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="README.en.md">English</a>
+
+<img src="docs/icon.png" width="112" alt="Gimbo Audioman">
+
+# Gimbo Audioman
+
+**Bringt Ordnung in Musiksammlungen: Tags, Cover, Dateinamen und Formate.**
+
+MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von MusicBrainz, kostenlos und ohne Konto
+
+[Download](../../releases/latest) · [Schnellstart](#schnellstart) · [Funktionen](#funktionen) · [Änderungen](CHANGELOG.md)
+
+<sub>Windows 10/11 (64 Bit) · Setup oder portable ZIP · ffmpeg eingebaut · Deutsch und Englisch</sub>
+
+</div>
+
+![Bibliothek](docs/screenshots/bibliothek.png)
+
+## Schnellstart
+
+1. **Setup** (empfohlen): `Gimbo-Audioman-Setup-….exe` aus [Releases](../../releases/latest) ausführen. Es installiert für den angemeldeten Benutzer ohne Administratorrechte und lässt sich unter „Apps“ wieder entfernen.
+   **Portabel**: die ZIP entpacken und `Gimbo Audioman.exe` starten, ohne Installation.
+2. In der **Bibliothek** einen Musikordner öffnen oder Dateien hineinziehen.
+3. Titel wählen, Tags ändern oder **Album suchen** und übernehmen, dann **Umbenennen** oder **Konvertieren**.
+
+> Zeigt Windows eine SmartScreen-Warnung: *Weitere Informationen* → *Trotzdem ausführen*.
+
+## Funktionen
+
+| Bereich | Was es tut |
+|---|---|
+| **Bibliothek** | Liest einen Ordner samt Unterordnern ein, zeigt Titel, Interpret, Album, Nummer, Format und Qualität (verlustfrei grün, verlustbehaftet gelb), Suche über alle Felder, Ordner und Dateien per Ziehen und Ablegen |
+| **Tags** | Titel, Interpret, Albuminterpret, Album, Jahr, Nummer, CD und Genre für eine oder viele Dateien auf einmal; abweichende Werte bleiben unangetastet, solange das Feld leer bleibt |
+| **MusicBrainz** | Sucht das Album zu Album und Interpret (ohne Album: zum Titel), ordnet die Titel nach Nummer, Reihenfolge oder Namen zu und schreibt alle Tags samt MusicBrainz-IDs |
+| **Cover** | Holt das Cover vom Cover Art Archive in 500, 1200 oder Originalgröße, eigenes Bild einsetzen oder Cover entfernen |
+| **Umbenennen** | Muster wie `{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}` mit Vorschau, Konflikten und Rückgängig (auch nach einem Neustart); `cover.jpg` und andere Bilder ziehen mit um, leere Ordner verschwinden |
+| **Konvertieren** | Nach Opus, AAC (.m4a), MP3, FLAC oder WAV, mehrere Dateien gleichzeitig; Tags und Cover kommen mit, die Quelle bleibt erhalten |
+| **Qualität schützen** | Verlustbehaftete Dateien werden nicht noch einmal komprimiert und nicht zu FLAC oder WAV aufgebläht; nur ein Containerwechsel kopiert den Ton unverändert |
+| **Einstellungen** | Qualität je Format, Ziel (Unterordner, daneben oder eigener Ordner), Covergröße, helles und dunkles Design; alle Einstellungen lassen sich in einer Datei sichern und wiederherstellen |
+| **Updates** | Sucht beim Start auf GitHub nach einer neuen Version und installiert sie auf Knopfdruck (mit Prüfsumme) |
+
+## Darauf ist Verlass
+
+- **Die Quelle bleibt erhalten.** Konvertieren schreibt immer eine neue Datei, erst in eine Zwischendatei und dann an ihren Platz.
+- **Keine Qualität verschenken:** MP3 in Opus und Co. ist ausgeschaltet, weil jede weitere Komprimierung hörbar kostet.
+- **Umbenennen lässt sich zurücknehmen**, das letzte Mal auch nach einem Neustart.
+- **Kostenlos und ohne Konto:** MusicBrainz und Cover Art Archive sind offene Dienste. Gesendet werden nur die Suchbegriffe, keine Dateien.
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/umbenennen.png" alt="Umbenennen"><br><sub><b>Umbenennen mit Vorschau</b></sub></td>
+<td width="50%"><img src="docs/screenshots/konvertieren.png" alt="Konvertieren"><br><sub><b>Konvertieren</b></sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/einstellungen.png" alt="Einstellungen"><br><sub><b>Einstellungen</b></sub></td>
+<td><img src="docs/screenshots/bibliothek-hell.png" alt="Helles Design"><br><sub><b>Helles Design</b></sub></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Audioman"></p>
+
+## Lizenz und Rechtliches
+
+- **Lizenz:** Gimbo Audioman steht unter der [MIT-Lizenz](LICENSE). Nutzen, ändern und weitergeben ist erlaubt, solange der Copyright-Hinweis erhalten bleibt. Die Software wird ohne Gewähr bereitgestellt.
+- **Drittanbieter:** Der Download enthält unveränderte FFmpeg-Programmdateien (GPL-3.0) und TagLib# (LGPL-2.1). Lizenztexte und alle weiteren Komponenten stehen in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- **Datenschutz:** Keine Telemetrie, kein Konto. Das Programm verbindet sich nur mit GitHub (Update-Prüfung), und auf Knopfdruck mit MusicBrainz und dem Cover Art Archive.
+- **Nutzung:** Verwende Gimbo Audioman nur für Musik, die du rechtmäßig besitzt. Cover können urheberrechtlich geschützt sein.
+
+## Bauen
+
+```powershell
+dotnet publish app/src/GimboAudioman.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+```
+
+Benötigt das .NET 10 SDK. Ergebnis: `publish\GimboAudioman.exe` (das Release benennt sie in `Gimbo Audioman.exe` um). ffmpeg ist nur im Release eingebettet; ein eigener Build nutzt ein installiertes ffmpeg (`PATH` oder `FFMPEG_DIR`). Einstellungen liegen unter `%APPDATA%\GimboAudioman`.
+
+---
+
+<div align="center"><sub>Entwickelt von <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">MIT-Lizenz</a></sub></div>

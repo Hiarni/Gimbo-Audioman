@@ -1,0 +1,147 @@
+using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Media;
+using GimboAudioman.Core.Settings;
+
+namespace GimboAudioman.Core.Tests;
+
+public sealed class ConvertTests : IDisposable
+{
+    // 1×1-PNG als Cover
+    public static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gimbo-audioman-tests", Guid.NewGuid().ToString("N")[..8]);
+
+    public ConvertTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, true); } catch { }
+    }
+
+    private static TrackInfo T(string path, Codec c) => new(path) { Codec = c };
+
+    [Theory]
+    [InlineData(Codec.Flac, ConvertTarget.Opus, ConvertAction.Encode, SkipReason.None)]
+    [InlineData(Codec.Wav, ConvertTarget.Flac, ConvertAction.Encode, SkipReason.None)]
+    [InlineData(Codec.Mp3, ConvertTarget.Opus, ConvertAction.Skip, SkipReason.LossyToLossy)]
+    [InlineData(Codec.Aac, ConvertTarget.Flac, ConvertAction.Skip, SkipReason.LossyToLossless)]
+    [InlineData(Codec.Other, ConvertTarget.Mp3, ConvertAction.Skip, SkipReason.Unknown)]
+    public void Plan_follows_the_lossy_rules(Codec codec, ConvertTarget target, ConvertAction action, SkipReason reason)
+    {
+        var p = Converter.Plan(T(@"C:\m\a.xyz", codec), target, new AppSettings(), null, _ => false);
+        Assert.Equal(action, p.Action);
+        Assert.Equal(reason, p.Reason);
+    }
+
+    [Fact]
+    public void Lossy_to_lossy_is_allowed_when_switched_on()
+    {
+        var p = Converter.Plan(T(@"C:\m\a.mp3", Codec.Mp3), ConvertTarget.Opus, new AppSettings { AllowLossyToLossy = true }, null, _ => false);
+        Assert.Equal(ConvertAction.Encode, p.Action);
+    }
+
+    [Fact]
+    public void Same_codec_in_other_container_is_a_remux_and_same_file_is_skipped()
+    {
+        var s = new AppSettings();
+        Assert.Equal(ConvertAction.Remux, Converter.Plan(T(@"C:\m\a.aac", Codec.Aac), ConvertTarget.Aac, s, null, _ => false).Action);
+        Assert.Equal(ConvertAction.Remux, Converter.Plan(T(@"C:\m\a.ogg", Codec.Opus), ConvertTarget.Opus, s, null, _ => false).Action);
+        Assert.Equal(SkipReason.SameFormat, Converter.Plan(T(@"C:\m\a.opus", Codec.Opus), ConvertTarget.Opus, s, null, _ => false).Reason);
+        Assert.Equal(SkipReason.TargetExists, Converter.Plan(T(@"C:\m\a.flac", Codec.Flac), ConvertTarget.Opus, s, null, _ => true).Reason);
+    }
+
+    [Fact]
+    public void Target_paths_per_output_mode()
+    {
+        var src = Path.GetFullPath(@"C:\Musik\Band\Album\01.flac");
+        Assert.Equal(Path.GetFullPath(@"C:\Musik\Band\Album\Opus\01.opus"), Converter.TargetPath(src, ConvertTarget.Opus, new AppSettings(), null));
+        Assert.Equal(Path.GetFullPath(@"C:\Musik\Band\Album\01.mp3"),
+            Converter.TargetPath(src, ConvertTarget.Mp3, new AppSettings { OutputMode = OutputMode.SameFolder }, null));
+        Assert.Equal(Path.GetFullPath(@"D:\Handy\Band\Album\01.m4a"),
+            Converter.TargetPath(src, ConvertTarget.Aac, new AppSettings { OutputMode = OutputMode.Folder, OutputFolder = @"D:\Handy" }, @"C:\Musik"));
+    }
+
+    [Fact]
+    public void Codec_detection_tells_alac_from_aac_and_opus_from_vorbis()
+    {
+        Assert.Equal(Codec.Alac, Codecs.Detect("a.m4a", "MPEG-4 Audio (alac)"));
+        Assert.Equal(Codec.Aac, Codecs.Detect("a.m4a", "MPEG-4 Audio (mp4a)"));
+        Assert.Equal(Codec.Opus, Codecs.Detect("a.ogg", "Opus Version 1 Audio"));
+        Assert.Equal(Codec.Vorbis, Codecs.Detect("a.ogg", "Vorbis Version 0 Audio"));
+        Assert.True(Codecs.IsLossless(Codec.Alac));
+        Assert.False(Codecs.IsLossless(Codec.Opus));
+    }
+
+    [Fact]
+    public void Mp3_arguments_use_vbr_or_fixed_bitrate()
+    {
+        var p = new ConvertPlan(T(@"C:\a.flac", Codec.Flac), @"C:\a.mp3", ConvertAction.Encode);
+        Assert.Contains("-q:a", Converter.Args(p, ConvertTarget.Mp3, new AppSettings(), "o.mp3"));
+        var fixedRate = Converter.Args(p, ConvertTarget.Mp3, new AppSettings { Mp3Kbps = 320 }, "o.mp3");
+        Assert.Contains("320k", fixedRate);
+    }
+
+    /// <summary>Erzeugt eine kurze FLAC-Datei mit Tags und Cover, wandelt sie in Opus, AAC und MP3 und prüft, dass alles mitkommt.</summary>
+    [SkippableTheory]
+    [InlineData(ConvertTarget.Opus)]
+    [InlineData(ConvertTarget.Aac)]
+    [InlineData(ConvertTarget.Mp3)]
+    public async Task Converting_keeps_tags_and_cover(ConvertTarget target)
+    {
+        var flac = await MakeFlacAsync();
+        TagIo.Write(flac, new TagEdit { Title = "Morgenlicht", Artist = "Band A", Album = "Album Eins", Track = 3, Year = 2019, ReleaseId = "abc" });
+        TagIo.SetCover(flac, Png);
+
+        var src = TagIo.Read(flac);
+        Assert.True(src.Lossless);
+        var plan = Converter.Plan(src, target, new AppSettings(), _dir);
+        Assert.Equal(ConvertAction.Encode, plan.Action);
+        var r = await Converter.RunAsync(plan, target, new AppSettings());
+
+        Assert.True(r.Ok, r.Error);
+        Assert.Null(r.Error);
+        var dst = TagIo.Read(plan.Target);
+        Assert.Equal(Converter.CodecOf(target), dst.Codec);
+        Assert.Equal("Morgenlicht", dst.Title);
+        Assert.Equal("Band A", dst.Artist);
+        Assert.Equal(3u, dst.Track);
+        Assert.Equal(2019u, dst.Year);
+        Assert.Equal("abc", dst.ReleaseId);
+        Assert.Equal(Png, TagIo.ReadCover(plan.Target));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(plan.Target)!, "*.gimbo-tmp*"));
+    }
+
+    [SkippableFact]
+    public async Task Tag_edit_changes_only_given_fields_and_clears_with_empty_text()
+    {
+        var flac = await MakeFlacAsync();
+        TagIo.Write(flac, new TagEdit { Title = "A", Artist = "B", Genre = "Rock; Pop" });
+        TagIo.Write(flac, new TagEdit { Artist = "C", Genre = "" });
+        var t = TagIo.Read(flac);
+        Assert.Equal("A", t.Title);
+        Assert.Equal("C", t.Artist);
+        Assert.Equal("", t.Genre);
+        TagIo.RemoveCovers(flac);
+        Assert.Null(TagIo.ReadCover(flac));
+    }
+
+    [SkippableFact]
+    public async Task Wav_gets_tags_too()
+    {
+        var wav = await MakeAsync("wav");
+        TagIo.Write(wav, new TagEdit { Title = "Roh", Track = 1 });
+        Assert.Equal("Roh", TagIo.Read(wav).Title);
+    }
+
+    private Task<string> MakeFlacAsync() => MakeAsync("flac");
+
+    private async Task<string> MakeAsync(string ext)
+    {
+        var exe = Ffmpeg.Find();
+        Skip.If(exe is null, "ffmpeg nicht gefunden (FFMPEG_DIR setzen)");
+        var file = Path.Combine(_dir, $"ton-{Guid.NewGuid().ToString("N")[..4]}.{ext}");
+        var r = await Ffmpeg.RunAsync(exe!, ["-hide_banner", "-nostdin", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-ac", "2", file]);
+        Assert.True(r.ExitCode == 0, r.StdErr);
+        return file;
+    }
+}

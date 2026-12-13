@@ -1,0 +1,38 @@
+using System.Windows;
+using System.Windows.Controls;
+using GimboAudioman.App.ViewModels;
+
+namespace GimboAudioman.App.Pages;
+
+public partial class LibraryPage : Page
+{
+    public LibraryPage()
+    {
+        InitializeComponent();
+        DataContext = App.Vm;
+        // Auswahl beim Zurückkommen wiederherstellen (die Seite wird bei jedem Besuch neu gebaut).
+        Loaded += (_, _) =>
+        {
+            foreach (var r in App.Vm.Selected) List.SelectedItems.Add(r);
+        };
+    }
+
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        App.Vm.SetSelection(List.SelectedItems.Cast<TrackRow>());
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
+            await App.Vm.LoadAsync(paths, replace: paths.Length == 1 && Directory.Exists(paths[0]));
+    }
+
+    /// <summary>Für den Bildschirmfoto-Modus.</summary>
+    public void Select(int from, int count)
+    {
+        List.SelectedItems.Clear();
+        foreach (var r in App.Vm.Tracks.Skip(from).Take(count)) List.SelectedItems.Add(r);
+    }
+}

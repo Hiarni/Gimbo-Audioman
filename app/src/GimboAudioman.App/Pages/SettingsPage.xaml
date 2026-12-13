@@ -1,0 +1,154 @@
+<Page
+    x:Class="GimboAudioman.App.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:b="clr-namespace:GimboAudioman.App.Behaviors"
+    xmlns:c="clr-namespace:GimboAudioman.App.Controls"
+    xmlns:l="clr-namespace:GimboAudioman.App"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    ScrollViewer.CanContentScroll="False">
+    <Page.Resources>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Width" Value="260" />
+            <Setter Property="DisplayMemberPath" Value="Label" />
+            <Setter Property="SelectedValuePath" Value="Value" />
+        </Style>
+    </Page.Resources>
+    <Grid Margin="24,16,24,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,0,12,8">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Einstellungen', 'Settings'}" />
+            <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{l:T 'Gelten für diesen PC und werden sofort gespeichert.', 'Apply to this PC and are saved immediately.'}" />
+        </StackPanel>
+        <ui:InfoBar Grid.Row="1" MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,4" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
+        <TabControl Grid.Row="2" Margin="0,8,0,0" Padding="0,0,12,0" Style="{StaticResource PageTabs}" Tag="{StaticResource PageNarrow}">
+
+            <TabItem Header="{l:T 'Allgemein', 'General'}">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Aussehen', 'Appearance'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Sprache', 'Language'}" Description="{l:T 'Wechselt beim nächsten Start.', 'Changes on the next start.'}" Icon="LocalLanguage24">
+                                <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedValue="{Binding LanguageValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Design', 'Theme'}" Icon="DarkTheme24">
+                                <ComboBox ItemsSource="{Binding ThemeChoices}" SelectedValue="{Binding ThemeValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Fenstergröße', 'Window size'}" Description="{l:T 'Größe und Lage merkt sich Gimbo von selbst. Zurücksetzen stellt die ursprüngliche Größe wieder her, mittig auf dem Bildschirm, auf dem das Fenster gerade ist.', 'Gimbo remembers size and position by itself. Reset restores the original size, centred on the screen the window is on.'}" Icon="ArrowMaximize24">
+                                <ui:Button Command="{Binding ResetWindowCommand}" Content="{l:T 'Zurücksetzen', 'Reset'}" Icon="{ui:SymbolIcon ArrowReset24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Updates', 'Updates'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Beim Start nach Updates suchen', 'Check for updates at startup'}" Description="{l:T 'Fragt nur GitHub nach der neuesten Version, sonst nichts.', 'Only asks GitHub for the latest version, nothing else.'}" Icon="ArrowSync24">
+                                <ui:ToggleSwitch IsChecked="{Binding CheckUpdates}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Konvertieren', 'Convert'}">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Qualität', 'Quality'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="Opus" Description="{l:T '160 kbit/s klingen für fast alle Ohren wie das Original.', '160 kbit/s sound like the original to almost everyone.'}" Icon="MusicNote224">
+                                <ComboBox ItemsSource="{Binding OpusChoices}" SelectedValue="{Binding OpusValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="AAC" Description="{l:T 'In .m4a, läuft auch auf Apple-Geräten.', 'In .m4a, also plays on Apple devices.'}" Icon="MusicNote224">
+                                <ComboBox ItemsSource="{Binding AacChoices}" SelectedValue="{Binding AacValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="MP3" Description="{l:T 'Variabel (V0) ist kleiner als 320 kbit/s und klingt gleich.', 'Variable (V0) is smaller than 320 kbit/s and sounds the same.'}" Icon="MusicNote224">
+                                <ComboBox ItemsSource="{Binding Mp3Choices}" SelectedValue="{Binding Mp3Value}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Ziel', 'Target'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Wohin', 'Where to'}" Description="{l:T 'Die Quelle bleibt immer erhalten.', 'The source is always kept.'}" Icon="FolderArrowRight24">
+                                <ComboBox Width="320" ItemsSource="{Binding OutputChoices}" SelectedValue="{Binding OutputValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Zielordner', 'Target folder'}" Description="{Binding OutputFolder, TargetNullValue=''}" Icon="Folder24" IsEnabled="{Binding IsOwnFolder}">
+                                <ui:Button Command="{Binding PickOutputFolderCommand}" Content="{l:T 'Wählen …', 'Choose …'}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Ablauf', 'Process'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Verlustbehaftet in verlustbehaftet erlauben', 'Allow lossy to lossy'}" Description="{l:T 'Zum Beispiel MP3 in Opus. Jede weitere Komprimierung kostet hörbar Qualität, darum aus. Verlustbehaftet in FLAC oder WAV bleibt immer gesperrt, das bläht nur auf.', 'For example MP3 to Opus. Every extra compression costs audible quality, so off. Lossy to FLAC or WAV stays blocked, that only bloats.'}" Icon="Warning24">
+                                <ui:ToggleSwitch IsChecked="{Binding AllowLossyToLossy}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Gleichzeitig', 'At the same time'}" Description="{l:T 'So viele Dateien wandelt ffmpeg parallel um.', 'This many files are converted in parallel.'}" Icon="TopSpeed24">
+                                <ComboBox Width="120" ItemsSource="{Binding ParallelChoices}" SelectedValue="{Binding ParallelValue}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Online', 'Online'}">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Tags und Cover', 'Tags and covers'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Covergröße', 'Cover size'}" Description="{l:T 'Wird so in die Dateien eingebettet. 1200 × 1200 ist scharf und bleibt klein.', 'Embedded like this in the files. 1200 × 1200 is sharp and stays small.'}" Icon="Image24">
+                                <ComboBox ItemsSource="{Binding CoverChoices}" SelectedValue="{Binding CoverValue}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <Border Margin="0,16,0,0" Padding="16,12" Style="{StaticResource Card}">
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'Tags kommen von MusicBrainz, Cover vom Cover Art Archive. Beide sind kostenlos, offen und brauchen kein Konto. Gesendet werden nur Album, Interpret und Titelanzahl der Suche, keine Dateien.', 'Tags come from MusicBrainz, covers from the Cover Art Archive. Both are free, open and need no account. Only album, artist and track count of the search are sent, no files.'}" />
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="{l:T 'Daten und Info', 'Data and info'}">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Einstellungen', 'Settings'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Sichern und wiederherstellen', 'Back up and restore'}" Description="{l:T 'Alle Einstellungen in einer Datei, etwa für einen neuen PC. Wiederherstellen übernimmt sie beim Neustart, der alte Stand bleibt erhalten.', 'All settings in one file, e.g. for a new PC. Restore applies them on restart, the previous state is kept.'}" Icon="Save24">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding BackupSettingsCommand}" Content="{l:T 'Sichern …', 'Back up …'}" Icon="{ui:SymbolIcon Save24}" />
+                                    <ui:Button Command="{Binding RestoreSettingsCommand}" Content="{l:T 'Wiederherstellen …', 'Restore …'}" Icon="{ui:SymbolIcon ArrowReset24}" />
+                                </StackPanel>
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Programm', 'Program'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="ffmpeg" Description="{Binding FfmpegText}" Icon="Wrench24" Wide="True">
+                                <Grid>
+                                    <Border Style="{StaticResource Chip}" Tag="Ok" Visibility="{Binding FfmpegOk, Converter={StaticResource Vis}}">
+                                        <TextBlock Text="{l:T 'bereit', 'ready'}" />
+                                    </Border>
+                                    <Border Style="{StaticResource Chip}" Tag="Error" Visibility="{Binding FfmpegOk, Converter={StaticResource NotVis}}">
+                                        <TextBlock Text="{l:T 'fehlt', 'missing'}" />
+                                    </Border>
+                                </Grid>
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Update', 'Update'}" Description="{Binding UpdateText}" Icon="ArrowDownload24">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding CheckUpdateCommand}" Content="{l:T 'Suchen', 'Check'}" Icon="{ui:SymbolIcon ArrowSync24}" />
+                                    <ui:Button Appearance="Primary" Command="{Binding InstallUpdateCommand}" Content="{l:T 'Aktualisieren', 'Update'}" Icon="{ui:SymbolIcon ArrowDownload24}" Visibility="{Binding UpdateReady, Converter={StaticResource Vis}}" />
+                                </StackPanel>
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <Border Margin="0,16,0,0" Padding="20,16" Style="{StaticResource Card}">
+                            <DockPanel>
+                                <Image Width="64" Height="64" Margin="0,0,18,0" VerticalAlignment="Top" Source="/Assets/icon-256.png" />
+                                <StackPanel>
+                                    <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding VersionText}" />
+                                    <TextBlock Margin="0,2,0,8" Style="{StaticResource Muted}" Text="{l:T 'Ordnet Musiksammlungen: Tags, Cover, Namen und Formate.', 'Tidies music collections: tags, covers, names and formats.'}" />
+                                    <ui:Button HorizontalAlignment="Left" Command="{Binding OpenProjectCommand}" Content="GitHub" Icon="{ui:SymbolIcon Code24}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Page>

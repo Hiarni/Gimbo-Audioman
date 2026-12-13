@@ -1,0 +1,240 @@
+using System.Diagnostics;
+using System.Net.Http;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Media;
+using GimboAudioman.Core.Settings;
+using GimboAudioman.Core.Util;
+using ThemeMode = GimboAudioman.Core.Settings.ThemeMode;
+using Wpf.Ui.Controls;
+
+namespace GimboAudioman.App.ViewModels;
+
+public sealed record Choice(string Label, int Value)
+{
+    public override string ToString() => Label;
+}
+
+public sealed partial class MainViewModel
+{
+    public static List<Choice> LanguageChoices { get; } =
+        [new(L.T("Wie Windows", "Like Windows"), (int)UiLanguage.Auto), new("Deutsch", (int)UiLanguage.German), new("English", (int)UiLanguage.English)];
+
+    public static List<Choice> ThemeChoices { get; } =
+        [new(L.T("Wie Windows", "Like Windows"), (int)ThemeMode.System), new(L.T("Hell", "Light"), (int)ThemeMode.Light), new(L.T("Dunkel", "Dark"), (int)ThemeMode.Dark)];
+
+    public static List<Choice> OpusChoices { get; } = new[] { 96, 128, 160, 192, 256 }.Select(k => new Choice($"{k} kbit/s", k)).ToList();
+    public static List<Choice> AacChoices { get; } = new[] { 128, 192, 256, 320 }.Select(k => new Choice($"{k} kbit/s", k)).ToList();
+
+    /// <summary>MP3: negative Werte = VBR-Stufe (−1 = V0 …), positive = feste Bitrate.</summary>
+    public static List<Choice> Mp3Choices { get; } =
+        [new(L.T("V0, variabel (ca. 245 kbit/s)", "V0, variable (about 245 kbit/s)"), -1), new(L.T("V2, variabel (ca. 190 kbit/s)", "V2, variable (about 190 kbit/s)"), -3),
+         new("320 kbit/s", 320), new("256 kbit/s", 256), new("192 kbit/s", 192)];
+
+    public static List<Choice> CoverChoices { get; } =
+        [new("500 × 500", 500), new("1200 × 1200", 1200), new(L.T("Original (kann sehr groß sein)", "Original (can be very large)"), 0)];
+
+    public static List<Choice> ParallelChoices { get; } = Enumerable.Range(1, Math.Min(16, Environment.ProcessorCount)).Select(i => new Choice(i.ToString(), i)).ToList();
+
+    public static List<Choice> OutputChoices { get; } =
+        [new(L.T("Neben der Quelle, Unterordner je Format", "Next to the source, subfolder per format"), (int)OutputMode.SubFolder),
+         new(L.T("Neben der Quelle", "Next to the source"), (int)OutputMode.SameFolder),
+         new(L.T("Eigener Ordner (gleiche Ordnerstruktur)", "Own folder (same folder structure)"), (int)OutputMode.Folder)];
+
+    public int LanguageValue
+    {
+        get => (int)Settings.Language;
+        set
+        {
+            if (value == (int)Settings.Language) return;
+            Settings.Language = (UiLanguage)value;
+            SaveSettings();
+            Show(L.T("Die Sprache wechselt beim nächsten Start.", "The language changes on the next start."));
+        }
+    }
+
+    public int ThemeValue
+    {
+        get => (int)Settings.Theme;
+        set
+        {
+            Settings.Theme = (ThemeMode)value;
+            SaveSettings();
+            ThemeHelper.Apply(Settings.Theme);
+        }
+    }
+
+    public int OpusValue { get => Settings.OpusKbps; set => Set(() => Settings.OpusKbps = value); }
+    public int AacValue { get => Settings.AacKbps; set => Set(() => Settings.AacKbps = value); }
+    public int CoverValue { get => Settings.CoverSize; set => Set(() => Settings.CoverSize = value); }
+    public int ParallelValue { get => Settings.Parallel; set => Set(() => Settings.Parallel = value); }
+
+    public int Mp3Value
+    {
+        get => Settings.Mp3Kbps > 0 ? Settings.Mp3Kbps : -1 - Settings.Mp3Vbr;
+        set => Set(() =>
+        {
+            Settings.Mp3Kbps = value > 0 ? value : 0;
+            Settings.Mp3Vbr = value > 0 ? 0 : -1 - value;
+        });
+    }
+
+    public int OutputValue
+    {
+        get => (int)Settings.OutputMode;
+        set => Set(() => Settings.OutputMode = (OutputMode)value, nameof(IsOwnFolder));
+    }
+
+    public bool IsOwnFolder => Settings.OutputMode == OutputMode.Folder;
+
+    public string OutputFolder
+    {
+        get => Settings.OutputFolder;
+        set => Set(() => Settings.OutputFolder = value.Trim());
+    }
+
+    public bool AllowLossyToLossy { get => Settings.AllowLossyToLossy; set => Set(() => Settings.AllowLossyToLossy = value); }
+    public bool CheckUpdates { get => Settings.CheckUpdates; set => Set(() => Settings.CheckUpdates = value); }
+
+    private void Set(Action change, params string[] also)
+    {
+        change();
+        SaveSettings();
+        foreach (var p in also) OnPropertyChanged(p);
+        OnPropertyChanged(nameof(TargetHint));
+        OnPropertyChanged(nameof(OutputText));
+        if (!Converting && ConvertRows.Count > 0) RefreshConvert();
+    }
+
+    [RelayCommand]
+    private void PickOutputFolder()
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = L.T("Zielordner für umgewandelte Dateien", "Target folder for converted files") };
+        if (dlg.ShowDialog() != true) return;
+        OutputFolder = dlg.FolderName;
+        OnPropertyChanged(nameof(OutputFolder));
+    }
+
+    // ---------- Daten und Info ----------
+
+    public string VersionText => "Gimbo Audioman " + App.VersionText;
+
+    [ObservableProperty]
+    private string _ffmpegText = L.T("ffmpeg wird gesucht …", "Looking for ffmpeg …");
+
+    [ObservableProperty]
+    private bool _ffmpegOk;
+
+    public async Task RefreshFfmpegAsync()
+    {
+        var v = await Ffmpeg.VersionAsync();
+        FfmpegOk = v is not null;
+        FfmpegText = v ?? L.T("ffmpeg fehlt: Konvertieren geht nicht. Tags, Cover und Umbenennen gehen trotzdem.", "ffmpeg is missing: converting does not work. Tags, covers and renaming still work.");
+    }
+
+    [RelayCommand]
+    private void BackupSettings()
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = L.T("Einstellungen sichern", "Back up settings"),
+            FileName = $"Gimbo-Audioman-{L.T("Einstellungen", "Settings")}-{DateTime.Now:yyyy-MM-dd}.json",
+            Filter = "JSON|*.json",
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            SettingsStore.Export(dlg.FileName, Settings);
+            Show(L.T("Einstellungen gesichert.", "Settings backed up."), InfoBarSeverity.Success);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Show(ex.Message, InfoBarSeverity.Error);
+        }
+    }
+
+    [RelayCommand]
+    private async Task RestoreSettings()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Einstellungen wiederherstellen", "Restore settings"), Filter = "JSON|*.json" };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            Store.PrepareRestore(dlg.FileName);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            Show(ex.Message, InfoBarSeverity.Error);
+            return;
+        }
+        var answer = await new Wpf.Ui.Controls.MessageBox
+        {
+            Title = L.T("Einstellungen wiederherstellen", "Restore settings"),
+            Content = L.T("Gimbo Audioman startet dafür neu. Der bisherige Stand bleibt als settings.vor-wiederherstellung.json erhalten.",
+                          "Gimbo Audioman restarts for this. The current state is kept as settings.vor-wiederherstellung.json."),
+            PrimaryButtonText = L.T("Neu starten", "Restart"),
+            CloseButtonText = L.T("Abbrechen", "Cancel"),
+        }.ShowDialogAsync();
+        if (answer != Wpf.Ui.Controls.MessageBoxResult.Primary)
+        {
+            Store.CancelRestore();
+            return;
+        }
+        App.Restart(saveSettings: false);
+    }
+
+    [RelayCommand]
+    private void ResetWindow() => (System.Windows.Application.Current.MainWindow as MainWindow)?.ResetPlace();
+
+    [RelayCommand]
+    private static void OpenProject() => Process.Start(new ProcessStartInfo("https://github.com/Hiarni/Gimbo-Audioman") { UseShellExecute = true });
+
+    // ---------- Update ----------
+
+    [ObservableProperty]
+    private string _updateText = "";
+
+    private AppRelease? _release;
+
+    [ObservableProperty]
+    private bool _updateReady;
+
+    [RelayCommand]
+    public async Task CheckUpdate()
+    {
+        UpdateText = L.T("Suche nach Updates …", "Checking for updates …");
+        try
+        {
+            using var http = AppUpdate.CreateClient();
+            var r = await AppUpdate.CheckAsync(http);
+            _release = r is not null && r.Version > AppUpdate.Norm(App.Version) ? r : null;
+            UpdateReady = _release is not null;
+            UpdateText = _release is null ? L.T("Aktuell.", "Up to date.") : L.T($"Version {_release.VersionText} ist da.", $"Version {_release.VersionText} is available.");
+            if (_release is not null) Show(UpdateText + L.T(" Einstellungen → Daten und Info → Aktualisieren.", " Settings → Data and info → Update."));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            UpdateText = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task InstallUpdate()
+    {
+        if (_release is null || Environment.ProcessPath is not { } exe) return;
+        try
+        {
+            UpdateText = L.T("Lädt …", "Downloading …");
+            using var http = AppUpdate.CreateClient();
+            var fresh = await AppUpdate.PrepareAsync(http, _release, exe, new Progress<double>(p => UpdateText = L.T($"Lädt … {p:P0}", $"Downloading … {p:P0}")));
+            AppUpdate.Swap(exe, fresh);
+            App.Restart(saveSettings: true);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            UpdateText = ex.Message;
+            Show(L.T("Update gescheitert: ", "Update failed: ") + ex.Message, InfoBarSeverity.Error);
+        }
+    }
+}

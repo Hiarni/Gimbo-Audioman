@@ -1,0 +1,175 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Rename;
+using GimboAudioman.Core.Util;
+
+namespace GimboAudioman.Core.Settings;
+
+public enum ThemeMode
+{
+    System,
+    Light,
+    Dark,
+}
+
+public sealed class WindowPlace
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public bool Maximized { get; set; }
+}
+
+public sealed class AppSettings
+{
+    /// <summary>Kennung in der Datei: so erkennt „Wiederherstellen“ eine Sicherung von Gimbo Audioman.</summary>
+    public string App { get; set; } = "Gimbo Audioman";
+
+    public UiLanguage Language { get; set; } = UiLanguage.Auto;
+    public ThemeMode Theme { get; set; } = ThemeMode.System;
+    public bool CheckUpdates { get; set; } = true;
+
+    public ConvertTarget Target { get; set; } = ConvertTarget.Opus;
+    public int OpusKbps { get; set; } = 160;
+    public int AacKbps { get; set; } = 256;
+    /// <summary>MP3 mit fester Bitrate (kbit/s); 0 = variabel nach <see cref="Mp3Vbr"/>.</summary>
+    public int Mp3Kbps { get; set; }
+    /// <summary>LAME-Stufe 0 (beste) bis 9.</summary>
+    public int Mp3Vbr { get; set; }
+    public OutputMode OutputMode { get; set; } = OutputMode.SubFolder;
+    public string OutputFolder { get; set; } = "";
+    public bool AllowLossyToLossy { get; set; }
+    public int Parallel { get; set; } = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
+
+    public string RenamePattern { get; set; } = Renamer.DefaultPattern;
+
+    /// <summary>Größe des Covers aus dem Cover Art Archive: 500, 1200 oder 0 (Original).</summary>
+    public int CoverSize { get; set; } = 1200;
+
+    public string LastFolder { get; set; } = "";
+    public WindowPlace? Window { get; set; }
+
+    public void Normalize()
+    {
+        OpusKbps = Math.Clamp(OpusKbps, 32, 512);
+        AacKbps = Math.Clamp(AacKbps, 64, 320);
+        if (Mp3Kbps is not (0 or 128 or 160 or 192 or 256 or 320)) Mp3Kbps = 0;
+        Mp3Vbr = Math.Clamp(Mp3Vbr, 0, 9);
+        Parallel = Math.Clamp(Parallel, 1, 16);
+        if (CoverSize is not (0 or 250 or 500 or 1200)) CoverSize = 1200;
+        if (string.IsNullOrWhiteSpace(RenamePattern)) RenamePattern = Renamer.DefaultPattern;
+        if (!Enum.IsDefined(Target)) Target = ConvertTarget.Opus;
+        if (!Enum.IsDefined(OutputMode)) OutputMode = OutputMode.SubFolder;
+    }
+}
+
+/// <summary>Einstellungen in %APPDATA%\GimboAudioman\settings.json, mit Sicherung/Wiederherstellung wie im Gimbo Converter 3.2.4.</summary>
+public sealed class SettingsStore
+{
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+        AllowTrailingCommas = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+    };
+
+    public string Folder { get; }
+    public string SettingsFile => Path.Combine(Folder, "settings.json");
+    public string RenameJournal => Path.Combine(Folder, "umbenennen-letztes.json");
+    public string FfmpegFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboAudioman", "ffmpeg");
+
+    /// <summary>Sicherung, die beim nächsten Start übernommen wird (das laufende Programm speichert beim Beenden noch einmal).</summary>
+    public string PendingRestoreFile => Path.Combine(Folder, "settings.wiederherstellen.json");
+    public string BeforeRestoreFile => Path.Combine(Folder, "settings.vor-wiederherstellung.json");
+
+    public string? LastSaveError { get; private set; }
+
+    public SettingsStore(string? folder = null)
+    {
+        Folder = folder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GimboAudioman");
+        Directory.CreateDirectory(Folder);
+    }
+
+    public AppSettings Load()
+    {
+        ApplyPendingRestore();
+        foreach (var file in new[] { SettingsFile, SettingsFile + ".bak" })
+        {
+            try
+            {
+                if (!File.Exists(file)) continue;
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(file), Json);
+                if (s is null) continue;
+                s.Normalize();
+                return s;
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // kaputt oder gesperrt: die Sicherung daneben versuchen, sonst Standard
+            }
+        }
+        return new AppSettings();
+    }
+
+    public bool TrySave(AppSettings s)
+    {
+        try
+        {
+            var tmp = SettingsFile + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(s, Json));
+            if (File.Exists(SettingsFile)) File.Copy(SettingsFile, SettingsFile + ".bak", overwrite: true);
+            File.Move(tmp, SettingsFile, overwrite: true);
+            LastSaveError = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LastSaveError = ex.Message;
+            return false;
+        }
+    }
+
+    public static void Export(string file, AppSettings s) => File.WriteAllText(file, JsonSerializer.Serialize(s, Json));
+
+    /// <summary>Prüft eine Sicherung und legt sie für den nächsten Start bereit. Wirft InvalidDataException bei fremden Dateien.</summary>
+    public void PrepareRestore(string backup)
+    {
+        var text = File.ReadAllText(backup);
+        AppSettings? s = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(nameof(AppSettings.App), out var app)
+                && app.ValueKind == JsonValueKind.String && app.GetString() == "Gimbo Audioman")
+                s = doc.RootElement.Deserialize<AppSettings>(Json);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+        }
+        if (s is null)
+            throw new InvalidDataException(L.T("Die Datei ist keine Sicherung der Einstellungen von Gimbo Audioman.", "The file is not a backup of Gimbo Audioman's settings."));
+        File.WriteAllText(PendingRestoreFile, text);
+    }
+
+    public void CancelRestore()
+    {
+        try { File.Delete(PendingRestoreFile); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private void ApplyPendingRestore()
+    {
+        if (!File.Exists(PendingRestoreFile)) return;
+        try
+        {
+            if (File.Exists(SettingsFile)) File.Copy(SettingsFile, BeforeRestoreFile, overwrite: true);
+            File.Move(PendingRestoreFile, SettingsFile, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // bleibt liegen und klappt beim nächsten Start
+        }
+    }
+}

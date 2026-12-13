@@ -1,0 +1,247 @@
+using System.Text;
+using System.Text.Json;
+using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Util;
+
+namespace GimboAudioman.Core.Rename;
+
+public enum RenameState
+{
+    Ok,
+    Unchanged,
+    Conflict,
+}
+
+public sealed record RenameItem(string Old, string New, RenameState State);
+
+public sealed record RenameMove(string From, string To);
+
+/// <summary>
+/// Neue Namen aus Tags nach einem Muster. Platzhalter (deutsch oder englisch, Groß/klein egal):
+/// {Interpret}, {Albuminterpret}, {Album}, {Titel}, {Nr}, {CD}, {Jahr}, {Genre}. „/“ trennt Ordner.
+/// Ein Teil in [eckigen Klammern] erscheint nur, wenn alle Platzhalter darin einen Wert haben, z. B. „[{Nr} - ]“.
+/// </summary>
+public static class Renamer
+{
+    public const string DefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}";
+
+    private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
+
+    public static string? Value(string token, TrackInfo t) => token.ToLowerInvariant() switch
+    {
+        "interpret" or "artist" => Or(t.Artist, L.T("Unbekannter Interpret", "Unknown artist")),
+        "albuminterpret" or "albumartist" => Or(t.AlbumArtist, Or(t.Artist, L.T("Unbekannter Interpret", "Unknown artist"))),
+        "album" => Or(t.Album, L.T("Unbekanntes Album", "Unknown album")),
+        "titel" or "title" => Or(t.Title, Path.GetFileNameWithoutExtension(t.Path)),
+        "nr" or "track" => t.Track > 0 ? t.Track.ToString(t.TrackCount >= 100 ? "000" : "00") : "",
+        "cd" or "disc" => t.Disc > 1 || t.DiscCount > 1 ? t.Disc.ToString() : "",
+        "jahr" or "year" => t.Year > 0 ? t.Year.ToString() : "",
+        "genre" => t.Genre.Split(';')[0].Trim(),
+        _ => null,
+    };
+
+    private static string Or(string v, string fallback) => string.IsNullOrWhiteSpace(v) ? fallback : v.Trim();
+
+    /// <summary>Relativer Pfad ohne Endung, z. B. „Band A\Album Eins\01 - Morgenlicht“. Wirft bei unbekanntem Platzhalter.</summary>
+    public static string Format(string pattern, TrackInfo t)
+    {
+        var sb = new StringBuilder();
+        var i = 0;
+        while (i < pattern.Length)
+        {
+            if (pattern[i] == '[')
+            {
+                var end = pattern.IndexOf(']', i);
+                if (end < 0) throw new FormatException(L.T("Eine „[“ ohne „]“ im Muster.", "A '[' without ']' in the pattern."));
+                var (text, allSet) = Expand(pattern[(i + 1)..end], t);
+                if (allSet) sb.Append(text);
+                i = end + 1;
+                continue;
+            }
+            var next = pattern.IndexOf('[', i);
+            var part = next < 0 ? pattern[i..] : pattern[i..next];
+            sb.Append(Expand(part, t).Text);
+            i += part.Length;
+        }
+        var segments = sb.ToString().Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(Clean).Where(s => s.Length > 0).ToList();
+        if (segments.Count == 0) throw new FormatException(L.T("Das Muster ergibt einen leeren Namen.", "The pattern gives an empty name."));
+        return Path.Combine([.. segments]);
+    }
+
+    private static (string Text, bool AllSet) Expand(string part, TrackInfo t)
+    {
+        var sb = new StringBuilder();
+        var allSet = true;
+        var i = 0;
+        while (i < part.Length)
+        {
+            var open = part.IndexOf('{', i);
+            if (open < 0)
+            {
+                sb.Append(part[i..]);
+                break;
+            }
+            sb.Append(part[i..open]);
+            var close = part.IndexOf('}', open);
+            if (close < 0) throw new FormatException(L.T("Eine „{“ ohne „}“ im Muster.", "A '{' without '}' in the pattern."));
+            var token = part[(open + 1)..close];
+            var v = Value(token, t) ?? throw new FormatException(L.T($"Unbekannter Platzhalter {{{token}}}.", $"Unknown placeholder {{{token}}}."));
+            if (v.Length == 0) allSet = false;
+            // Ein „/“ im Wert (z. B. „AC/DC“) darf keinen Ordner anlegen.
+            sb.Append(v.Replace('/', '_').Replace('\\', '_'));
+            i = close + 1;
+        }
+        return (sb.ToString(), allSet);
+    }
+
+    /// <summary>Ein Ordner- oder Dateiname, den Windows annimmt: verbotene Zeichen ersetzt, ohne Punkt/Leerzeichen am Ende, höchstens 120 Zeichen.</summary>
+    public static string Clean(string segment)
+    {
+        var invalid = Path.GetInvalidFileNameChars().Concat(['<', '>', ':', '"', '|', '?', '*']).ToHashSet();
+        var s = new string(segment.Select(c => c == ':' ? '-' : invalid.Contains(c) || char.IsControl(c) ? '_' : c).ToArray());
+        s = s.Trim();
+        if (s.Length > 120) s = s[..120];
+        s = s.TrimEnd('.', ' ');
+        // Windows-Gerätenamen wie CON oder NUL gehen als Datei- und Ordnernamen nicht.
+        var stem = s.Split('.')[0].ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3]))) s = "_" + s;
+        return s;
+    }
+
+    public static List<RenameItem> Plan(IEnumerable<TrackInfo> tracks, string root, string pattern, Func<string, bool>? exists = null)
+    {
+        exists ??= File.Exists;
+        var items = new List<RenameItem>();
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in tracks)
+        {
+            var target = Path.GetFullPath(Path.Combine(root, Format(pattern, t) + Path.GetExtension(t.Path).ToLowerInvariant()));
+            var old = Path.GetFullPath(t.Path);
+            RenameState state;
+            if (string.Equals(old, target, StringComparison.Ordinal)) state = RenameState.Unchanged;
+            else if (!taken.Add(target)) state = RenameState.Conflict;
+            // Nur Groß/Kleinschreibung anders: dieselbe Datei, kein Konflikt.
+            else if (exists(target) && !string.Equals(old, target, StringComparison.OrdinalIgnoreCase)) state = RenameState.Conflict;
+            else state = RenameState.Ok;
+            items.Add(new RenameItem(old, target, state));
+        }
+        // Eine Datei, die erst durch eine andere Zeile an denselben Namen käme, ist ebenfalls ein Konflikt (beide Zeilen).
+        var dupes = items.GroupBy(i => i.New, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).SelectMany(g => g).ToHashSet();
+        return items.Select(i => dupes.Contains(i) && i.State == RenameState.Ok ? i with { State = RenameState.Conflict } : i).ToList();
+    }
+
+    /// <summary>
+    /// Führt die Zeilen mit Zustand Ok aus. Bleiben in einem alten Ordner danach nur Bilder (cover.jpg …), ziehen sie mit um;
+    /// leere alte Ordner unter <paramref name="root"/> werden gelöscht. Gibt alle Verschiebungen in Reihenfolge zurück (für Rückgängig).
+    /// </summary>
+    public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors)
+    {
+        var done = new List<RenameMove>();
+        var lastTargetDir = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var it in items.Where(i => i.State == RenameState.Ok))
+        {
+            try
+            {
+                Move(it.Old, it.New);
+                done.Add(new RenameMove(it.Old, it.New));
+                lastTargetDir[Path.GetDirectoryName(it.Old)!] = Path.GetDirectoryName(it.New)!;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add($"{Path.GetFileName(it.Old)}: {ex.Message}");
+            }
+        }
+        foreach (var (oldDir, newDir) in lastTargetDir)
+        {
+            if (string.Equals(oldDir, newDir, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(oldDir)) continue;
+            var rest = Directory.GetFileSystemEntries(oldDir);
+            if (rest.Length == 0 || !rest.All(f => File.Exists(f) && ImageExtensions.Contains(Path.GetExtension(f).ToLowerInvariant()))) continue;
+            foreach (var img in rest)
+            {
+                var to = Path.Combine(newDir, Path.GetFileName(img));
+                if (File.Exists(to)) continue;
+                try
+                {
+                    Move(img, to);
+                    done.Add(new RenameMove(img, to));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    errors.Add($"{Path.GetFileName(img)}: {ex.Message}");
+                }
+            }
+        }
+        RemoveEmptyDirs(done.Select(m => Path.GetDirectoryName(m.From)!), root);
+        return done;
+    }
+
+    /// <summary>Macht Verschiebungen rückwärts rückgängig. Gibt zurück, wie viele zurückgingen.</summary>
+    public static int Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors)
+    {
+        var n = 0;
+        for (var i = moves.Count - 1; i >= 0; i--)
+        {
+            var m = moves[i];
+            try
+            {
+                if (!File.Exists(m.To)) throw new FileNotFoundException(L.T("Datei nicht mehr da.", "File no longer there."));
+                if (File.Exists(m.From) && !string.Equals(m.From, m.To, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException(L.T("Der alte Name ist schon wieder belegt.", "The old name is already taken again."));
+                Move(m.To, m.From);
+                n++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add($"{Path.GetFileName(m.To)}: {ex.Message}");
+            }
+        }
+        RemoveEmptyDirs(moves.Select(m => Path.GetDirectoryName(m.To)!), root);
+        return n;
+    }
+
+    private static void Move(string from, string to)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        File.Move(from, to);
+    }
+
+    private static void RemoveEmptyDirs(IEnumerable<string> dirs, string root)
+    {
+        var top = Path.GetFullPath(root).TrimEnd('\\', '/');
+        foreach (var start in dirs.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(d => d.Length))
+        {
+            for (var d = start; d.Length > top.Length && d.StartsWith(top + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase); d = Path.GetDirectoryName(d)!)
+            {
+                try
+                {
+                    if (!Directory.Exists(d) || Directory.EnumerateFileSystemEntries(d).Any()) break;
+                    Directory.Delete(d);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    public static void SaveJournal(string file, string root, List<RenameMove> moves) =>
+        File.WriteAllText(file, JsonSerializer.Serialize(new Journal(root, moves)));
+
+    public static (string Root, List<RenameMove> Moves)? LoadJournal(string file)
+    {
+        try
+        {
+            if (!File.Exists(file)) return null;
+            var j = JsonSerializer.Deserialize<Journal>(File.ReadAllText(file));
+            return j is null || j.Moves.Count == 0 ? null : (j.Root, j.Moves);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record Journal(string Root, List<RenameMove> Moves);
+}

@@ -1,0 +1,191 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows.Data;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Settings;
+using GimboAudioman.Core.Util;
+using Wpf.Ui.Controls;
+
+namespace GimboAudioman.App.ViewModels;
+
+/// <summary>Ein Ansichtsmodell für alle Seiten: geladene Titel, Auswahl, Tags, Umbenennen, Konvertieren, Einstellungen.</summary>
+public sealed partial class MainViewModel : ObservableObject
+{
+    public SettingsStore Store { get; }
+    public AppSettings Settings { get; }
+
+    public ObservableCollection<TrackRow> Tracks { get; } = [];
+    public ICollectionView TracksView { get; }
+
+    /// <summary>Zuletzt geladener Ordner: Grundlage für Umbenennen und die Ordnerstruktur beim Konvertieren.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    private string _root = "";
+
+    [ObservableProperty]
+    private string _search = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    private bool _busy;
+
+    [ObservableProperty]
+    private string _notice = "";
+
+    [ObservableProperty]
+    private InfoBarSeverity _noticeSeverity = InfoBarSeverity.Informational;
+
+    [ObservableProperty]
+    private bool _noticeOpen;
+
+    private readonly DispatcherTimer _noticeTimer = new();
+
+    public MainViewModel(SettingsStore store, AppSettings settings)
+    {
+        Store = store;
+        Settings = settings;
+        TracksView = CollectionViewSource.GetDefaultView(Tracks);
+        TracksView.Filter = o => o is TrackRow r && r.Matches(Search.Trim());
+        Tracks.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(Summary));
+            OnPropertyChanged(nameof(HasTracks));
+        };
+        _noticeTimer.Tick += (_, _) =>
+        {
+            _noticeTimer.Stop();
+            NoticeOpen = false;
+        };
+        _target = settings.Target;
+        _renamePattern = settings.RenamePattern;
+        CanUndoRename = Core.Rename.Renamer.LoadJournal(store.RenameJournal) is not null;
+    }
+
+    public bool HasTracks => Tracks.Count > 0;
+
+    public string Summary => Busy ? L.T("Lädt …", "Loading …")
+        : Tracks.Count == 0 ? L.T("Ordner oder Dateien laden oder hierher ziehen.", "Load or drop a folder or files.")
+        : $"{(Root.Length > 0 ? Root + " · " : "")}{L.T($"{Tracks.Count} Titel", $"{Tracks.Count} tracks")}"
+          + (Tracks.Count(t => t.Untagged) is > 0 and var n ? L.T($" · {n} ohne Tags", $" · {n} untagged") : "");
+
+    partial void OnSearchChanged(string value) => TracksView.Refresh();
+
+    /// <summary>Hinweisleiste: schließt sich nach 10 s, Fehler nach 20 s (wie Gimbo Bench).</summary>
+    public void Show(string text, InfoBarSeverity severity = InfoBarSeverity.Informational)
+    {
+        Notice = text;
+        NoticeSeverity = severity;
+        NoticeOpen = true;
+        _noticeTimer.Stop();
+        _noticeTimer.Interval = TimeSpan.FromSeconds(severity == InfoBarSeverity.Error ? 20 : 10);
+        _noticeTimer.Start();
+    }
+
+    public void SaveSettings()
+    {
+        if (!Store.TrySave(Settings)) Show(L.T("Einstellungen nicht gespeichert: ", "Settings not saved: ") + Store.LastSaveError, InfoBarSeverity.Error);
+    }
+
+    [RelayCommand]
+    private async Task OpenFolder()
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = L.T("Ordner mit Musik wählen", "Choose a music folder"),
+            InitialDirectory = Directory.Exists(Settings.LastFolder) ? Settings.LastFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
+        };
+        if (dlg.ShowDialog() == true) await LoadAsync([dlg.FolderName], replace: true);
+    }
+
+    [RelayCommand]
+    private async Task AddFiles()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = L.T("Musikdateien hinzufügen", "Add music files"),
+            Multiselect = true,
+            Filter = L.T("Musik", "Music") + "|" + string.Join(";", Codecs.Extensions.Select(e => "*" + e)),
+        };
+        if (dlg.ShowDialog() == true) await LoadAsync(dlg.FileNames, replace: false);
+    }
+
+    [RelayCommand]
+    private async Task Reload()
+    {
+        if (Root.Length > 0) await LoadAsync([Root], replace: true);
+        else await LoadAsync(Tracks.Select(t => t.Info.Path).ToList(), replace: true);
+    }
+
+    /// <summary>Lädt Ordner (mit Unterordnern) und Dateien. Ein einzelner Ordner wird zur Grundlage fürs Umbenennen.</summary>
+    public async Task LoadAsync(IReadOnlyList<string> paths, bool replace)
+    {
+        if (Busy) return;
+        Busy = true;
+        try
+        {
+            var folders = paths.Where(Directory.Exists).ToList();
+            var (rows, unreadable) = await Task.Run(() =>
+            {
+                var files = paths.Where(File.Exists).Where(Codecs.IsAudio)
+                    .Concat(folders.SelectMany(d => SafeEnumerate(d)))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+                var list = new TrackRow[files.Count];
+                Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+                {
+                    var info = TagIo.TryRead(files[i], out var err);
+                    list[i] = new TrackRow(info, err);
+                });
+                return (list, list.Count(r => r.Error is not null));
+            });
+            if (replace) Tracks.Clear();
+            var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
+            if (folders.Count == 1 && (replace || Root.Length == 0))
+            {
+                Root = folders[0];
+                Settings.LastFolder = folders[0];
+                SaveSettings();
+            }
+            else if (replace)
+            {
+                Root = Tracks.Count > 0 ? CommonFolder(Tracks.Select(t => t.Info.Path)) : "";
+            }
+            if (rows.Length == 0) Show(L.T("Keine Musikdateien gefunden.", "No music files found."), InfoBarSeverity.Warning);
+            else if (unreadable > 0) Show(L.T($"{unreadable} Dateien ließen sich nicht lesen (beschädigt oder unbekanntes Format).", $"{unreadable} files could not be read (damaged or unknown format)."), InfoBarSeverity.Warning);
+        }
+        finally
+        {
+            Busy = false;
+            OnPropertyChanged(nameof(Summary));
+        }
+    }
+
+    private static IEnumerable<string> SafeEnumerate(string dir)
+    {
+        var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
+        return Directory.EnumerateFiles(dir, "*", opts).Where(Codecs.IsAudio).Where(f => !f.Contains(".gimbo-tmp", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string CommonFolder(IEnumerable<string> files)
+    {
+        var dirs = files.Select(f => Path.GetDirectoryName(f) ?? "").ToList();
+        var common = dirs[0];
+        foreach (var d in dirs)
+            while (common.Length > 0 && !(d + "\\").StartsWith(common.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+                common = Path.GetDirectoryName(common) ?? "";
+        return common;
+    }
+
+    /// <summary>Nach Änderungen an Dateien: die Zeile neu einlesen (Pfad ggf. neu).</summary>
+    private void Refresh(TrackRow row, string? newPath = null)
+    {
+        var info = TagIo.TryRead(newPath ?? row.Info.Path, out var err);
+        row.Info = info;
+        row.Error = err;
+    }
+}

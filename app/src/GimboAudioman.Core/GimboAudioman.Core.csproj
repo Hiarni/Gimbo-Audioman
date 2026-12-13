@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GimboAudioman.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Tags und Cover lesen und schreiben (ID3, Vorbis/FLAC, MP4, APE …), ohne die Datei neu zu schreiben -->
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+  </ItemGroup>
+
+</Project>
