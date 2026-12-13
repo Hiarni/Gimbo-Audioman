@@ -99,6 +99,10 @@ public sealed partial class ConvertRow(ConvertPlan plan, TrackRow track) : Obser
 public sealed record HitRow(Core.Online.ReleaseHit Hit)
 {
     public string Title => Hit.Title;
-    public string Details => string.Join(" · ", new[] { Hit.Artist, Hit.Year, Hit.Country, Hit.Tracks > 0 ? L.T($"{Hit.Tracks} Titel", $"{Hit.Tracks} tracks") : "", Hit.Format }
+    public string Details => string.Join(" · ", new[] { Hit.Artist, Hit.Year, Hit.Country, Hit.Tracks > 0 ? L.T($"{Hit.Tracks} Titel", $"{Hit.Tracks} tracks") : "", Hit.Format == "Deezer" ? "" : Hit.Format }
         .Where(s => !string.IsNullOrEmpty(s)));
+    public bool FromDeezer => Hit.Id.StartsWith(Core.Online.Deezer.Prefix, StringComparison.Ordinal);
+    /// <summary>Quelle und wie gut der Treffer zur Suche passt.</summary>
+    public string Source => (FromDeezer ? "Deezer" : "MusicBrainz") + (Hit.Score > 0 ? $" · {Hit.Score} %" : "");
+    public string SourceTone => Hit.Score >= 90 ? "Ok" : Hit.Score >= 70 ? "Info" : "Neutral";
 }

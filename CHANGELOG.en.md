@@ -12,6 +12,30 @@
 
 </div>
 
+## 0.1.2
+
+- Review first, then write: save, “Apply”, fetch cover, own image, remove cover and automatic tagging show each field before → after per file first (cover as an image), every change can be unticked; afterwards a message with the number of changes
+- Rename, undo and convert ask first and say what will happen
+- ffmpeg like in the Converter: automatically the newest complete version, always the built-in one or an own folder; versions found on the PC to choose from; the built-in one can be updated and rolled back
+- Online search matches with source (MusicBrainz or Deezer) and how well they fit
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-7.svg" alt="7 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startup-8B5CF6?style=flat-square" alt="Startup"></picture> | At startup the last loaded folders and files came back; now Gimbo starts empty (reopening can be switched on) |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | The tag pane on the right could not scroll, lower fields and matches were out of reach |
+| <picture><img src="https://img.shields.io/badge/Layout-F59E0B?style=flat-square" alt="Layout"></picture> | With a small window lists, counts and buttons at the bottom were cut off (Rename, Convert); the pages now fit the window height |
+| <picture><img src="https://img.shields.io/badge/Design-EC4899?style=flat-square" alt="Design"></picture> | In the settings (“Data and info”) text stayed black after switching to the dark theme |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | The selected online match had a glaring background and was hard to read |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | The summary above the list was cut off next to the buttons |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Discard and saving without changes gave no feedback |
+
+</details>
+
 ## 0.1.1
 
 - Tag automatically with one button for the whole library, including single tracks without an album; Deezer as a second free source without an account when MusicBrainz finds nothing or is busy

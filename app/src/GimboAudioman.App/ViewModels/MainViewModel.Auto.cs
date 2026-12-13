@@ -32,8 +32,10 @@ public sealed partial class MainViewModel
 
     private sealed class Tally
     {
-        public int Albums, Singles, Filled, Covers, NotFound, Failed;
+        public int Albums, Singles, Filled, Covers, NotFound;
         public List<string> Missing { get; } = [];
+        /// <summary>Gefundenes, noch nicht geschrieben: erst nach dem Prüffenster.</summary>
+        public List<Proposal> Found { get; } = [];
     }
 
     public async Task AutoTagAsync(IEnumerable<TrackRow> rows)
@@ -49,7 +51,7 @@ public sealed partial class MainViewModel
         var todo = list.Select(r => r.Info).Where(f => !Core.Online.AutoTag.Complete(f)).ToList();
         if (todo.Count == 0)
         {
-            Show(L.T("Alles schon vollständig getaggt, mit Cover.", "Everything is already fully tagged, with covers."), InfoBarSeverity.Success);
+            Show(L.T($"Alle {list.Count} Titel sind schon vollständig getaggt, mit Cover.", $"All {list.Count} tracks are already fully tagged, with covers."), InfoBarSeverity.Success);
             return;
         }
         // Alben als Ganzes (auch ihre schon vollständigen Titel, damit die Titelzahl stimmt), Titel ohne Album einzeln.
@@ -62,7 +64,8 @@ public sealed partial class MainViewModel
         Online = AutoRunning = true;
         var n = new Tally();
         var step = 0;
-        void Progress(string what) => Show(L.T($"Automatisch ({++step} von {steps}): ", $"Automatic ({step} of {steps}): ") + what, InfoBarSeverity.Informational, sticky: true);
+        var stopped = "";
+        void Progress(string what) => Show(L.T($"Suche online ({++step} von {steps}): ", $"Searching online ({step} of {steps}): ") + what, InfoBarSeverity.Informational, sticky: true);
         try
         {
             foreach (var album in albums)
@@ -75,25 +78,30 @@ public sealed partial class MainViewModel
                 Progress(Path.GetFileNameWithoutExtension(f.Path));
                 await AutoSingleAsync(f, rowOf, n, ct);
             }
-            Show(Report(n), n.Failed > 0 || n.NotFound > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
         }
         catch (OperationCanceledException)
         {
-            Show(L.T("Abgebrochen. ", "Cancelled. ") + Report(n), InfoBarSeverity.Warning);
+            stopped = L.T("Suche abgebrochen; was bis dahin gefunden wurde, steht hier. ", "Search cancelled; what was found until then is listed here. ");
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
-            Show(L.T("Online-Suche nicht erreichbar: ", "Online lookup not reachable: ") + ex.Message + " " + Report(n), InfoBarSeverity.Error);
+            stopped = L.T("Online-Suche unterbrochen (", "Online lookup interrupted (") + ex.Message + "). ";
         }
         finally
         {
             Online = AutoRunning = false;
-            SetSelection(Selected);
-            OnPropertyChanged(nameof(Summary));
-            RefreshRename();
-            RefreshConvert();
         }
+        if (n.Found.Count == 0)
+        {
+            Show(stopped + Report(n), n.NotFound > 0 || stopped.Length > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+            return;
+        }
+        await ReviewAndWriteAsync(L.T("Automatisch gefunden", "Found automatically"), stopped + Report(n), n.Found, L.T("Übernehmen", "Apply"),
+            n.NotFound > 0 ? L.T($"Nicht eindeutig gefunden, bleiben unverändert (von Hand mit „Album suchen“): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}",
+                                 $"Not found clearly, stay unchanged (by hand with “Find album”): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}") : null);
     }
+
+    private static string Src(Release r) => r.FromDeezer ? "Deezer" : "MusicBrainz";
 
     private async Task AutoAlbumAsync(List<TrackInfo> album, Dictionary<string, TrackRow> rowOf, Tally n, CancellationToken ct)
     {
@@ -102,18 +110,16 @@ public sealed partial class MainViewModel
             // Album schon aus MusicBrainz: höchstens das Cover fehlt
             if (!Settings.AutoCover || album.All(f => f.Covers > 0)) return;
             if (await CoverArt.FrontAsync(Web, album[0].ReleaseId, null, Settings.CoverSize, ct) is not { } img) return;
-            n.Failed += await WriteAllAsync(album.Where(f => f.Covers == 0).ToList(), rowOf, f => TagIo.SetCover(f.Path, img));
+            foreach (var f in album.Where(f => f.Covers == 0)) n.Found.Add(new Proposal(rowOf[f.Path], new TagEdit(), img, Source: "Cover Art Archive"));
             n.Covers++;
             return;
         }
         if (await Core.Online.AutoTag.FindAlbumAsync(Web, album, ct) is { } found)
         {
             var cover = Settings.AutoCover ? await TryCoverAsync(found.Release, ct) : null;
-            n.Failed += await WriteAllAsync(album, rowOf, f =>
-            {
-                TagIo.Write(f.Path, AlbumMatch.Edit(found.Release, found.Match[f]));
-                if (cover is not null) TagIo.SetCover(f.Path, cover);
-            });
+            foreach (var f in album)
+                n.Found.Add(new Proposal(rowOf[f.Path], AlbumMatch.Edit(found.Release, found.Match[f]), cover,
+                    Source: $"{Src(found.Release)} · „{found.Release.Title}“ · {L.T("Titel", "track")} {found.Match[f].Number}"));
             n.Albums++;
             if (cover is not null) n.Covers++;
             return;
@@ -126,11 +132,7 @@ public sealed partial class MainViewModel
             var edit = Core.Online.AutoTag.FillMissing(f, hit.Release, hit.Track);
             var cover = Settings.AutoCover && f.Covers == 0 ? await TryCoverAsync(hit.Release, ct) : null;
             if (edit.IsEmpty && cover is null) continue;
-            n.Failed += await WriteAllAsync([f], rowOf, x =>
-            {
-                if (!edit.IsEmpty) TagIo.Write(x.Path, edit);
-                if (cover is not null) TagIo.SetCover(x.Path, cover);
-            });
+            n.Found.Add(new Proposal(rowOf[f.Path], edit, cover, Source: $"{Src(hit.Release)} · {L.T("nur leere Felder", "empty fields only")}"));
             n.Filled++;
             if (cover is not null) n.Covers++;
             any = true;
@@ -151,11 +153,7 @@ public sealed partial class MainViewModel
             return;
         }
         var cover = Settings.AutoCover && f.Covers == 0 ? await TryCoverAsync(hit.Release, ct) : null;
-        n.Failed += await WriteAllAsync([f], rowOf, x =>
-        {
-            TagIo.Write(x.Path, AlbumMatch.Edit(hit.Release, hit.Track));
-            if (cover is not null) TagIo.SetCover(x.Path, cover);
-        });
+        n.Found.Add(new Proposal(rowOf[f.Path], AlbumMatch.Edit(hit.Release, hit.Track), cover, Source: $"{Src(hit.Release)} · „{hit.Release.Title}“"));
         n.Singles++;
         if (cover is not null) n.Covers++;
     }
@@ -169,33 +167,11 @@ public sealed partial class MainViewModel
     private static string Report(Tally n)
     {
         var parts = new List<string>();
-        if (n.Albums > 0) parts.Add(L.T($"{n.Albums} Alben getaggt", $"{n.Albums} albums tagged"));
-        if (n.Singles > 0) parts.Add(L.T($"{n.Singles} einzelne Titel getaggt", $"{n.Singles} single tracks tagged"));
-        if (n.Filled > 0) parts.Add(L.T($"{n.Filled} Titel ergänzt (Album blieb)", $"{n.Filled} tracks completed (album kept)"));
+        if (n.Albums > 0) parts.Add(L.T($"{n.Albums} Alben gefunden", $"{n.Albums} albums found"));
+        if (n.Singles > 0) parts.Add(L.T($"{n.Singles} einzelne Titel gefunden", $"{n.Singles} single tracks found"));
+        if (n.Filled > 0) parts.Add(L.T($"{n.Filled} Titel ergänzt (Album bleibt)", $"{n.Filled} tracks completed (album kept)"));
         if (n.Covers > 0) parts.Add(L.T($"{n.Covers} Cover", $"{n.Covers} covers"));
-        if (n.NotFound > 0) parts.Add(L.T($"{n.NotFound} nicht eindeutig gefunden (von Hand: {string.Join(", ", n.Missing.Take(3))}{(n.NotFound > 3 ? " …" : "")})",
-            $"{n.NotFound} not found clearly (by hand: {string.Join(", ", n.Missing.Take(3))}{(n.NotFound > 3 ? " …" : "")})"));
-        if (n.Failed > 0) parts.Add(L.T($"{n.Failed} Dateien nicht schreibbar", $"{n.Failed} files not writable"));
-        return (parts.Count == 0 ? L.T("Nichts geändert", "Nothing changed") : string.Join(", ", parts)) + ".";
-    }
-
-    /// <summary>Schreibt in die Dateien und liest die Zeilen neu; gibt die Zahl der Fehler zurück.</summary>
-    private async Task<int> WriteAllAsync(List<TrackInfo> files, Dictionary<string, TrackRow> rowOf, Action<TrackInfo> write)
-    {
-        var failed = await Task.Run(() => files.Count(f =>
-        {
-            try
-            {
-                write(f);
-                return false;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TagLib.CorruptFileException or TagLib.UnsupportedFormatException or NotSupportedException)
-            {
-                return true;
-            }
-        }));
-        foreach (var f in files)
-            if (rowOf.TryGetValue(f.Path, out var r)) Refresh(r);
-        return failed;
+        if (n.NotFound > 0) parts.Add(L.T($"{n.NotFound} nicht eindeutig", $"{n.NotFound} not clear"));
+        return (parts.Count == 0 ? L.T("Nichts gefunden", "Nothing found") : string.Join(" · ", parts)) + ".";
     }
 }

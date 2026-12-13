@@ -6,6 +6,7 @@
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+    ScrollViewer.CanContentScroll="False"
     AllowDrop="True"
     Drop="OnDrop">
     <Grid Margin="24,16,24,20" MaxWidth="{StaticResource PageWide}">
@@ -21,11 +22,13 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Style="{StaticResource PageTitle}" Text="{l:T 'Bibliothek', 'Library'}" />
-                <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource PageTitle}" Text="{l:T 'Bibliothek', 'Library'}" />
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Summary}" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
                 <ui:TextBox Width="220" Margin="0,0,8,0" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:T 'Suchen: Titel, Album …', 'Search: title, album …'}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding AutoTagCommand}" Content="{l:T 'Automatisch taggen', 'Tag automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Die markierten Titel (ohne Markierung alle) bei MusicBrainz und Deezer suchen und eindeutige Treffer samt Cover übernehmen; vollständige Dateien bleiben unberührt', 'Look up the marked tracks (without marks all) on MusicBrainz and Deezer and apply clear matches with covers; complete files are left alone'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding AutoRunning, Converter={StaticResource Vis}}" />
@@ -159,7 +162,7 @@
                                         <TextBlock FontWeight="SemiBold" Text="{Binding SelectionText}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Margin="0,2,0,8" Style="{StaticResource Faint}" Text="{Binding CoverInfo}" />
                                         <WrapPanel>
-                                            <ui:Button Margin="0,0,4,4" Padding="8,4" Command="{Binding FetchCoverCommand}" Content="{l:T 'Cover holen', 'Fetch cover'}" ToolTip="{l:T 'Titelbild aus dem Cover Art Archive (über die MusicBrainz-Kennung des Albums)', 'Front cover from the Cover Art Archive (via the MusicBrainz album ID)'}" />
+                                            <ui:Button Margin="0,0,4,4" Padding="8,4" Command="{Binding FetchCoverCommand}" Content="{l:T 'Cover holen', 'Fetch cover'}" ToolTip="{l:T 'Titelbild suchen: Cover Art Archive (MusicBrainz), sonst Deezer. Vor dem Einbetten siehst du das Bild.', 'Search a front cover: Cover Art Archive (MusicBrainz), otherwise Deezer. You see the image before it is embedded.'}" />
                                             <ui:Button Margin="0,0,4,4" Padding="8,4" Command="{Binding PickCoverCommand}" Content="{l:T 'Bild …', 'Image …'}" ToolTip="{l:T 'Eigenes Bild einbetten (JPG, PNG)', 'Embed your own image (JPG, PNG)'}" />
                                             <ui:Button Margin="0,0,4,4" Padding="8,4" Command="{Binding RemoveCoverCommand}" Icon="{ui:SymbolIcon Delete24}" ToolTip="{l:T 'Cover entfernen', 'Remove cover'}" />
                                         </WrapPanel>
@@ -213,16 +216,25 @@
                                 <TextBlock Style="{StaticResource Faint}" Text="{l:T 'MusicBrainz und Deezer, kostenlos und ohne Konto. Sucht mit Album und Interpret aus den Feldern oben (ohne Album: den Titel).', 'MusicBrainz and Deezer, free and without an account. Searches with album and artist from the fields above (without album: the title).'}" />
                                 <ui:Button Margin="0,10,0,0" Command="{Binding FindAlbumCommand}" Content="{l:T 'Album suchen', 'Find album'}" Icon="{ui:SymbolIcon Search24}" />
                                 <TextBlock Margin="0,10,0,6" Style="{StaticResource Muted}" FontSize="12" Text="{Binding HitsText}" Visibility="{Binding HitsText, Converter={StaticResource TextVis}}" />
-                                <ListBox MaxHeight="230" ItemsSource="{Binding Hits}" SelectedItem="{Binding SelectedHit}" Visibility="{Binding Hits.Count, Converter={StaticResource Vis}}">
-                                    <ListBox.ItemTemplate>
+                                <!-- Treffer: wie die Titelliste (Akzentstrich statt greller Fläche), mit Quelle und Passgenauigkeit -->
+                                <ui:ListView MaxHeight="300" BorderThickness="0" ItemsSource="{Binding Hits}" SelectedItem="{Binding SelectedHit}" SelectionMode="Single" Visibility="{Binding Hits.Count, Converter={StaticResource Vis}}">
+                                    <ui:ListView.Resources>
+                                        <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                                            <Setter Property="b:Wheel.ScrollPage" Value="True" />
+                                        </Style>
+                                    </ui:ListView.Resources>
+                                    <ui:ListView.ItemTemplate>
                                         <DataTemplate>
-                                            <StackPanel Margin="0,2">
-                                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Details}" TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Margin="2,4">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                                                <TextBlock Margin="0,1,0,3" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Details}" TextWrapping="Wrap" />
+                                                <Border Style="{StaticResource Chip}" Tag="{Binding SourceTone}">
+                                                    <TextBlock Text="{Binding Source}" />
+                                                </Border>
                                             </StackPanel>
                                         </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                                    </ui:ListView.ItemTemplate>
+                                </ui:ListView>
                                 <StackPanel Margin="0,8,0,0" Visibility="{Binding Hits.Count, Converter={StaticResource Vis}}">
                                     <CheckBox Content="{l:T 'Cover mitnehmen', 'Include cover'}" IsChecked="{Binding EmbedCover}" />
                                     <ui:Button Margin="0,6,0,0" Appearance="Primary" Command="{Binding ApplyHitCommand}" Content="{l:T 'Übernehmen', 'Apply'}" Icon="{ui:SymbolIcon Checkmark24}" />

@@ -12,6 +12,30 @@
 
 </div>
 
+## 0.1.2
+
+- Erst prüfen, dann schreiben: Speichern, „Übernehmen“, Cover holen, eigenes Bild, Cover entfernen und automatisches Taggen zeigen vorher je Datei jedes Feld bisher → neu (Cover als Bild), jede Änderung einzeln abwählbar; danach eine Meldung mit der Zahl der Änderungen
+- Umbenennen, Rückgängig und Umwandeln fragen vorher nach und sagen, was passiert
+- ffmpeg wie im Converter: automatisch die neueste vollständige Fassung, immer das eingebaute oder ein eigener Ordner; gefundene Fassungen auf dem PC zum Wählen; das eingebaute lässt sich aktualisieren und zurückstellen
+- Treffer der Online-Suche mit Quelle (MusicBrainz oder Deezer) und Passgenauigkeit
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-7.svg" alt="7 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Start-8B5CF6?style=flat-square" alt="Start"></picture> | Beim Start kamen die zuletzt geladenen Ordner und Dateien wieder; jetzt startet Gimbo leer (wieder öffnen lässt sich einschalten) |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Der Tag-Bereich rechts ließ sich nicht scrollen, untere Felder und Treffer waren nicht erreichbar |
+| <picture><img src="https://img.shields.io/badge/Darstellung-F59E0B?style=flat-square" alt="Darstellung"></picture> | Bei kleinem Fenster waren Listen, Zahlen und Knöpfe unten abgeschnitten (Umbenennen, Konvertieren); die Seiten passen sich jetzt der Fensterhöhe an |
+| <picture><img src="https://img.shields.io/badge/Design-EC4899?style=flat-square" alt="Design"></picture> | In den Einstellungen („Daten und Info“) blieb Text nach dem Wechsel ins dunkle Design schwarz |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Der gewählte Treffer der Online-Suche war grell hinterlegt und schwer lesbar |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Die Zusammenfassung über der Liste wurde neben den Knöpfen abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Verwerfen und Speichern ohne Änderung gaben keine Rückmeldung |
+
+</details>
+
 ## 0.1.1
 
 - Automatisch taggen per Knopf für die ganze Bibliothek, auch einzelne Titel ohne Album; Deezer als zweite kostenlose Quelle ohne Konto, wenn MusicBrainz nichts findet oder ausgelastet ist

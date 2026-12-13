@@ -75,12 +75,20 @@ public sealed class AppSettings
     public int CoverSize { get; set; } = 1200;
 
     public string LastFolder { get; set; } = "";
-    /// <summary>Beim Start wieder laden, was zuletzt in Bibliothek, Umbenennen und Konvertieren gewählt war.</summary>
-    public bool RestoreLast { get; set; } = true;
+    /// <summary>Beim Start wieder laden, was zuletzt in Bibliothek, Umbenennen und Konvertieren gewählt war; aus, bis man es einschaltet.
+    /// Neuer Name, weil 0.1.1 unter „RestoreLast“ schon „an“ gespeichert hat.</summary>
+    public bool ReopenLast { get; set; }
     public List<string> LibraryPaths { get; set; } = [];
     public List<string> RenamePaths { get; set; } = [];
     public List<string> ConvertPaths { get; set; } = [];
     public bool SidebarOpen { get; set; }
+
+    /// <summary>Welches ffmpeg: automatisch (neueste vollständige), immer das eingebaute oder ein eigener Ordner.</summary>
+    public Media.FfmpegMode FfmpegMode { get; set; }
+    public string FfmpegDir { get; set; } = "";
+    /// <summary>Heruntergeladenes Update des eingebauten ffmpeg (leer = das im Programm enthaltene) und die Fassung davor.</summary>
+    public string FfmpegUpdateDir { get; set; } = "";
+    public string FfmpegPreviousDir { get; set; } = "";
     public WindowPlace? Window { get; set; }
 
     public void Normalize()
@@ -113,6 +121,7 @@ public sealed class SettingsStore
     public string SettingsFile => Path.Combine(Folder, "settings.json");
     public string RenameJournal => Path.Combine(Folder, "umbenennen-letztes.json");
     public string FfmpegFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboAudioman", "ffmpeg");
+    public string FfmpegUpdateFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboAudioman", "ffmpeg-update");
 
     /// <summary>Sicherung, die beim nächsten Start übernommen wird (das laufende Programm speichert beim Beenden noch einmal).</summary>
     public string PendingRestoreFile => Path.Combine(Folder, "settings.wiederherstellen.json");

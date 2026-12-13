@@ -109,7 +109,7 @@ public sealed partial class MainViewModel
     public bool CloseToTray { get => Settings.CloseToTray; set => Set(() => Settings.CloseToTray = value); }
     public bool AutoTagOnLoad { get => Settings.AutoTagOnLoad; set => Set(() => Settings.AutoTagOnLoad = value); }
     public bool AutoCover { get => Settings.AutoCover; set => Set(() => Settings.AutoCover = value); }
-    public bool RestoreLast { get => Settings.RestoreLast; set => Set(() => Settings.RestoreLast = value); }
+    public bool ReopenLast { get => Settings.ReopenLast; set => Set(() => Settings.ReopenLast = value); }
 
     /// <summary>Infobereich und Autostart wirken lassen (App hört darauf).</summary>
     public event Action? ShellSettingsChanged;
@@ -137,24 +137,6 @@ public sealed partial class MainViewModel
     // ---------- Daten und Info ----------
 
     public string VersionText => "Gimbo Audioman " + App.VersionText;
-
-    [ObservableProperty]
-    private string _ffmpegText = L.T("ffmpeg wird gesucht …", "Looking for ffmpeg …");
-
-    [ObservableProperty]
-    private bool _ffmpegOk;
-
-    public async Task RefreshFfmpegAsync()
-    {
-        var v = await Ffmpeg.VersionAsync();
-        FfmpegOk = v is not null;
-        // Woher ffmpeg kommt: eingebaut (wie im Gimbo Converter) oder, falls das fehlt, ein ffmpeg auf diesem PC
-        var dir = Path.GetDirectoryName(Ffmpeg.Find() ?? "") ?? "";
-        var from = Ffmpeg.Folder is { } f && string.Equals(Path.GetFullPath(dir), Path.GetFullPath(f), StringComparison.OrdinalIgnoreCase)
-            ? L.T("Eingebaut, im Programm enthalten (entpackt nach ", "Built in, part of the program (unpacked to ") + dir + ")."
-            : L.T("Von diesem PC: ", "From this PC: ") + dir;
-        FfmpegText = v is not null ? v + "\n" + from : L.T("ffmpeg fehlt: Konvertieren geht nicht. Tags, Cover und Umbenennen gehen trotzdem.", "ffmpeg is missing: converting does not work. Tags, covers and renaming still work.");
-    }
 
     [RelayCommand]
     private void BackupSettings()

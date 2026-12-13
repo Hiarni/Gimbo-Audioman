@@ -122,7 +122,7 @@ public sealed partial class MainViewModel
             : $"{Cover.PixelWidth} × {Cover.PixelHeight} · {Fmt(bytes!.Length)}" + (Selected.Count > 1 && counts.Count > 1 ? L.T(" · nicht bei allen", " · not on all") : "");
     }
 
-    private static string Fmt(long bytes) => bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
+    internal static string Fmt(long bytes) => bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
 
     public static BitmapSource? ToImage(byte[]? bytes)
     {
@@ -159,42 +159,77 @@ public sealed partial class MainViewModel
         };
     }
 
-    /// <summary>Schreibt in alle gewählten Dateien; Fehler je Datei werden gesammelt gemeldet.</summary>
-    private async Task<int> WriteAsync(Func<TrackRow, Action?> work, string done)
+    /// <summary>Prüffenster zeigen (bisher → neu, abwählbar) und nur das Angehakte schreiben.</summary>
+    private async Task ReviewAndWriteAsync(string heading, string detail, IReadOnlyList<Proposal> proposals, string ok, string? note = null)
     {
+        var accepted = ReviewWindow.Show(heading, detail, proposals, ok, note);
+        if (accepted is null)
+        {
+            Show(L.T("Abgebrochen, nichts geändert.", "Cancelled, nothing changed."));
+            return;
+        }
+        if (accepted.Count == 0)
+        {
+            Show(L.T("Nichts zu ändern: die Dateien haben diese Werte schon.", "Nothing to change: the files already have these values."), InfoBarSeverity.Success);
+            return;
+        }
+        await WriteAcceptedAsync(accepted);
+    }
+
+    /// <summary>Schreibt Tags und Cover; Fehler je Datei werden gesammelt gemeldet, alle Listen lesen die Dateien neu.</summary>
+    private async Task WriteAcceptedAsync(List<Accepted> list)
+    {
+        var changes = list.Sum(a => TagDiff.Changes(a.Row.Info, a.Edit).Count + (a.Cover is not null || a.RemoveCover ? 1 : 0));
         var errors = new List<string>();
-        var rows = Selected.ToList();
-        var jobs = rows.Select(r => (r, work(r))).Where(x => x.Item2 is not null).ToList();
         await Task.Run(() =>
         {
-            foreach (var (r, a) in jobs)
+            foreach (var a in list)
             {
-                try { a!(); }
+                try
+                {
+                    if (!a.Edit.IsEmpty) TagIo.Write(a.Row.Info.Path, a.Edit);
+                    if (a.Cover is { } c) TagIo.SetCover(a.Row.Info.Path, c);
+                    else if (a.RemoveCover) TagIo.RemoveCovers(a.Row.Info.Path);
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TagLib.CorruptFileException or TagLib.UnsupportedFormatException or NotSupportedException)
                 {
-                    lock (errors) errors.Add($"{r.FileName}: {ex.Message}");
+                    lock (errors) errors.Add($"{a.Row.FileName}: {ex.Message}");
                 }
             }
         });
-        foreach (var (r, _) in jobs) Refresh(r);
-        SetSelection(rows);
+        foreach (var a in list) Refresh(a.Row);
+        SetSelection(Selected);
         OnPropertyChanged(nameof(Summary));
-        if (errors.Count > 0) Show(L.T("Nicht gespeichert: ", "Not saved: ") + string.Join("; ", errors.Take(3)) + (errors.Count > 3 ? " …" : ""), InfoBarSeverity.Error);
-        else Show(done, InfoBarSeverity.Success);
-        return jobs.Count - errors.Count;
+        RefreshRename();
+        RefreshConvert();
+        var ok = list.Count - errors.Count;
+        if (errors.Count > 0)
+            Show(L.T($"{ok} von {list.Count} Dateien gespeichert. Nicht gespeichert: ", $"{ok} of {list.Count} files saved. Not saved: ") + string.Join("; ", errors.Take(3)) + (errors.Count > 3 ? " …" : ""), InfoBarSeverity.Error);
+        else
+            Show(L.T($"Gespeichert: {changes} Änderungen in {ok} Dateien.", $"Saved: {changes} changes in {ok} files."), InfoBarSeverity.Success);
     }
 
     [RelayCommand]
     private async Task SaveTags()
     {
         var edit = EditFromFields();
-        if (edit.IsEmpty || Selected.Count == 0) return;
+        if (edit.IsEmpty || Selected.Count == 0)
+        {
+            Show(L.T("Nichts geändert: erst ein Feld oben ändern, dann speichern.", "Nothing changed: change a field above first, then save."));
+            return;
+        }
         if (App.Demo is not null) return;
-        await WriteAsync(r => () => TagIo.Write(r.Info.Path, edit), L.T($"Tags von {Selected.Count} Titeln gespeichert.", $"Tags of {Selected.Count} tracks saved."));
+        await ReviewAndWriteAsync(L.T("Tags speichern", "Save tags"),
+            L.T($"Deine Eingaben im Tag-Bereich für {Selected.Count} Titel.", $"Your entries in the tag pane for {Selected.Count} tracks."),
+            Selected.Select(r => new Proposal(r, edit)).ToList(), L.T("Speichern", "Save"));
     }
 
     [RelayCommand]
-    private void RevertTags() => SetSelection(Selected);
+    private void RevertTags()
+    {
+        SetSelection(Selected);
+        Show(L.T("Eingaben verworfen, die Felder zeigen wieder die Tags der Dateien.", "Entries discarded, the fields show the files' tags again."));
+    }
 
     [RelayCommand]
     private async Task PickCover()
@@ -208,14 +243,21 @@ public sealed partial class MainViewModel
             Show(L.T("Das Bild lässt sich nicht lesen.", "The image cannot be read."), InfoBarSeverity.Error);
             return;
         }
-        await WriteAsync(r => () => TagIo.SetCover(r.Info.Path, bytes), L.T("Cover eingebettet.", "Cover embedded."));
+        await ReviewAndWriteAsync(L.T("Cover einbetten", "Embed cover"), L.T("Eigenes Bild: ", "Own image: ") + dlg.FileName,
+            Selected.Select(r => new Proposal(r, new TagEdit(), bytes)).ToList(), L.T("Einbetten", "Embed"));
     }
 
     [RelayCommand]
     private async Task RemoveCover()
     {
         if (Selected.Count == 0) return;
-        await WriteAsync(r => r.Info.Covers > 0 ? () => TagIo.RemoveCovers(r.Info.Path) : null, L.T("Cover entfernt.", "Cover removed."));
+        if (Selected.All(r => r.Info.Covers == 0))
+        {
+            Show(L.T("Die markierten Titel haben kein Cover.", "The marked tracks have no cover."));
+            return;
+        }
+        await ReviewAndWriteAsync(L.T("Cover entfernen", "Remove cover"), L.T("Die eingebetteten Bilder werden aus den Dateien gelöscht.", "The embedded images are deleted from the files."),
+            Selected.Select(r => new Proposal(r, new TagEdit(), RemoveCover: true)).ToList(), L.T("Entfernen", "Remove"));
     }
 
     /// <summary>Cover aus dem Cover Art Archive (über die MusicBrainz-Album-Kennung); ohne Kennung bei Deezer nach Album oder Titel.</summary>
@@ -242,8 +284,12 @@ public sealed partial class MainViewModel
                 Show(L.T("Kein Cover gefunden (Cover Art Archive und Deezer). Album und Interpret prüfen oder ein Bild wählen.", "No cover found (Cover Art Archive and Deezer). Check album and artist or choose an image."), InfoBarSeverity.Warning);
                 return;
             }
-            await WriteAsync(r => images.TryGetValue(Key(r.Info), out var b) ? () => TagIo.SetCover(r.Info.Path, b) : null,
-                L.T($"Cover geholt und eingebettet ({images.Count} von {Selected.GroupBy(r => Key(r.Info)).Count()}).", $"Cover fetched and embedded ({images.Count} of {Selected.GroupBy(r => Key(r.Info)).Count()})."));
+            var groups = Selected.GroupBy(r => Key(r.Info)).Count();
+            Online = false;
+            await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),
+                L.T($"Cover Art Archive (MusicBrainz) oder Deezer · {images.Count} von {groups} Alben gefunden.", $"Cover Art Archive (MusicBrainz) or Deezer · {images.Count} of {groups} albums found."),
+                Selected.Where(r => images.ContainsKey(Key(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[Key(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
+                images.Count < groups ? L.T("Für die übrigen Alben gab es kein Bild; sie bleiben, wie sie sind.", "There was no image for the other albums; they stay as they are.") : null);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
@@ -286,14 +332,14 @@ public sealed partial class MainViewModel
     {
         Online = true;
         Hits.Clear();
-        HitsText = L.T("Suche bei MusicBrainz …", "Searching MusicBrainz …");
+        HitsText = L.T("Suche bei MusicBrainz und Deezer …", "Searching MusicBrainz and Deezer …");
         try
         {
             var hits = await search(CancellationToken.None);
             foreach (var h in hits) Hits.Add(new HitRow(h));
             SelectedHit = Hits.FirstOrDefault();
             HitsText = hits.Count == 0 ? L.T("Nichts gefunden. Album und Interpret prüfen.", "Nothing found. Check album and artist.")
-                : L.T($"{hits.Count} Alben gefunden. Passendes wählen und übernehmen.", $"{hits.Count} albums found. Pick the right one and apply it.");
+                : L.T($"{hits.Count} Treffer. Passenden wählen, „Übernehmen“ zeigt vor dem Schreiben jede Änderung.", $"{hits.Count} matches. Pick the right one, “Apply” shows every change before writing.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
@@ -327,14 +373,16 @@ public sealed partial class MainViewModel
                 try { cover = await Lookup.CoverAsync(Web, release, Settings.CoverSize); }
                 catch (HttpRequestException) { }
             }
-            var missing = Selected.Count - match.Count;
-            await WriteAsync(r => match.TryGetValue(r.Info, out var t) ? () =>
-            {
-                TagIo.Write(r.Info.Path, AlbumMatch.Edit(release, t));
-                if (cover is not null) TagIo.SetCover(r.Info.Path, cover);
-            } : null, L.T($"„{release.Title}“ übernommen: {match.Count} Titel", $"“{release.Title}” applied: {match.Count} tracks")
-                     + (cover is not null ? L.T(" mit Cover", " with cover") : EmbedCover ? L.T(", kein Cover gefunden", ", no cover found") : "")
-                     + (missing > 0 ? L.T($", {missing} ohne passenden Titel.", $", {missing} without a matching track.") : "."));
+            var missing = Selected.Where(r => !match.ContainsKey(r.Info)).Select(r => r.FileName).ToList();
+            var source = release.FromDeezer ? "Deezer" : "MusicBrainz";
+            var details = string.Join(" · ", new[] { source, release.Artist, release.Year > 0 ? release.Year.ToString() : "", L.T($"{release.Tracks.Count} Titel", $"{release.Tracks.Count} tracks") }.Where(x => x.Length > 0));
+            Online = false;
+            await ReviewAndWriteAsync(L.T($"„{release.Title}“ übernehmen", $"Apply “{release.Title}”"),
+                details + L.T($" · {match.Count} von {Selected.Count} Dateien zugeordnet", $" · {match.Count} of {Selected.Count} files matched")
+                + (EmbedCover ? cover is not null ? L.T(" · mit Cover", " · with cover") : L.T(" · kein Cover gefunden", " · no cover found") : ""),
+                Selected.Where(r => match.ContainsKey(r.Info)).Select(r => new Proposal(r, AlbumMatch.Edit(release, match[r.Info]), cover, Source: $"{source} · {L.T("Titel", "track")} {match[r.Info].Number}")).ToList(),
+                L.T("Übernehmen", "Apply"),
+                missing.Count > 0 ? L.T($"Ohne passenden Titel, bleiben unverändert: {string.Join(", ", missing.Take(4))}{(missing.Count > 4 ? " …" : "")}", $"No matching track, stay unchanged: {string.Join(", ", missing.Take(4))}{(missing.Count > 4 ? " …" : "")}") : null);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {

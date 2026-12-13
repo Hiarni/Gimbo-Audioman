@@ -45,8 +45,8 @@
                         </c:SettingGroup>
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Start und Infobereich', 'Startup and notification area'}" />
                         <c:SettingGroup>
-                            <c:SettingCard Header="{l:T 'Zuletzt Geladenes wieder öffnen', 'Reopen what was loaded last'}" Description="{l:T 'Beim Start lädt Gimbo die Ordner und Dateien von Bibliothek, Umbenennen und Konvertieren wieder. Die Seitenleiste bleibt offen oder zu wie beim letzten Mal.', 'At startup Gimbo loads the folders and files of Library, Rename and Convert again. The sidebar stays open or closed like last time.'}" Icon="History24">
-                                <ui:ToggleSwitch IsChecked="{Binding RestoreLast}" />
+                            <c:SettingCard Header="{l:T 'Zuletzt Geladenes wieder öffnen', 'Reopen what was loaded last'}" Description="{l:T 'Aus: Gimbo startet leer. An: beim Start kommen die Ordner und Dateien von Bibliothek, Umbenennen und Konvertieren wieder. Die Seitenleiste bleibt in beiden Fällen offen oder zu wie beim letzten Mal.', 'Off: Gimbo starts empty. On: at startup the folders and files of Library, Rename and Convert come back. Either way the sidebar stays open or closed like last time.'}" Icon="History24">
+                                <ui:ToggleSwitch IsChecked="{Binding ReopenLast}" />
                             </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Mit Windows starten', 'Start with Windows'}" Description="{l:T 'Startet nach der Anmeldung, für dieses Benutzerkonto.', 'Starts after sign-in, for this user account.'}" Icon="Power24">
                                 <ui:ToggleSwitch IsChecked="{Binding StartWithWindows}" />
@@ -111,6 +111,71 @@
                 </ScrollViewer>
             </TabItem>
 
+            <TabItem Header="ffmpeg">
+                <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Welches ffmpeg', 'Which ffmpeg'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Aktiv', 'Active'}" Description="{Binding FfmpegText}" Icon="Wrench24">
+                                <Grid>
+                                    <Border Style="{StaticResource Chip}" Tag="Ok" Visibility="{Binding FfmpegOk, Converter={StaticResource Vis}}">
+                                        <TextBlock Text="{l:T 'bereit', 'ready'}" />
+                                    </Border>
+                                    <Border Style="{StaticResource Chip}" Tag="Error" Visibility="{Binding FfmpegOk, Converter={StaticResource NotVis}}">
+                                        <TextBlock Text="{l:T 'fehlt', 'missing'}" />
+                                    </Border>
+                                </Grid>
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Auswahl', 'Choice'}" Description="{Binding FfmpegModeHint}" Icon="Options24">
+                                <ComboBox MinWidth="260" ItemsSource="{Binding FfmpegModeChoices}" SelectedValue="{Binding FfmpegModeValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Eigener Ordner', 'Own folder'}" Description="{l:T 'Ein ffmpeg, das du selbst installiert hast (Ordner mit ffmpeg.exe).', 'An ffmpeg you installed yourself (folder with ffmpeg.exe).'}" Icon="Folder24">
+                                <ui:Button Command="{Binding BrowseFfmpegCommand}" Content="{l:T 'Ordner wählen …', 'Choose folder …'}" Icon="{ui:SymbolIcon FolderOpen24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+
+                        <DockPanel Margin="0,0,0,0">
+                            <ui:Button Margin="0,18,0,0" Padding="8,4" VerticalAlignment="Bottom" DockPanel.Dock="Right" Command="{Binding RescanFfmpegCommand}" Content="{l:T 'Neu suchen', 'Search again'}" Icon="{ui:SymbolIcon ArrowClockwise24}" />
+                            <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Gefunden auf diesem PC', 'Found on this PC'}" />
+                        </DockPanel>
+                        <!-- eigene Kästen je Fund: SettingGroup gliedert nur feste Zeilen, keine gebundene Liste -->
+                        <ItemsControl ItemsSource="{Binding FfmpegRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,0,6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+                                        <c:SettingCard c:SettingGroup.IsFirstRow="True" Header="{Binding Title}" Description="{Binding Folder}" Icon="Box24">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Margin="0,0,10,0" Style="{StaticResource Chip}" Tag="{Binding Tone}">
+                                                    <TextBlock Text="{Binding State}" />
+                                                </Border>
+                                                <ui:Button Command="{Binding DataContext.UseFfmpegCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="{l:T 'Verwenden', 'Use'}" Visibility="{Binding CanUse, Converter={StaticResource Vis}}" />
+                                            </StackPanel>
+                                        </c:SettingCard>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Eingebautes ffmpeg aktualisieren', 'Update the built-in ffmpeg'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Neuere Fassung', 'Newer version'}" Description="{Binding FfmpegUpdateText}" Icon="ArrowDownload24">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding CheckFfmpegUpdateCommand}" Content="{l:T 'Suchen', 'Check'}" Icon="{ui:SymbolIcon ArrowSync24}" />
+                                    <ui:Button Appearance="Primary" Command="{Binding InstallFfmpegUpdateCommand}" Content="{l:T 'Aktualisieren', 'Update'}" Icon="{ui:SymbolIcon ArrowDownload24}" Visibility="{Binding FfmpegUpdateReady, Converter={StaticResource Vis}}" />
+                                </StackPanel>
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Fortschritt', 'Progress'}" Icon="Empty" Visibility="{Binding FfmpegUpdating, Converter={StaticResource Vis}}">
+                                <ProgressBar Width="220" Maximum="100" Value="{Binding FfmpegProgress}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Zurück zur vorigen Fassung', 'Back to the previous version'}" Description="{l:T 'Nach einem Update: wieder die Fassung davor (oder die im Programm enthaltene).', 'After an update: the version before it again (or the one included in the program).'}" Icon="ArrowUndo24" Visibility="{Binding CanFfmpegRollback, Converter={StaticResource Vis}}">
+                                <ui:Button Command="{Binding RollbackFfmpegCommand}" Content="{l:T 'Zurück', 'Back'}" Icon="{ui:SymbolIcon ArrowUndo24}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
+                        <TextBlock Margin="4,10,0,0" Style="{StaticResource Faint}" TextWrapping="Wrap" Text="{l:T 'Updates kommen vom GitHub-Spiegel von gyan.dev (dieselbe Quelle wie das eingebaute ffmpeg), mit Prüfsumme. Vor dem Umstellen wird geprüft, ob die neue Fassung startet und Opus, AAC, MP3 und FLAC kann.', 'Updates come from the gyan.dev mirror on GitHub (the same source as the built-in ffmpeg), with checksum. Before switching it is checked that the new version starts and can do Opus, AAC, MP3 and FLAC.'}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <TabItem Header="{l:T 'Online', 'Online'}">
                 <ScrollViewer b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
@@ -147,16 +212,6 @@
                         </c:SettingGroup>
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Programm', 'Program'}" />
                         <c:SettingGroup>
-                            <c:SettingCard Header="ffmpeg" Description="{Binding FfmpegText}" Icon="Wrench24" Wide="True">
-                                <Grid>
-                                    <Border Style="{StaticResource Chip}" Tag="Ok" Visibility="{Binding FfmpegOk, Converter={StaticResource Vis}}">
-                                        <TextBlock Text="{l:T 'bereit', 'ready'}" />
-                                    </Border>
-                                    <Border Style="{StaticResource Chip}" Tag="Error" Visibility="{Binding FfmpegOk, Converter={StaticResource NotVis}}">
-                                        <TextBlock Text="{l:T 'fehlt', 'missing'}" />
-                                    </Border>
-                                </Grid>
-                            </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Update', 'Update'}" Description="{Binding UpdateText}" Icon="ArrowDownload24">
                                 <StackPanel Orientation="Horizontal">
                                     <ui:Button Margin="0,0,8,0" Command="{Binding CheckUpdateCommand}" Content="{l:T 'Suchen', 'Check'}" Icon="{ui:SymbolIcon ArrowSync24}" />

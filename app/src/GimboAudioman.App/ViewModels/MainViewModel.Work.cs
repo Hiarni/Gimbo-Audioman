@@ -115,6 +115,11 @@ public sealed partial class MainViewModel
         if (!CanRename || App.Demo is not null) return;
         var errors = new List<string>();
         var items = RenameRows.Where(r => r.Track.IsChecked).Select(r => r.Item).ToList();
+        var count = items.Count(i => i.State == RenameState.Ok);
+        if (!await Ask.YesAsync(L.T($"{count} Dateien umbenennen?", $"Rename {count} files?"),
+                L.T($"Die Dateien bekommen die Namen aus der Spalte „Neu“{(Settings.RenameFolders ? ", Ordner werden nach dem Muster angelegt" : ", jede bleibt in ihrem Ordner")}. Konflikte und nicht markierte bleiben, wie sie sind. „Rückgängig“ stellt alles wieder her, auch nach einem Neustart.",
+                    $"The files get the names from the “New” column{(Settings.RenameFolders ? ", folders are created from the pattern" : ", each stays in its folder")}. Conflicts and unmarked files stay as they are. “Undo” restores everything, even after a restart."),
+                L.T("Umbenennen", "Rename"))) return;
         var root = RenameSource.Root;
         var moves = await Task.Run(() => Renamer.Apply(items, root, errors));
         Moved(moves, back: false);
@@ -131,6 +136,9 @@ public sealed partial class MainViewModel
     private async Task UndoRename()
     {
         if (Renamer.LoadJournal(Store.RenameJournal) is not { } j) return;
+        if (!await Ask.YesAsync(L.T("Letztes Umbenennen rückgängig machen?", "Undo the last rename?"),
+                L.T($"{j.Moves.Count(m => Codecs.IsAudio(m.To))} Dateien bekommen ihre alten Namen und Ordner zurück.", $"{j.Moves.Count(m => Codecs.IsAudio(m.To))} files get their old names and folders back."),
+                L.T("Rückgängig machen", "Undo"))) return;
         var errors = new List<string>();
         var n = await Task.Run(() => Renamer.Undo(j.Moves, j.Root, errors));
         Moved(j.Moves, back: true);
@@ -217,6 +225,9 @@ public sealed partial class MainViewModel
     {
         if (App.Demo is not null) return;
         var jobs = ConvertRows.Where(r => r.Track.IsChecked && r.Plan.Action != ConvertAction.Skip).ToList();
+        if (!await Ask.YesAsync(L.T($"{jobs.Count} Dateien umwandeln?", $"Convert {jobs.Count} files?"),
+                TargetHint + "\n" + OutputText + L.T("\nEine schon vorhandene Zieldatei wird nicht überschrieben.", "\nAn existing target file is not overwritten."),
+                L.T("Umwandeln", "Convert"))) return;
         _convertCts = new CancellationTokenSource();
         var ct = _convertCts.Token;
         Converting = true;

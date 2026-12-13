@@ -33,13 +33,14 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von MusicBrainz un
 |---|---|
 | **Bibliothek** | Liest einen Ordner samt Unterordnern ein, zeigt Titel, Interpret, Album, Nummer, Format und Qualität (verlustfrei grün, verlustbehaftet gelb), Suche über alle Felder, Ordner und Dateien per Ziehen und Ablegen |
 | **Tags** | Titel, Interpret, Albuminterpret, Album, Jahr, Nummer, CD und Genre für eine oder viele Dateien auf einmal; abweichende Werte bleiben unangetastet, solange das Feld leer bleibt |
-| **Online suchen** | Sucht das Album zu Album und Interpret (ohne Album: zum Titel) bei MusicBrainz und Deezer, ordnet die Titel nach Nummer, Reihenfolge oder Namen zu und schreibt alle Tags (bei MusicBrainz samt IDs) |
+| **Online suchen** | Sucht das Album zu Album und Interpret (ohne Album: zum Titel) bei MusicBrainz und Deezer, ordnet die Titel nach Nummer, Reihenfolge oder Namen zu und zeigt je Treffer Quelle und Passgenauigkeit |
+| **Erst prüfen, dann schreiben** | Vor jedem Speichern, Übernehmen, Cover holen oder Automatisch-Taggen zeigt ein Fenster je Datei jedes Feld bisher → neu, auch das Cover als Bild; einzelne Änderungen lassen sich abwählen. Umbenennen, Rückgängig und Umwandeln fragen vorher nach |
 | **Automatisch taggen** | Ein Knopf für die ganze Bibliothek (oder die Auswahl), auf Wunsch nach jedem Laden: Alben als Ganzes, Titel ohne Album einzeln (Interpret und Titel notfalls aus dem Dateinamen); nur eindeutige Treffer samt Cover, vollständige Dateien bleiben unberührt. Ist MusicBrainz ausgelastet oder ohne Treffer, springt Deezer ein |
 | **Cover** | Holt das Cover vom Cover Art Archive oder von Deezer in 500, 1200 oder Originalgröße, eigenes Bild einsetzen oder Cover entfernen |
 | **Umbenennen** | Eigene Ordner- und Dateiwahl (oder aus der Bibliothek), Aktualisieren mit F5; Dateien per Haken markieren, „Markierte automatisch taggen“; Muster wie `{Albuminterpret}/{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}` (der Interpret steht nur bei Samplern im Namen); erst nur die Dateinamen, Ordner nach dem Muster auf Wunsch; mit Vorschau, Konflikten und Rückgängig (auch nach einem Neustart); `cover.jpg` und andere Bilder ziehen mit um, leere Ordner verschwinden |
 | **Konvertieren** | Eigene Ordner- und Dateiwahl wie beim Umbenennen; nach Opus, AAC (.m4a), MP3, FLAC oder WAV, mehrere Dateien gleichzeitig; Tags und Cover kommen mit, die Quelle bleibt erhalten. Auch MP3 und AAC in jedes Format, wenn ein Gerät es braucht |
 | **Qualität schützen** | Verlustbehaftete Dateien werden von sich aus nicht noch einmal komprimiert und nicht zu FLAC oder WAV aufgebläht (ein Schalter erlaubt es); ein Containerwechsel kopiert den Ton unverändert |
-| **Einstellungen** | Qualität je Format, Ziel (Unterordner, daneben oder eigener Ordner), Covergröße, helles und dunkles Design; alle Einstellungen lassen sich in einer Datei sichern und wiederherstellen |
+| **Einstellungen** | Qualität je Format, Ziel (Unterordner, daneben oder eigener Ordner), Covergröße, helles und dunkles Design; welches ffmpeg (automatisch, eingebaut oder eigener Ordner, gefundene Fassungen zur Wahl) und das eingebaute aktualisieren oder zurückstellen; alle Einstellungen lassen sich in einer Datei sichern und wiederherstellen |
 | **Start und Infobereich** | Mit Windows starten (auf Wunsch nur im Infobereich), Symbol neben der Uhr mit Zustand und Menü, Minimieren und Schließen in den Infobereich |
 | **Updates** | Sucht beim Start und alle 6 Stunden auf GitHub nach einer neuen Version: nur per Knopf, mit Hinweis oder automatisch installieren, sobald nichts umgewandelt wird (mit Prüfsumme) |
 
@@ -69,7 +70,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von MusicBrainz un
 
 - **Lizenz:** Gimbo Audioman steht unter der [MIT-Lizenz](LICENSE). Nutzen, ändern und weitergeben ist erlaubt, solange der Copyright-Hinweis erhalten bleibt. Die Software wird ohne Gewähr bereitgestellt.
 - **Drittanbieter:** Der Download enthält unveränderte FFmpeg-Programmdateien (GPL-3.0) und TagLib# (LGPL-2.1). Lizenztexte und alle weiteren Komponenten stehen in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-- **Datenschutz:** Keine Telemetrie, kein Konto. Das Programm verbindet sich nur mit GitHub (Update-Prüfung), und auf Knopfdruck (oder beim automatischen Taggen) mit MusicBrainz, dem Cover Art Archive und Deezer.
+- **Datenschutz:** Keine Telemetrie, kein Konto. Das Programm verbindet sich nur mit GitHub (Update-Prüfung, ffmpeg-Update auf Knopfdruck), und auf Knopfdruck (oder beim automatischen Taggen) mit MusicBrainz, dem Cover Art Archive und Deezer.
 - **Nutzung:** Verwende Gimbo Audioman nur für Musik, die du rechtmäßig besitzt. Cover können urheberrechtlich geschützt sein.
 
 ## Bauen

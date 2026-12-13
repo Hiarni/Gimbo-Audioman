@@ -22,10 +22,16 @@ public static class Screenshots
             vm.ConvertSource.Set(vm.Tracks, DemoData.Root);
             // zeigt das Markieren: die drei Rohaufnahmen bleiben liegen
             foreach (var r in vm.ConvertSource.Rows.Where(r => r.Info.Path.Contains("Rip 2019"))) r.IsChecked = false;
-            vm.FfmpegText = "ffmpeg 8.0 (essentials)";
+            vm.FfmpegText = L.T("Eingebaut · 8.0.1-full_build-shared\n%LOCALAPPDATA%\\GimboAudioman\\ffmpeg\\8.0.1-full_build-shared", "Built-in · 8.0.1-full_build-shared\n%LOCALAPPDATA%\\GimboAudioman\\ffmpeg\\8.0.1-full_build-shared");
             vm.FfmpegOk = true;
+            vm.FfmpegRows.Add(new FfmpegRow(new Core.Media.FfmpegCandidate(@"%LOCALAPPDATA%\GimboAudioman\ffmpeg\8.0.1-full_build-shared", "8.0.1-full_build-shared", true, true), true));
+            vm.FfmpegRows.Add(new FfmpegRow(new Core.Media.FfmpegCandidate(@"C:\ffmpeg\bin", "7.1-essentials_build", false, true), false));
+            vm.FfmpegUpdateText = L.T("Aktuell (eingebaut 8.0.1, neueste 8.0.1).", "Up to date (built-in 8.0.1, newest 8.0.1).");
             vm.UpdateText = L.T("Aktuell.", "Up to date.");
             window.Height = 1000;   // etwas höher als der Standard, damit die MusicBrainz-Treffer mit aufs Bild passen
+            // Prüfen auf abgeschnittene Texte: GIMBO_SHOT_SIZE=1000x640 (kleinste Fenstergröße)
+            if (Environment.GetEnvironmentVariable("GIMBO_SHOT_SIZE")?.Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh))
+                (window.Width, window.Height) = (ww, hh);
 
             foreach (var (theme, suffix) in new[] { (Wpf.Ui.Appearance.ApplicationTheme.Light, "-hell"), (Wpf.Ui.Appearance.ApplicationTheme.Dark, "") })
             {
@@ -52,6 +58,17 @@ public static class Screenshots
 
                 window.NavigateTo(typeof(SettingsPage));
                 await Save(window, folder, "einstellungen" + suffix);
+                // die übrigen Reiter nur zum Prüfen (nicht in der README)
+                if (FindChild<System.Windows.Controls.TabControl>(window) is { } tabs)
+                {
+                    for (var i = 1; i < tabs.Items.Count; i++)
+                    {
+                        tabs.SelectedIndex = i;
+                        await Save(window, folder, $"einstellungen-{i}" + suffix);
+                    }
+                    tabs.SelectedIndex = 0;
+                }
+                await SaveReview(window, folder, "pruefen" + suffix);
             }
         }
         catch (Exception ex)
@@ -62,6 +79,26 @@ public static class Screenshots
     }
 
     private static Task Settle() => Task.Delay(600);
+
+    /// <summary>Prüffenster mit einem Album aus den Demodaten: neue Tags und Cover, so wie „Übernehmen“ es zeigt.</summary>
+    private static async Task SaveReview(Window owner, string folder, string name)
+    {
+        var vm = App.Vm;
+        var cover = App.Demo!.CoverFor(vm.Tracks[8].Info);
+        var props = vm.Tracks.Skip(8).Take(3).Select((r, i) => new Proposal(r, new Core.Audio.TagEdit
+        {
+            AlbumArtist = "Sängerin B", Year = 2019, Track = (uint)i + 1, TrackCount = 11, Disc = 1, DiscCount = 1, Genre = "Pop", ReleaseId = "demo",
+        }, cover, Source: $"MusicBrainz · „Fenster“ · {L.T("Titel", "track")} {i + 1}")).ToList();
+        var w = new ReviewWindow(L.T("„Fenster“ übernehmen", "Apply “Fenster”"),
+            L.T("MusicBrainz · Sängerin B · 2019 · 11 Titel · 3 von 3 Dateien zugeordnet · mit Cover", "MusicBrainz · Sängerin B · 2019 · 11 tracks · 3 of 3 files matched · with cover"),
+            ReviewItem.From(props), L.T("Übernehmen", "Apply"))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000, ShowActivated = false, Owner = owner,
+        };
+        w.Show();
+        await Save(w, folder, name);
+        w.Close();
+    }
 
     private static async Task Save(Window window, string folder, string name)
     {

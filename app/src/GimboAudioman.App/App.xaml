@@ -131,6 +131,8 @@
 
             <!-- Reiter der Einstellungen mit Akzentstrich (wie Gimbo Converter) -->
             <Style x:Key="PageTab" TargetType="TabItem">
+                <!-- Inhalt der Reiter erbt die Schrift vom Reiter: dynamisch, sonst bleibt sie nach dem Designwechsel schwarz -->
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="TabItem">
@@ -155,6 +157,7 @@
                 </Setter>
             </Style>
             <Style x:Key="PageTabs" TargetType="TabControl">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 <Setter Property="ItemContainerStyle" Value="{StaticResource PageTab}" />
                 <Setter Property="Template">
                     <Setter.Value>

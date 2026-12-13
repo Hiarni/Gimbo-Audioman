@@ -108,15 +108,15 @@ public partial class App : Application
     {
         try
         {
-            Ffmpeg.Folder = await Task.Run(() => BundledFfmpeg.EnsureExtracted(
+            Vm.EmbeddedFfmpeg = await Task.Run(() => BundledFfmpeg.EnsureExtracted(
                 () => typeof(App).Assembly.GetManifestResourceStream(BundledFfmpeg.ResourceName), Vm.Store.FfmpegFolder));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Vm.Show(L.T("Eingebautes ffmpeg ließ sich nicht entpacken: ", "Built-in ffmpeg could not be unpacked: ") + ex.Message, Wpf.Ui.Controls.InfoBarSeverity.Error);
         }
-        await Vm.RefreshFfmpegAsync();
-        if (settings.RestoreLast)
+        await Vm.ResolveFfmpegAsync();
+        if (settings.ReopenLast)
         {
             // Was zuletzt offen war, wieder laden; verschwundene Ordner und Dateien (abgesteckte Laufwerke) fallen still weg.
             static List<string> Still(List<string> p) => p.Where(x => Directory.Exists(x) || File.Exists(x)).ToList();
