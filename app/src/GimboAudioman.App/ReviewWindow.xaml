@@ -6,9 +6,7 @@
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="{l:T 'Änderungen prüfen', 'Review changes'}"
-    Width="980"
-    Height="680"
-    MinWidth="720"
+    MinWidth="760"
     MinHeight="420"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     ExtendsContentIntoTitleBar="True"
@@ -25,7 +23,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ui:TitleBar Title="{l:T 'Änderungen prüfen', 'Review changes'}" ShowMaximize="False" ShowMinimize="False" />
+        <ui:TitleBar Title="{l:T 'Änderungen prüfen', 'Review changes'}" ShowMinimize="False" />
 
         <!-- Was gefunden oder geändert wurde, woher es kommt -->
         <Grid Grid.Row="1" Margin="24,4,24,12">
@@ -51,6 +49,18 @@
                     <CheckBox x:Name="AllBox" Margin="0,0,10,0" AutomationProperties.Name="{l:T 'Alle wählen', 'Select all'}" Click="OnAll" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle oder keine', 'All or none'}" />
                     <TextBlock x:Name="Count" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </DockPanel>
+                <Grid Margin="16,0,24,4" DockPanel.Dock="Top" TextElement.FontWeight="SemiBold">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="28" />
+                        <ColumnDefinition Width="1.2*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="1" Text="{l:T 'Feld', 'Field'}" />
+                    <TextBlock Grid.Column="2" Text="{l:T 'Bisher', 'Before'}" />
+                    <TextBlock Grid.Column="4" Text="{l:T 'Neu', 'New'}" />
+                </Grid>
                 <ui:ListView x:Name="List" BorderThickness="0" IsSynchronizedWithCurrentItem="False" SelectionMode="Single" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel">
                     <ui:ListView.Resources>
                         <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
@@ -68,6 +78,7 @@
                     </ui:ListView.GroupStyle>
                     <ui:ListView.ItemContainerStyle>
                         <Style TargetType="ui:ListViewItem" BasedOn="{StaticResource {x:Type ui:ListViewItem}}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsChecked}" Value="False">
                                     <Setter Property="Opacity" Value="0.5" />
@@ -75,47 +86,33 @@
                             </Style.Triggers>
                         </Style>
                     </ui:ListView.ItemContainerStyle>
-                    <ui:ListView.View>
-                        <ui:GridView>
-                            <ui:GridViewColumn Width="44">
-                                <ui:GridViewColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <CheckBox AutomationProperties.Name="{Binding Label}" Click="OnItem" IsChecked="{Binding IsChecked}" Style="{StaticResource RowCheck}" />
-                                    </DataTemplate>
-                                </ui:GridViewColumn.CellTemplate>
-                            </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="150" Header="{l:T 'Feld', 'Field'}">
-                                <ui:GridViewColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Label}" />
-                                    </DataTemplate>
-                                </ui:GridViewColumn.CellTemplate>
-                            </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="300" Header="{l:T 'Bisher', 'Before'}">
-                                <ui:GridViewColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock x:Name="T" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Old}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Old}" />
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding OldEmpty}" Value="True">
-                                                <Setter TargetName="T" Property="FontStyle" Value="Italic" />
-                                                <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </ui:GridViewColumn.CellTemplate>
-                            </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="360" Header="{l:T 'Neu', 'New'}">
-                                <ui:GridViewColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Image Width="36" Height="36" Margin="0,2,10,2" Source="{Binding Image}" Visibility="{Binding Image, Converter={StaticResource Vis}, FallbackValue=Collapsed, TargetNullValue=Collapsed}" />
-                                            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding New}" TextTrimming="CharacterEllipsis" ToolTip="{Binding New}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ui:GridViewColumn.CellTemplate>
-                            </ui:GridViewColumn>
-                        </ui:GridView>
-                    </ui:ListView.View>
+                    <ui:ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="170" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="1.2*" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}" Click="OnItem" IsChecked="{Binding IsChecked}" Style="{StaticResource RowCheck}" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="T" Grid.Column="2" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Old}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Old}" />
+                                <ui:SymbolIcon Grid.Column="3" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="ArrowRight24" />
+                                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                                    <Image Width="44" Height="44" Margin="0,2,10,2" Source="{Binding Image}" Visibility="{Binding Image, Converter={StaticResource Vis}, FallbackValue=Collapsed, TargetNullValue=Collapsed}" />
+                                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding New}" TextTrimming="CharacterEllipsis" ToolTip="{Binding New}" />
+                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding OldEmpty}" Value="True">
+                                    <Setter TargetName="T" Property="FontStyle" Value="Italic" />
+                                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ui:ListView.ItemTemplate>
                 </ui:ListView>
             </DockPanel>
         </Border>

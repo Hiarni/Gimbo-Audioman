@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.0.1
+
+- „Online suchen“ und „Änderungen prüfen“ öffnen groß, lassen sich maximieren und merken sich ihre Größe; im Prüffenster wachsen die Spalten mit dem Fenster
+- „Cover holen“ zeigt den Fortschritt (Stand, Restzeit, schon gefunden, gerade gesucht), lässt sich abbrechen und fragt zuerst Deezer (schnell), dann iTunes; ein nicht erreichbares Album hält die übrigen nicht mehr auf
+- „Online suchen“ mit mehreren Alben oder Einzeltiteln bietet „Automatisch taggen“ an, das alle auf einmal sucht
+- Updates an einer Stelle: wie aktualisiert wird und „Jetzt nach Update suchen“ stehen zusammen unter Allgemein
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Online--Suche-0EA5E9?style=flat-square" alt="Online-Suche"></picture> | „Cover holen“ lief bei vielen Titeln minutenlang ohne jede Anzeige, der Knopf blieb grau und es kam nichts; jetzt mit Fortschritt und Abbrechen |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-0EA5E9?style=flat-square" alt="Online-Suche"></picture> | Bei Online-Abfragen und beim Laden des Covers nach der Suche war nichts zu sehen; jetzt Ladekreis in der Kopfzeile und Hinweis |
+| <picture><img src="https://img.shields.io/badge/Darstellung-F59E0B?style=flat-square" alt="Darstellung"></picture> | Such- und Prüffenster öffneten zu klein und vergaßen ihre Größe |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Update stand doppelt in den Einstellungen (Allgemein sowie Daten und Info) |
+
+</details>
+
 ## 1.0.0
 
 - MusicBrainz und das Cover Art Archive sind raus, weil sie oft ausgelastet waren: Tags und Cover kommen jetzt von iTunes (Apple) und Deezer, beide kostenlos und ohne Konto, schneller und verlässlicher

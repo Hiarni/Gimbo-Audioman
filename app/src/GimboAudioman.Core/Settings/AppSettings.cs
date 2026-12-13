@@ -97,6 +97,8 @@ public sealed class AppSettings
     public string FfmpegUpdateDir { get; set; } = "";
     public string FfmpegPreviousDir { get; set; } = "";
     public WindowPlace? Window { get; set; }
+    /// <summary>Größe der Fenster „Online suchen“ und „Änderungen prüfen“ (Schlüssel: Fenstername).</summary>
+    public Dictionary<string, WindowPlace> Dialogs { get; set; } = [];
 
     public void Normalize()
     {
@@ -113,6 +115,7 @@ public sealed class AppSettings
         if (!Enum.IsDefined(RenameMode)) RenameMode = RenameMode.InPlace;
         RenameTemplates = RenameTemplates.Where(t => !string.IsNullOrWhiteSpace(t.Name) && !string.IsNullOrWhiteSpace(t.Pattern)).ToList();
         if (!Enum.IsDefined(Updates)) Updates = UpdateMode.Notify;
+        Dialogs ??= [];
     }
 }
 

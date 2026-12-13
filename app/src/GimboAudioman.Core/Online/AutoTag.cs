@@ -156,15 +156,15 @@ public static class Lookup
         return null;
     }
 
-    /// <summary>Cover suchen: das Album (oder ohne Album den Titel) erst bei iTunes, dann bei Deezer.</summary>
+    /// <summary>Cover suchen: das Album (oder ohne Album den Titel) erst bei Deezer (schnell), dann bei iTunes (etwa 20 Anfragen je Minute).</summary>
     public static async Task<byte[]?> FindCoverAsync(HttpClient http, TrackInfo f, int size, CancellationToken ct = default)
     {
         var artist = f.AlbumArtist.Length > 0 ? f.AlbumArtist : AutoTag.Guess(f).Artist;
         var g = AutoTag.Guess(f);
         var sources = new (Func<Task<List<ReleaseHit>>> Albums, Func<Task<List<OnlineTrack>>> Tracks)[]
         {
-            (() => new ITunes(http).SearchAlbumsAsync(artist, f.Album, ct), () => new ITunes(http).SearchTracksAsync(g.Artist, g.Title, ct)),
             (() => new Deezer(http).SearchAlbumsAsync(artist, f.Album, ct), () => new Deezer(http).SearchTracksAsync(g.Artist, g.Title, ct)),
+            (() => new ITunes(http).SearchAlbumsAsync(artist, f.Album, ct), () => new ITunes(http).SearchTracksAsync(g.Artist, g.Title, ct)),
         };
         for (var i = 0; i < sources.Length; i++)
         {

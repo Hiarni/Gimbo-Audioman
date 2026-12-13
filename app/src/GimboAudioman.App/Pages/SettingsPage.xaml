@@ -66,8 +66,14 @@
                         </c:SettingGroup>
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Updates', 'Updates'}" />
                         <c:SettingGroup>
-                            <c:SettingCard Header="{l:T 'Updates', 'Updates'}" Description="{l:T 'Fragt nur GitHub nach der neuesten Version, beim Start und alle 6 Stunden. Automatisch spielt das Update ein, sobald nichts umgewandelt wird, und startet neu.', 'Only asks GitHub for the latest version, at startup and every 6 hours. Automatic installs the update as soon as nothing is converting, and restarts.'}" Icon="ArrowSync24">
+                            <c:SettingCard Header="{l:T 'Wie aktualisieren', 'How to update'}" Description="{l:T 'Fragt nur GitHub nach der neuesten Version, beim Start und alle 6 Stunden. Automatisch spielt das Update ein, sobald nichts umgewandelt wird, und startet neu.', 'Only asks GitHub for the latest version, at startup and every 6 hours. Automatic installs the update as soon as nothing is converting, and restarts.'}" Icon="ArrowSync24">
                                 <ComboBox ItemsSource="{Binding UpdateChoices}" SelectedValue="{Binding UpdateValue}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Jetzt nach Update suchen', 'Check for an update now'}" Description="{Binding UpdateText}" Icon="ArrowDownload24">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Button Margin="0,0,8,0" Command="{Binding CheckUpdateCommand}" Content="{l:T 'Suchen', 'Check'}" Icon="{ui:SymbolIcon ArrowSync24}" />
+                                    <ui:Button Appearance="Primary" Command="{Binding InstallUpdateCommand}" Content="{l:T 'Aktualisieren', 'Update'}" Icon="{ui:SymbolIcon ArrowDownload24}" Visibility="{Binding UpdateReady, Converter={StaticResource Vis}}" />
+                                </StackPanel>
                             </c:SettingCard>
                         </c:SettingGroup>
                     </StackPanel>
@@ -209,15 +215,6 @@
                                 <StackPanel Orientation="Horizontal">
                                     <ui:Button Margin="0,0,8,0" Command="{Binding BackupSettingsCommand}" Content="{l:T 'Sichern …', 'Back up …'}" Icon="{ui:SymbolIcon Save24}" />
                                     <ui:Button Command="{Binding RestoreSettingsCommand}" Content="{l:T 'Wiederherstellen …', 'Restore …'}" Icon="{ui:SymbolIcon ArrowReset24}" />
-                                </StackPanel>
-                            </c:SettingCard>
-                        </c:SettingGroup>
-                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Programm', 'Program'}" />
-                        <c:SettingGroup>
-                            <c:SettingCard Header="{l:T 'Update', 'Update'}" Description="{Binding UpdateText}" Icon="ArrowDownload24">
-                                <StackPanel Orientation="Horizontal">
-                                    <ui:Button Margin="0,0,8,0" Command="{Binding CheckUpdateCommand}" Content="{l:T 'Suchen', 'Check'}" Icon="{ui:SymbolIcon ArrowSync24}" />
-                                    <ui:Button Appearance="Primary" Command="{Binding InstallUpdateCommand}" Content="{l:T 'Aktualisieren', 'Update'}" Icon="{ui:SymbolIcon ArrowDownload24}" Visibility="{Binding UpdateReady, Converter={StaticResource Vis}}" />
                                 </StackPanel>
                             </c:SettingCard>
                         </c:SettingGroup>

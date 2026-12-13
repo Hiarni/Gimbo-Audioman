@@ -12,6 +12,27 @@
 
 </div>
 
+## 1.0.1
+
+- “Search online” and “Review changes” open large, can be maximized and remember their size; in the review window the columns grow with the window
+- “Fetch cover” shows its progress (count, time left, found so far, current search), can be cancelled and asks Deezer first (fast), then iTunes; an album that cannot be reached no longer holds up the rest
+- “Search online” with several albums or single tracks offers “Tag automatically”, which looks them all up at once
+- Updates in one place: how to update and “Check for an update now” are together under General
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Online_search-0EA5E9?style=flat-square" alt="Online search"></picture> | “Fetch cover” ran for minutes without any sign with many tracks, the button stayed grey and nothing came; now with progress and cancel |
+| <picture><img src="https://img.shields.io/badge/Online_search-0EA5E9?style=flat-square" alt="Online search"></picture> | Online lookups and loading the cover after a search showed nothing; now a spinner in the header and a notice |
+| <picture><img src="https://img.shields.io/badge/Layout-F59E0B?style=flat-square" alt="Layout"></picture> | The search and review windows opened too small and forgot their size |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Update appeared twice in the settings (General and Data and info) |
+
+</details>
+
 ## 1.0.0
 
 - MusicBrainz and the Cover Art Archive are gone because they were often busy: tags and covers now come from iTunes (Apple) and Deezer, both free and without an account, faster and more reliable

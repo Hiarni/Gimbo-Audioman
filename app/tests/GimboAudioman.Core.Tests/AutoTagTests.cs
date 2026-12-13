@@ -138,6 +138,10 @@ public sealed class LookupTests
         Assert.Equal("iTunes", itAlbum.Source);
         Assert.Contains(itAlbum.Tracks, t => t.Number == 1 && Match.Same("One More Time", t.Title) == 1);
         Assert.NotNull(await Lookup.DownloadAsync(http, itAlbum.Cover, 1200));
+        // „Cover holen“: Album und Einzeltitel, als Standard-JPEG in der gewünschten Größe
+        var front = await Lookup.FindCoverAsync(http, new TrackInfo(@"C:\m\x.mp3") { Album = "Discovery", AlbumArtist = "Daft Punk" }, 600);
+        Assert.True(front is not null && CoverImage.IsBaselineJpeg(front));
+        Assert.NotNull(await Lookup.FindCoverAsync(http, new TrackInfo(@"C:\m\Klangkarussell - Sonnentanz.mp3"), 600));
     }
 
     [Fact]

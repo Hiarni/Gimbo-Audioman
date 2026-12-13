@@ -308,45 +308,79 @@ public sealed partial class MainViewModel
             Selected.Select(r => new Proposal(r, new TagEdit(), RemoveCover: true)).ToList(), L.T("Entfernen", "Remove"));
     }
 
-    /// <summary>Cover bei iTunes und Deezer suchen, je Album einmal (ohne Album je Titel).</summary>
+    private static string AlbumKey(TrackInfo f) =>
+        f.Album.Length > 0 ? (f.AlbumArtist.Length > 0 ? f.AlbumArtist : f.Artist).ToLowerInvariant() + "|" + f.Album.ToLowerInvariant() : f.Path;
+
+    /// <summary>Cover bei Deezer und iTunes suchen, je Album einmal (ohne Album je Titel); mit Fortschritt und Abbrechen.</summary>
     [RelayCommand]
     private async Task FetchCover()
     {
-        if (Selected.Count == 0) return;
-        static string Key(TrackInfo f) => f.Album.Length > 0 ? (f.AlbumArtist.Length > 0 ? f.AlbumArtist : f.Artist) + "|" + f.Album : f.Path;
-        Online = true;
+        if (Selected.Count == 0 || Online || App.Demo is not null) return;
+        var groups = Selected.GroupBy(r => AlbumKey(r.Info)).ToList();
+        _autoCts = new CancellationTokenSource();
+        var ct = _autoCts.Token;
+        Online = AutoRunning = true;
+        var images = new Dictionary<string, byte[]>();
+        var eta = new Eta();
+        var (failed, lastError, stopped) = (0, "", "");
         try
         {
-            var images = new Dictionary<string, byte[]>();
-            foreach (var g in Selected.GroupBy(r => Key(r.Info)))
-                if (await Lookup.FindCoverAsync(Web, g.First().Info, Settings.CoverSize) is { } img) images[g.Key] = img;
-            if (images.Count == 0)
+            for (var i = 0; i < groups.Count; i++)
             {
-                Show(L.T("Kein Cover gefunden (iTunes und Deezer). Album und Interpret prüfen, „Online suchen“ nehmen oder ein Bild wählen.", "No cover found (iTunes and Deezer). Check album and artist, use “Search online” or choose an image."), InfoBarSeverity.Warning);
-                return;
+                var f = groups[i].First().Info;
+                var name = f.Album.Length > 0 ? f.Album : Path.GetFileNameWithoutExtension(f.Path);
+                Show(L.T($"Suche Cover: {i + 1} von {groups.Count} · ", $"Searching covers: {i + 1} of {groups.Count} · ") + eta.Text((double)i / groups.Count)
+                     + L.T($" · {images.Count} gefunden\nGerade: {name}", $" · {images.Count} found\nNow: {name}"), InfoBarSeverity.Informational, sticky: true);
+                try
+                {
+                    if (await Lookup.FindCoverAsync(Web, f, Settings.CoverSize, ct) is { } img) images[groups[i].Key] = img;
+                }
+                // ein Album nicht erreichbar oder zu langsam: weiter mit dem nächsten
+                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException || ex is TaskCanceledException && !ct.IsCancellationRequested)
+                {
+                    failed++;
+                    lastError = ex.Message;
+                }
             }
-            var groups = Selected.GroupBy(r => Key(r.Info)).Count();
-            Online = false;
-            await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),
-                L.T($"iTunes oder Deezer · {images.Count} von {groups} Alben gefunden · als Standard-JPEG bis {Settings.CoverSize} px", $"iTunes or Deezer · {images.Count} of {groups} albums found · as standard JPEG up to {Settings.CoverSize} px"),
-                Selected.Where(r => images.ContainsKey(Key(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[Key(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
-                images.Count < groups ? L.T("Für die übrigen Alben gab es kein Bild; sie bleiben, wie sie sind.", "There was no image for the other albums; they stay as they are.") : null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (OperationCanceledException)
         {
-            Show(L.T("Cover-Suche nicht erreichbar: ", "Cover lookup not reachable: ") + ex.Message, InfoBarSeverity.Error);
+            stopped = L.T("Abgebrochen. ", "Cancelled. ");
         }
         finally
         {
-            Online = false;
+            Online = AutoRunning = false;
         }
+        var problems = failed > 0 ? L.T($" {failed} Abfragen nicht erreichbar ({lastError}).", $" {failed} lookups not reachable ({lastError}).") : "";
+        if (images.Count == 0)
+        {
+            Show(stopped + L.T("Kein Cover gefunden (Deezer und iTunes). Album und Interpret prüfen, „Online suchen“ nehmen oder ein Bild wählen.", "No cover found (Deezer and iTunes). Check album and artist, use “Search online” or choose an image.") + problems,
+                failed > 0 ? InfoBarSeverity.Error : InfoBarSeverity.Warning);
+            return;
+        }
+        NoticeOpen = false;
+        await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),
+            stopped + L.T($"Deezer oder iTunes · {images.Count} von {groups.Count} Alben bzw. Titeln gefunden · als Standard-JPEG bis {Settings.CoverSize} px", $"Deezer or iTunes · {images.Count} of {groups.Count} albums or tracks found · as standard JPEG up to {Settings.CoverSize} px"),
+            Selected.Where(r => images.ContainsKey(AlbumKey(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[AlbumKey(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
+            images.Count < groups.Count ? L.T($"Für {groups.Count - images.Count} Alben bzw. Titel gab es kein Bild; sie bleiben, wie sie sind.", $"There was no image for {groups.Count - images.Count} albums or tracks; they stay as they are.") + problems : null);
     }
 
     /// <summary>Suchfenster öffnen; mit dem gewählten Album und der Zuordnung weiter ins Prüffenster.</summary>
     [RelayCommand]
     private async Task FindAlbum()
     {
-        if (Selected.Count == 0 || App.Demo is not null) return;
+        if (Selected.Count == 0 || Online || App.Demo is not null) return;
+        // Ein Suchfenster ordnet ein Album zu; für viele Alben oder Einzeltitel auf einmal ist „Automatisch taggen“ da.
+        var albums = Selected.Select(r => AlbumKey(r.Info)).Distinct().Count();
+        if (albums > 1)
+        {
+            if (await Ask.YesAsync(L.T("Mehrere Alben markiert", "Several albums marked"),
+                    L.T($"Die Markierung umfasst {albums} Alben bzw. Einzeltitel. „Online suchen“ ordnet immer ein Album zu.\n\n„Automatisch taggen“ sucht jedes Album und jeden Titel einzeln, mit Fortschritt, und zeigt vor dem Schreiben alles im Prüffenster.",
+                        $"The marking covers {albums} albums or single tracks. “Search online” always assigns one album.\n\n“Tag automatically” looks up every album and track one by one, with progress, and shows everything in the review window before writing."),
+                    L.T("Automatisch taggen", "Tag automatically")))
+                await AutoTagAsync(Selected);
+            return;
+        }
         var guess = Core.Online.AutoTag.Guess(Selected[0].Info);
         var artist = FAlbumArtist.Text.Length > 0 ? FAlbumArtist.Text : FArtist.Text.Length > 0 ? FArtist.Text : guess.Artist;
         var title = FTitle.Text.Length > 0 ? FTitle.Text : guess.Title;
@@ -359,9 +393,10 @@ public sealed partial class MainViewModel
         if (search.TakeCover)
         {
             Online = true;
+            Show(L.T("Lade das Cover …", "Loading the cover …"), InfoBarSeverity.Informational, sticky: true);
             try { cover = await Lookup.CoverAsync(Web, release, Settings.CoverSize); }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { }
-            finally { Online = false; }
+            finally { Online = false; NoticeOpen = false; }
         }
         var details = string.Join(" · ", new[] { release.Source, release.Artist, release.Year > 0 ? release.Year.ToString() : "", L.T($"{release.Tracks.Count} Titel", $"{release.Tracks.Count} tracks") }.Where(x => x.Length > 0))
                       + L.T($" · {pairs.Count} von {Selected.Count} Dateien zugeordnet", $" · {pairs.Count} of {Selected.Count} files assigned")

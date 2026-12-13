@@ -6,8 +6,6 @@
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="{l:T 'Online suchen', 'Search online'}"
-    Width="1180"
-    Height="760"
     MinWidth="900"
     MinHeight="520"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"

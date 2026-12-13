@@ -9,6 +9,7 @@ public partial class SearchWindow : Wpf.Ui.Controls.FluentWindow
     public SearchWindow(SearchViewModel vm, bool searchNow = true)
     {
         InitializeComponent();
+        DialogSize.Remember(this, "Search", 1440, 900);
         DataContext = vm;
         if (searchNow) Loaded += (_, _) => vm.SearchCommand.Execute(null);
     }

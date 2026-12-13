@@ -19,6 +19,7 @@ public partial class ReviewWindow : Wpf.Ui.Controls.FluentWindow
     public ReviewWindow(string heading, string detail, List<ReviewItem> items, string okText, string? note = null)
     {
         InitializeComponent();
+        DialogSize.Remember(this, "Review", 1280, 860);
         _items = items;
         _okText = okText;
         Heading.Text = heading;
