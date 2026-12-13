@@ -30,6 +30,22 @@ public sealed partial class MainViewModel
 
     public ObservableCollection<RenameRow> RenameRows { get; } = [];
 
+    /// <summary>Liste der Umbenennungen, wahlweise ohne unveränderte Dateien.</summary>
+    public System.ComponentModel.ICollectionView RenameView => _renameView ??= MakeRenameView();
+    private System.ComponentModel.ICollectionView? _renameView;
+
+    private System.ComponentModel.ICollectionView MakeRenameView()
+    {
+        var v = new System.Windows.Data.ListCollectionView(RenameRows);
+        v.Filter = o => !HideUnchanged || o is RenameRow { Item.State: not RenameState.Unchanged };
+        return v;
+    }
+
+    [ObservableProperty]
+    private bool _hideUnchanged;
+
+    partial void OnHideUnchangedChanged(bool value) => RenameView.Refresh();
+
     [ObservableProperty]
     private string _renamePattern;
 
@@ -235,7 +251,7 @@ public sealed partial class MainViewModel
     private void InsertToken(string token) => RenamePattern += token == "/" ? "/" : "{" + token + "}";
 
     [RelayCommand]
-    private void ResetPattern() => RenamePattern = Renamer.DefaultPattern;
+    private void ResetPattern() => RenamePattern = Renamer.Localize(Renamer.DefaultPattern);
 
     public void RefreshRename()
     {
@@ -279,7 +295,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task Rename()
     {
-        if (!CanRename || App.Demo is not null) return;
+        if (!CanRename || App.Demo is not null || Waiting()) return;
         var errors = new List<string>();
         var items = RenameRows.Where(r => r.Track.IsChecked).Select(r => r.Item).ToList();
         var count = items.Count(i => i.State == RenameState.Ok);
@@ -299,8 +315,9 @@ public sealed partial class MainViewModel
         var root = RenameSource.Root;
         var copy = mode == RenameMode.Copy;
         var job = StartJob(title.TrimEnd('?'), SymbolRegular.Rename24);
-        var moves = await Task.Run(() => Renamer.Apply(items, root, errors, copy, JobProgress(job)));
-        job.End();
+        List<RenameMove> moves;
+        try { moves = await Task.Run(() => Renamer.Apply(items, root, errors, copy, JobProgress(job))); }
+        finally { job.End(); }
         if (!copy) Moved(moves, back: false);
         Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, moves, target ?? "", copy));
         CanUndoRename = moves.Count > 0;
@@ -319,7 +336,7 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task UndoRename()
     {
-        if (Renamer.LoadJournal(Store.RenameJournal) is not { } j) return;
+        if (Waiting() || Renamer.LoadJournal(Store.RenameJournal) is not { } j) return;
         var files = j.Moves.Count(m => Codecs.IsAudio(m.To));
         if (!await Ask.YesAsync(L.T("Letztes Umbenennen rückgängig machen?", "Undo the last rename?"),
                 j.Copy ? L.T($"Die {files} Kopien in {j.Target} werden gelöscht, die Quellen bleiben.", $"The {files} copies in {j.Target} are deleted, the sources stay.")
@@ -327,8 +344,9 @@ public sealed partial class MainViewModel
                 L.T("Rückgängig machen", "Undo"))) return;
         var errors = new List<string>();
         var job = StartJob(L.T("Mache das Umbenennen rückgängig", "Undoing the rename"), SymbolRegular.ArrowUndo24);
-        var n = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, JobProgress(job)));
-        job.End();
+        int n;
+        try { n = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, JobProgress(job))); }
+        finally { job.End(); }
         if (!j.Copy) Moved(j.Moves, back: true);
         try { File.Delete(Store.RenameJournal); } catch (IOException) { }
         CanUndoRename = false;
@@ -387,8 +405,15 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(TargetHint));
         OnPropertyChanged(nameof(OutputText));
         var root = ConvertSource.Root;
+        // zwei Quellen mit demselben Ziel (Song.flac und Song.wav): nur die erste wird umgewandelt, die zweite heißt „Ziel vorhanden“
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Func<string, bool> onDisk = App.Demo is null ? File.Exists : _ => false;
         foreach (var r in ConvertSource.Rows)
-            ConvertRows.Add(new ConvertRow(Converter.Plan(r.Info, Target, Settings, root.Length > 0 ? root : null, App.Demo is null ? null : _ => false), r));
+        {
+            var plan = Converter.Plan(r.Info, Target, Settings, root.Length > 0 ? root : null, p => taken.Contains(Path.GetFullPath(p)) || onDisk(p));
+            if (plan.Action != ConvertAction.Skip) taken.Add(Path.GetFullPath(plan.Target));
+            ConvertRows.Add(new ConvertRow(plan, r));
+        }
         UpdateConvertSummary();
     }
 
@@ -396,9 +421,12 @@ public sealed partial class MainViewModel
     {
         var on = ConvertRows.Where(r => r.Track.IsChecked).ToList();
         int work = on.Count(r => r.Plan.Action != ConvertAction.Skip), off = ConvertRows.Count - on.Count;
+        var todo = on.Where(r => r.Plan.Action != ConvertAction.Skip).ToList();
+        long src = todo.Sum(r => r.Plan.Source.Size), est = todo.Sum(r => Converter.EstimateBytes(r.Plan, Settings));
         ConvertSummary = ConvertSource.IsEmpty ? L.T("Erst oben Ordner oder Dateien wählen.", "Choose folders or files above first.")
             : L.T($"{work} werden umgewandelt · {on.Count - work} übersprungen", $"{work} will be converted · {on.Count - work} skipped")
-              + (off > 0 ? L.T($" · {off} nicht markiert", $" · {off} not marked") : "");
+              + (off > 0 ? L.T($" · {off} nicht markiert", $" · {off} not marked") : "")
+              + (src > 0 && est > 0 ? L.T($" · etwa {Fmt(src)} → {Fmt(est)}", $" · about {Fmt(src)} → {Fmt(est)}") : "");
         StartConvertCommand.NotifyCanExecuteChanged();
     }
 
@@ -407,7 +435,7 @@ public sealed partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanStartConvert))]
     private async Task StartConvert()
     {
-        if (App.Demo is not null) return;
+        if (App.Demo is not null || Waiting()) return;
         var jobs = ConvertRows.Where(r => r.Track.IsChecked && r.Plan.Action != ConvertAction.Skip).ToList();
         var replace = Settings.OutputMode == OutputMode.Replace;
         if (Settings.OutputMode == OutputMode.Folder && Settings.OutputFolder.Length == 0)
@@ -485,13 +513,14 @@ public sealed partial class MainViewModel
             Show(L.T($"Fertig: {done - failed} umgewandelt", $"Done: {done - failed} converted")
                  + (failed > 0 ? L.T($", {failed} Fehler", $", {failed} errors") : "")
                  + (before > 0 ? $", {Fmt(before)} → {Fmt(after)}" : "")
+                 + (before > after && after > 0 ? L.T($" ({Fmt(before - after)} gespart)", $" ({Fmt(before - after)} saved)") : "")
                  + L.T($" in {Eta.Clock(DateTime.Now - eta.Start)}", $" in {Eta.Clock(DateTime.Now - eta.Start)}")
                  + (replace ? L.T($". {gone} alte Dateien im Papierkorb.", $". {gone} old files in the recycle bin.") : "."),
                 failed > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
         }
         catch (OperationCanceledException)
         {
-            foreach (var row in jobs.Where(r => r.Tone is "Info" or "Neutral"))
+            foreach (var row in jobs.Where(r => r.Tone is "Info" or "Neutral" or "Accent"))
             {
                 row.State = L.T("abgebrochen", "cancelled");
                 row.Tone = "Neutral";

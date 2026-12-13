@@ -90,6 +90,23 @@ public sealed class AppSettings
     /// <summary>Breite des Tag-Bereichs in der Bibliothek (mit der Trennlinie verstellbar).</summary>
     public double TagPaneWidth { get; set; } = 440;
 
+    /// <summary>Zuletzt geöffnete Ordner (neueste zuerst, höchstens 6) für die leere Bibliothek.</summary>
+    public List<string> RecentFolders { get; set; } = [];
+
+    /// <summary>Zusätzliche Spalten der Bibliothek.</summary>
+    public bool ShowCoverColumn { get; set; } = true;
+    public bool ShowYearColumn { get; set; }
+    public bool ShowGenreColumn { get; set; }
+
+    /// <summary>Liedtexte zeitgenau (LRC mit Zeitmarken) statt als reinen Text einbetten; nur für Player mit Karaoke-Anzeige.</summary>
+    public bool LyricsSynced { get; set; }
+
+    /// <summary>Zuletzt benutztes Muster für „Tags aus Dateinamen“.</summary>
+    public string NamePattern { get; set; } = "";
+
+    /// <summary>Beim Umwandeln die Lautstärke angleichen (EBU R128, -16 LUFS): alle Titel gleich laut, etwa fürs Auto.</summary>
+    public bool NormalizeOnConvert { get; set; }
+
     /// <summary>Welches ffmpeg: automatisch (neueste vollständige), immer das eingebaute oder ein eigener Ordner.</summary>
     public Media.FfmpegMode FfmpegMode { get; set; }
     public string FfmpegDir { get; set; } = "";
@@ -113,7 +130,14 @@ public sealed class AppSettings
         if (!Enum.IsDefined(Target)) Target = ConvertTarget.Opus;
         if (!Enum.IsDefined(OutputMode)) OutputMode = OutputMode.SubFolder;
         if (!Enum.IsDefined(RenameMode)) RenameMode = RenameMode.InPlace;
-        RenameTemplates = RenameTemplates.Where(t => !string.IsNullOrWhiteSpace(t.Name) && !string.IsNullOrWhiteSpace(t.Pattern)).ToList();
+        // von Hand bearbeitete oder alte Dateien: null in Listen und Texten nie bis in die Oberfläche durchlassen
+        RenameTemplates = (RenameTemplates ?? []).Where(t => t is not null && !string.IsNullOrWhiteSpace(t.Name) && !string.IsNullOrWhiteSpace(t.Pattern)).ToList();
+        OutputFolder ??= "";
+        RenameTargetFolder ??= "";
+        LibraryPaths = (LibraryPaths ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        RenamePaths = (RenamePaths ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        ConvertPaths = (ConvertPaths ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        RecentFolders = (RecentFolders ?? []).Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToList();
         if (!Enum.IsDefined(Updates)) Updates = UpdateMode.Notify;
         Dialogs ??= [];
     }
@@ -161,7 +185,7 @@ public sealed class SettingsStore
                 s.Normalize();
                 return s;
             }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or NullReferenceException or InvalidOperationException)
             {
                 // kaputt oder gesperrt: die Sicherung daneben versuchen, sonst Standard
             }

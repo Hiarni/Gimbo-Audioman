@@ -172,4 +172,13 @@ public sealed class RenameTests : IDisposable
         Assert.NotNull(j);
         Assert.Equal((_dir, "b", @"D:\Ziel", true), (j.Root, j.Moves[0].To, j.CleanRoot, j.Copy));
     }
+
+    [Fact]
+    public void LocalizedPatternGivesSameNames()
+    {
+        var t = new TrackInfo(@"C:\m\a.flac") { Artist = "Gast", AlbumArtist = "Band", Album = "Eins", Title = "Lied", Track = 3, Year = 2020 };
+        var de = Renamer.DefaultPattern;
+        var en = "{AlbumArtist}/{Album}/[{Disc}-][{Track} - ][{TrackArtist} - ]{Title}";
+        Assert.Equal(Renamer.Format(de, t), Renamer.Format(en, t));
+    }
 }

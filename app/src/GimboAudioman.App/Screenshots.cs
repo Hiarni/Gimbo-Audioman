@@ -45,6 +45,18 @@ public static class Screenshots
                 vm.FGenre.Text = "Indie Pop";   // zeigt ein geändertes Feld
                 await Save(window, folder, "bibliothek" + suffix);
                 await SaveSearch(window, folder, "suchen" + suffix);
+                // Filter „Doppelte“ und die Werkzeuge (nur zum Prüfen, nicht in der README)
+                vm.LibFilter = "Duplicates";
+                await Settle();
+                if (FindChild<LibraryPage>(window) is { } lib2)
+                {
+                    lib2.Select(0, 0);
+                    lib2.SelectPath(vm.Tracks.Last().Info.Path);
+                    await Settle();
+                    lib2.ShowTools();
+                }
+                await Save(window, folder, "bibliothek-werkzeuge" + suffix);
+                vm.LibFilter = "All";
                 vm.SetSelection([]);
 
                 // ohne Auswahl: Umbenennen und Konvertieren planen die ganze Bibliothek, das zeigt Änderungen und Übersprungenes
@@ -152,8 +164,74 @@ public static class Screenshots
         rtb.Render(dv);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(rtb));
+        CheckContrast(root, folder, name, window.TryFindResource("ApplicationBackgroundBrush") as Brush ?? Brushes.Black);
         await using var fs = File.Create(Path.Combine(folder, name + ".png"));
         enc.Save(fs);
+    }
+
+    /// <summary>
+    /// Kontrastprüfung je Bild: jeder sichtbare, aktive Text gegen die nächste deckende Fläche dahinter. Unter 3 : 1 landet er in
+    /// KONTRAST.txt (z. B. schwarzer Text im dunklen Design, weil ein Element die Schriftfarbe nicht aus dem Design erbt).
+    /// </summary>
+    private static void CheckContrast(FrameworkElement root, string folder, string name, Brush windowBg)
+    {
+        var bad = new List<string>();
+        void Walk(DependencyObject d)
+        {
+            if (d is UIElement { IsVisible: false }) return;
+            if (d is System.Windows.Controls.TextBlock { IsEnabled: true } tb && tb.Opacity > 0.9)
+            {
+                var bg = Behind(tb, windowBg);
+                foreach (var (text, fg) in Texts(tb))
+                    if (text.Trim().Length > 0 && fg is SolidColorBrush { Color.A: > 200 } f && bg is { } b && Ratio(f.Color, b) < 3)
+                        bad.Add($"{name}: „{text.Trim()}“ {f.Color} auf {b} ({Ratio(f.Color, b):0.0} : 1)");
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i));
+        }
+        Walk(root);
+        if (bad.Count > 0) File.AppendAllLines(Path.Combine(folder, "KONTRAST.txt"), bad.Distinct());
+    }
+
+    private static IEnumerable<(string, Brush)> Texts(System.Windows.Controls.TextBlock tb) =>
+        tb.Inlines.Count == 0 ? [(tb.Text, tb.Foreground)]
+            : tb.Inlines.OfType<System.Windows.Documents.Run>().Select(r => (r.Text, r.Foreground));
+
+    /// <summary>
+    /// Sichtbare Farbe hinter einem Element: alle Flächen der Eltern (halbtransparente Karten eingeschlossen) über dem
+    /// Seitengrund gemischt. Verläufe, Bilder und abgeblendete Teile: null (nicht prüfbar).
+    /// </summary>
+    private static Color? Behind(DependencyObject d, Brush windowBg)
+    {
+        var layers = new List<(Color C, double A)>();
+        for (var p = VisualTreeHelper.GetParent(d); p is not null and not Window; p = VisualTreeHelper.GetParent(p))
+        {
+            if (p is UIElement { Opacity: < 0.9 }) return null;
+            // nur Border und Panel malen ihre Fläche selbst; Control.Background malt erst die Vorlage (ihr Border steht im Baum)
+            var b = p switch { System.Windows.Controls.Border x => x.Background, System.Windows.Controls.Panel x => x.Background, _ => null };
+            if (b is null) continue;
+            if (b is not SolidColorBrush sb) return null;
+            if (sb.Color.A > 0 && sb.Opacity > 0) layers.Add((sb.Color, sb.Color.A / 255.0 * sb.Opacity));
+            if (sb.Color.A == 255 && sb.Opacity >= 1) break;
+        }
+        if (windowBg is not SolidColorBrush wb) return null;
+        double r = wb.Color.R, g = wb.Color.G, bl = wb.Color.B;
+        for (var i = layers.Count - 1; i >= 0; i--)
+        {
+            var (c, a) = layers[i];
+            (r, g, bl) = (r + (c.R - r) * a, g + (c.G - g) * a, bl + (c.B - bl) * a);
+        }
+        return Color.FromRgb((byte)Math.Round(r), (byte)Math.Round(g), (byte)Math.Round(bl));
+    }
+
+    private static double Ratio(Color a, Color b)
+    {
+        static double L(Color c)
+        {
+            static double Ch(byte v) => v / 255.0 is var x && x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+            return 0.2126 * Ch(c.R) + 0.7152 * Ch(c.G) + 0.0722 * Ch(c.B);
+        }
+        double la = L(a), lb = L(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
     private static T? FindChild<T>(DependencyObject root) where T : DependencyObject

@@ -46,8 +46,11 @@ public static partial class AutoTag
             .FirstOrDefault();
 
     /// <summary>Sicher genug zum Schreiben: jede Datei hat einen Titel, und vorhandene Titel ähneln dem Album-Titel.</summary>
+    /// Ohne Titel-Tag zählt der Dateiname, außer er ist nur eine Nummer („Track01“, „03“): dann vertraut die Zuordnung der Reihenfolge.
     public static bool Sure(IReadOnlyList<TrackInfo> files, IReadOnlyDictionary<TrackInfo, ReleaseTrack> match) =>
-        files.All(f => match.TryGetValue(f, out var t) && (f.Title.Length == 0 || Match.Same(f.Title, t.Title) >= 0.6));
+        files.All(f => match.TryGetValue(f, out var t)
+                       && (Match.Same(f.Title.Length > 0 ? f.Title : Guess(f).Title, t.Title) >= 0.6
+                           || AlbumMatch.PlainNumber(f)));
 
     /// <summary>Interpret und Titel aus den Tags, fehlt etwas, aus dem Dateinamen („01 - Interpret - Titel“, „Interpret - Titel“).</summary>
     public static (string Artist, string Title) Guess(TrackInfo f)
@@ -81,7 +84,7 @@ public static partial class AutoTag
                 if (Sure(album, match)) return (release, match);
             }
             // Ist eine Quelle ausgelastet oder weg, übernimmt die nächste; erst wenn auch Deezer scheitert, geht der Fehler hoch.
-            catch (HttpRequestException) when (i < sources.Length - 1)
+            catch (Exception ex) when (i < sources.Length - 1 && (ex is HttpRequestException or System.Text.Json.JsonException || ex is TaskCanceledException && !ct.IsCancellationRequested))
             {
             }
         }
@@ -100,11 +103,11 @@ public static partial class AutoTag
         {
             try
             {
-                if ((await others[i]().ConfigureAwait(false)).FirstOrDefault(t => Fits(t.Artist, t.Title) && t.AlbumId.Length > 3) is not { } hit) continue;
+                if ((await others[i]().ConfigureAwait(false)).FirstOrDefault(t => Fits(t.Artist, t.Title) && !t.AlbumId.EndsWith(":0", StringComparison.Ordinal) && t.AlbumId.Length > 3) is not { } hit) continue;
                 var release = await Lookup.GetReleaseAsync(http, hit.AlbumId, ct).ConfigureAwait(false);
                 if (release.Tracks.FirstOrDefault(t => t.Id == hit.Id) is { } track) return (release, track);
             }
-            catch (HttpRequestException) when (i < others.Length - 1)
+            catch (Exception ex) when (i < others.Length - 1 && (ex is HttpRequestException or System.Text.Json.JsonException || ex is TaskCanceledException && !ct.IsCancellationRequested))
             {
             }
         }
@@ -178,7 +181,7 @@ public static class Lookup
                         .FirstOrDefault(t => Match.Same(g.Title, t.Title) >= 0.85 && Match.Same(g.Artist, t.Artist) >= 0.7)?.Cover;
                 if (!string.IsNullOrEmpty(url)) return await DownloadAsync(http, url, size, ct).ConfigureAwait(false);
             }
-            catch (HttpRequestException) when (i < sources.Length - 1)
+            catch (Exception ex) when (i < sources.Length - 1 && (ex is HttpRequestException or System.Text.Json.JsonException || ex is TaskCanceledException && !ct.IsCancellationRequested))
             {
             }
         }

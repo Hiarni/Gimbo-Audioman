@@ -9,6 +9,7 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     ScrollViewer.CanContentScroll="False"
     AllowDrop="True"
+    b:DropHint.Enabled="True"
     Drop="OnDrop">
     <Page.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RenameSource.RefreshCommand}" />
@@ -114,9 +115,10 @@
                 <DockPanel Margin="12,8,8,6" DockPanel.Dock="Top" LastChildFill="False">
                     <CheckBox Margin="0,0,10,0" AutomationProperties.Name="{l:T 'Alle markieren', 'Mark all'}" IsChecked="{Binding RenameSource.AllChecked}" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle markieren oder keine', 'Mark all or none'}" />
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding RenameSource.CheckedText}" />
+                    <ui:ToggleSwitch Margin="20,0,0,0" VerticalAlignment="Center" Content="{l:T 'Unveränderte ausblenden', 'Hide unchanged'}" IsChecked="{Binding HideUnchanged}" />
                     <ui:Button DockPanel.Dock="Right" Command="{Binding AutoTagSourceCommand}" CommandParameter="{Binding RenameSource}" Content="{l:T 'Markierte automatisch taggen', 'Tag marked automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Tags und Cover der markierten Dateien bei iTunes und Deezer suchen, nur eindeutige Treffer übernehmen; danach plant die Seite neu', 'Look up tags and covers of the marked files on iTunes and Deezer, apply only clear matches; then the page plans again'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
                 </DockPanel>
-                <ui:ListView BorderThickness="0" ItemsSource="{Binding RenameRows}" VirtualizingPanel.ScrollUnit="Pixel">
+                <ui:ListView BorderThickness="0" ItemsSource="{Binding RenameView}" VirtualizingPanel.ScrollUnit="Pixel">
                     <ui:ListView.Resources>
                         <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
                             <Setter Property="b:Wheel.ScrollPage" Value="True" />
@@ -151,7 +153,7 @@
                             <ui:GridViewColumn Width="520" Header="{l:T 'Neu', 'New'}">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding New}" TextTrimming="CharacterEllipsis" ToolTip="{Binding New}" />
+                                        <TextBlock FontSize="14" TextTrimming="CharacterEllipsis" ToolTip="{Binding New}"><Run Text="{Binding NewHead, Mode=OneWay}" /><Run FontWeight="SemiBold" Foreground="{DynamicResource Ui.Accent}" Text="{Binding NewMid, Mode=OneWay}" /><Run Text="{Binding NewTail, Mode=OneWay}" /></TextBlock>
                                     </DataTemplate>
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
@@ -177,12 +179,18 @@
         </Border>
 
         <Grid Grid.Row="5" Margin="0,12,0,0">
-            <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding RenameSummary}" />
-            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding RenameSummary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding RenameSummary}" />
+            <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal">
                 <ui:Button Margin="0,0,8,0" Command="{Binding UndoRenameCommand}" Content="{l:T 'Rückgängig', 'Undo'}" Icon="{ui:SymbolIcon ArrowUndo24}" IsEnabled="{Binding CanUndoRename}" ToolTip="{l:T 'Letztes Umbenennen zurücknehmen (auch nach einem Neustart)', 'Revert the last rename (also after a restart)'}" />
                 <ui:Button Appearance="Primary" Command="{Binding RenameCommand}" Content="{l:T 'Umbenennen', 'Rename'}" Icon="{ui:SymbolIcon Rename24}" IsEnabled="{Binding CanRename}" />
             </StackPanel>
         </Grid>
+
+        <ContentControl Grid.RowSpan="6" Style="{StaticResource DropOverlay}" />
     </Grid>
     </Border>
     </ScrollViewer>

@@ -9,6 +9,7 @@
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     ScrollViewer.CanContentScroll="False"
     AllowDrop="True"
+    b:DropHint.Enabled="True"
     Drop="OnDrop">
     <Page.InputBindings>
         <KeyBinding Key="F5" Command="{Binding ConvertSource.RefreshCommand}" />
@@ -63,6 +64,7 @@
                 </Grid>
                 <TextBlock Margin="0,6,0,0" Style="{StaticResource Muted}" Text="{Binding OutputText}" TextWrapping="Wrap" />
                 <ui:ToggleSwitch Margin="0,10,0,0" Content="{l:T 'Auch verlustbehaftete Quellen umwandeln (MP3, AAC …)', 'Also convert lossy sources (MP3, AAC …)'}" IsChecked="{Binding ConvertLossy}" />
+                <ui:ToggleSwitch Margin="0,10,0,0" Content="{l:T 'Lautstärke angleichen (EBU R128)', 'Even out volume (EBU R128)'}" IsChecked="{Binding NormalizeOnConvert}" ToolTip="{l:T 'Alle Titel auf -16 LUFS: gleich laut auf jedem Gerät, auch ohne ReplayGain (etwa im Auto); dafür wird jeder Titel neu kodiert', 'All tracks at -16 LUFS: equally loud on every device, even without ReplayGain (e.g. in the car); every track is re-encoded for this'}" />
                 <TextBlock Margin="0,4,0,0" Style="{StaticResource Faint}" TextWrapping="Wrap" Text="{l:T 'Für Geräte, die nur ein bestimmtes Format abspielen. Jede weitere Komprimierung kostet etwas Qualität, und WAV oder FLAC aus MP3 wird nur größer, nicht besser. Qualität je Format unter Einstellungen → Konvertieren.', 'For devices that only play one format. Every extra compression costs some quality, and WAV or FLAC from MP3 only gets bigger, not better. Quality per format in Settings → Convert.'}" />
             </StackPanel>
         </Border>
@@ -149,6 +151,8 @@
                 <ui:Button Appearance="Primary" Command="{Binding StartConvertCommand}" Content="{l:T 'Starten', 'Start'}" Icon="{ui:SymbolIcon Play24}" />
             </StackPanel>
         </Grid>
+
+        <ContentControl Grid.RowSpan="6" Style="{StaticResource DropOverlay}" />
     </Grid>
     </Border>
     </ScrollViewer>

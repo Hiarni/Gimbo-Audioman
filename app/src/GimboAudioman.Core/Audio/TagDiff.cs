@@ -1,3 +1,5 @@
+using GimboAudioman.Core.Util;
+
 namespace GimboAudioman.Core.Audio;
 
 /// <summary>Eine sichtbare Änderung an einer Datei: Feld (Schlüssel aus <see cref="TagDiff.Fields"/>), bisher, neu.</summary>
@@ -9,7 +11,7 @@ public sealed record FieldChange(string Field, string Old, string New);
 /// </summary>
 public static class TagDiff
 {
-    public static readonly string[] Fields = ["Title", "Artist", "AlbumArtist", "Album", "Year", "Track", "Disc", "Genre", "Composer", "Comment"];
+    public static readonly string[] Fields = ["Title", "Artist", "AlbumArtist", "Album", "Year", "Track", "Disc", "Genre", "Composer", "Comment", "Lyrics"];
 
     private static string Num(uint n, uint of) => n == 0 ? "" : of > 0 ? $"{n} / {of}" : n.ToString();
 
@@ -36,7 +38,17 @@ public static class TagDiff
         Text("Genre", f.Genre, e.Genre);
         Text("Composer", f.Composer, e.Composer);
         Text("Comment", f.Comment, e.Comment);
+        // TrackInfo kennt den alten Liedtext nicht: bisher bleibt leer, neu ist die erste Zeile mit der Zeilenzahl
+        if (e.Lyrics is { } ly) list.Add(new("Lyrics", "", Short(ly)));
         return list;
+    }
+
+    private static string Short(string lyrics)
+    {
+        var lines = lyrics.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (lines.Length == 0) return L.T("entfernen", "remove");
+        var first = lines[0].Length > 60 ? lines[0][..60] : lines[0];
+        return lines.Length == 1 ? first : first + L.T($" … ({lines.Length} Zeilen)", $" … ({lines.Length} lines)");
     }
 
     /// <summary>Nur die angehakten Felder schreiben; Spur- und CD-Anzahl gehen mit ihrer Nummer.</summary>
@@ -57,6 +69,7 @@ public static class TagDiff
             Genre = K("Genre") ? e.Genre : null,
             Composer = K("Composer") ? e.Composer : null,
             Comment = K("Comment") ? e.Comment : null,
+            Lyrics = K("Lyrics") ? e.Lyrics : null,
         };
     }
 }

@@ -79,22 +79,29 @@ public partial class MainWindow : FluentWindow
             ToTray();
             return;
         }
-        if (!_closeConfirmed && App.Vm.Converting)
+        if (!_closeConfirmed && App.Vm.Jobs.FirstOrDefault() is { } job)
         {
             e.Cancel = true;
+            // Speichern, Umbenennen und Updates lassen sich nicht abbrechen: mittendrin beenden könnte Dateien beschädigen
+            if (App.Vm.Jobs.Any(j => !j.CanCancel))
+            {
+                App.Vm.Show(L.T($"Bitte kurz warten, bis „{job.Title}“ fertig ist, dann beenden.", $"Please wait a moment until “{job.Title}” is done, then exit."), Wpf.Ui.Controls.InfoBarSeverity.Warning);
+                _reallyClose = false;
+                return;
+            }
             var answer = await new Wpf.Ui.Controls.MessageBox
             {
                 Title = "Gimbo Audioman",
-                Content = L.T("Es wird noch umgewandelt. Abbrechen und beenden? Fertige Dateien bleiben.", "Still converting. Cancel and exit? Finished files are kept."),
+                Content = L.T($"Es läuft noch: {job.Title}. Abbrechen und beenden? Fertige Dateien bleiben.", $"Still running: {job.Title}. Cancel and exit? Finished files are kept."),
                 PrimaryButtonText = L.T("Beenden", "Exit"),
-                CloseButtonText = L.T("Weiter umwandeln", "Keep converting"),
+                CloseButtonText = L.T("Weiterlaufen lassen", "Keep running"),
             }.ShowDialogAsync();
             if (answer != Wpf.Ui.Controls.MessageBoxResult.Primary)
             {
                 _reallyClose = false;
                 return;
             }
-            App.Vm.CancelConvertCommand.Execute(null);
+            foreach (var j in App.Vm.Jobs.ToList()) j.CancelCommand.Execute(null);
             _closeConfirmed = true;
             Close();
             return;

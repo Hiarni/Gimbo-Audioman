@@ -189,6 +189,7 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
             if (map.TryGetValue(r.Info.Path, out var to)) r.Info = r.Info with { Path = to };
         for (var i = 0; i < _paths.Count; i++)
             if (map.TryGetValue(_paths[i], out var to)) _paths[i] = to;
+        if (App.Demo is null) remember([.. _paths]);
         OnPropertyChanged(nameof(Details));
     }
 

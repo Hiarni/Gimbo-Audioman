@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
 
     public async Task AutoTagAsync(IEnumerable<TrackRow> rows)
     {
-        if (Online || App.Demo is not null) return;
+        if (App.Demo is not null || Waiting()) return;
         var list = rows.Where(r => r.Error is null).ToList();
         if (list.Count == 0)
         {
@@ -65,6 +65,7 @@ public sealed partial class MainViewModel
         var n = new Tally();
         var step = 0;
         var stopped = "";
+        var lastError = "";
         var job = StartJob(L.T($"Taggt {list.Count} Titel automatisch", $"Tagging {list.Count} tracks automatically"), SymbolRegular.Wand24, _autoCts.Cancel);
         void Progress(string what)
         {
@@ -74,16 +75,20 @@ public sealed partial class MainViewModel
         }
         try
         {
-            foreach (var album in albums)
+            // ein Album nicht erreichbar oder zu langsam: als offen zählen und weiter
+            async Task Each(string name, Func<Task> work)
             {
-                Progress(album[0].Album);
-                await AutoAlbumAsync(album, rowOf, n, ct);
+                Progress(name);
+                try { await work(); }
+                catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException || ex is TaskCanceledException && !ct.IsCancellationRequested)
+                {
+                    n.NotFound++;
+                    n.Missing.Add(name);
+                    lastError = ex.Message;
+                }
             }
-            foreach (var f in singles)
-            {
-                Progress(Path.GetFileNameWithoutExtension(f.Path));
-                await AutoSingleAsync(f, rowOf, n, ct);
-            }
+            foreach (var album in albums) await Each(album[0].Album, () => AutoAlbumAsync(album, rowOf, n, ct));
+            foreach (var f in singles) await Each(Path.GetFileNameWithoutExtension(f.Path), () => AutoSingleAsync(f, rowOf, n, ct));
         }
         catch (OperationCanceledException)
         {
@@ -98,6 +103,7 @@ public sealed partial class MainViewModel
             Online = AutoRunning = false;
             job.End();
         }
+        if (lastError.Length > 0) stopped += L.T($"Manche Abfragen nicht erreichbar ({lastError}). ", $"Some lookups not reachable ({lastError}). ");
         if (n.Found.Count == 0)
         {
             Show(stopped + Report(n), n.NotFound > 0 || stopped.Length > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);

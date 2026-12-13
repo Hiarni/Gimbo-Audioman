@@ -9,10 +9,76 @@ namespace GimboAudioman.App.ViewModels;
 public sealed partial class TrackRow(TrackInfo info, string? error = null) : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(Artist), nameof(Album), nameof(Nr), nameof(Format), nameof(Quality), nameof(QualityTone), nameof(FileName))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(Artist), nameof(Album), nameof(Nr), nameof(Format), nameof(Quality), nameof(QualityTone), nameof(FileName), nameof(Untagged), nameof(Year), nameof(Genre), nameof(HasCover), nameof(Sort))]
     private TrackInfo _info = info;
 
+    partial void OnInfoChanged(TrackInfo value)
+    {
+        // Cover kann sich geändert haben: Vorschaubild beim nächsten Anzeigen neu laden
+        _thumbLoaded = false;
+        _thumb = null;
+        OnPropertyChanged(nameof(Thumb));
+    }
+
+    /// <summary>Gruppe beim Filter „Doppelte“ (gleiche Nummer = gleiches Lied), sonst 0.</summary>
     [ObservableProperty]
+    private int _dupGroup;
+
+    private System.Windows.Media.ImageSource? _thumb;
+    private bool _thumbLoaded;
+    private static readonly SemaphoreSlim ThumbGate = new(2);
+
+    /// <summary>Kleines Cover für die Liste; wird erst geladen, wenn die Zeile sichtbar wird (Liste virtualisiert).</summary>
+    public System.Windows.Media.ImageSource? Thumb
+    {
+        get
+        {
+            if (!_thumbLoaded && Info.Covers > 0 && App.Demo is null)
+            {
+                _thumbLoaded = true;
+                _ = LoadThumbAsync(Info.Path);
+            }
+            return _thumb ?? (App.Demo is not null && Info.Covers > 0 ? App.Demo.Thumb(Info) : null);
+        }
+    }
+
+    private async Task LoadThumbAsync(string path)
+    {
+        await ThumbGate.WaitAsync();
+        try
+        {
+            var img = await Task.Run(() => TagIo.ReadCover(path) is { } bytes ? Small(bytes) : null);
+            if (path != Info.Path) return;
+            _thumb = img;
+            OnPropertyChanged(nameof(Thumb));
+        }
+        finally
+        {
+            ThumbGate.Release();
+        }
+    }
+
+    private static System.Windows.Media.Imaging.BitmapImage? Small(byte[] bytes)
+    {
+        try
+        {
+            var b = new System.Windows.Media.Imaging.BitmapImage();
+            b.BeginInit();
+            b.StreamSource = new MemoryStream(bytes);
+            b.DecodePixelWidth = 64;
+            b.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            b.EndInit();
+            b.Freeze();
+            return b;
+        }
+        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or IOException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Quality), nameof(QualityTone))]
     private string? _error = error;
 
     /// <summary>Markiert (Umbenennen, Konvertieren): nur markierte Dateien werden bearbeitet.</summary>
@@ -26,6 +92,12 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
     public string Nr => Info.Track > 0 ? Info.Track.ToString("00") : "";
     public string FileName => Path.GetFileName(Info.Path);
     public string Format => Codecs.Name(Info.Codec);
+    public string Year => Info.Year > 0 ? Info.Year.ToString() : "";
+    public string Genre => Info.Genre;
+    public bool HasCover => Info.Covers > 0;
+
+    /// <summary>Sortierschlüssel je Spalte (Nummern zweistellig, damit 2 vor 10 kommt).</summary>
+    public TrackSort Sort => new(this);
 
     public string Quality => Error is not null ? L.T("nicht lesbar", "unreadable")
         : Info.Lossless ? L.T("verlustfrei", "lossless")
@@ -42,6 +114,21 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
         || FileName.Contains(search, StringComparison.CurrentCultureIgnoreCase);
 }
 
+/// <summary>Sortierschlüssel einer Zeile für die Spaltenköpfe der Bibliothek.</summary>
+public sealed class TrackSort(TrackRow r)
+{
+    public string Title => r.Title;
+    public string Artist => r.Artist;
+    /// <summary>Album, dann CD und Nummer: ein Album bleibt in seiner Reihenfolge.</summary>
+    public string Album => $"{r.Album}\u0001{r.Info.Disc:000}{r.Info.Track:0000}";
+    public uint Nr => r.Info.Track;
+    public string Format => r.Format;
+    public int Quality => r.Info.Lossless ? 100000 : r.Info.Bitrate;
+    public uint Year => r.Info.Year;
+    public string Genre => r.Genre;
+    public int Cover => r.Info.Covers > 0 ? 1 : 0;
+}
+
 /// <param name="newRoot">Wozu „Neu“ relativ gezeigt wird: der Zielordner, sonst der Quellordner.</param>
 public sealed class RenameRow(RenameItem item, string root, TrackRow track, string? newRoot = null)
 {
@@ -50,6 +137,21 @@ public sealed class RenameRow(RenameItem item, string root, TrackRow track, stri
     public TrackRow Track { get; } = track;
     public string Old { get; } = Rel(item.Old, root);
     public string New { get; } = Rel(item.New, newRoot ?? root);
+
+    /// <summary>„Neu“ in drei Teilen: gleicher Anfang, geänderter Teil (hervorgehoben), gleiches Ende.</summary>
+    public string NewHead => Split().Head;
+    public string NewMid => Split().Mid;
+    public string NewTail => Split().Tail;
+
+    private (string Head, string Mid, string Tail) Split()
+    {
+        if (Item.State != RenameState.Ok) return (New, "", "");
+        int a = 0, max = Math.Min(Old.Length, New.Length);
+        while (a < max && Old[a] == New[a]) a++;
+        int b = 0;
+        while (b < max - a && Old[^(b + 1)] == New[^(b + 1)]) b++;
+        return (New[..a], New[a..(New.Length - b)], New[(New.Length - b)..]);
+    }
 
     public string State => Item.State switch
     {
@@ -91,8 +193,9 @@ public sealed partial class ConvertRow(ConvertPlan plan, TrackRow track) : Obser
     [ObservableProperty]
     private string _tone = plan.Action switch
     {
-        ConvertAction.Skip => "Warn",
+        // gewollt Übersprungenes ist kein Warnfall; gelb nur, wenn das Ziel schon da ist. Was umgewandelt wird, trägt die Akzentfarbe.
+        ConvertAction.Skip => plan.Reason == SkipReason.TargetExists ? "Warn" : "Neutral",
         ConvertAction.Remux => "Info",
-        _ => "Neutral",
+        _ => "Accent",
     };
 }

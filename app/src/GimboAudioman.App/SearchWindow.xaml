@@ -28,6 +28,9 @@
 
         <!-- Suche: Felder sind vorbelegt aus den Tags (oder dem Dateinamen) -->
         <Border Grid.Row="1" Margin="24,4,24,0" Padding="16,12" Style="{StaticResource Card}">
+            <Border.InputBindings>
+                <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+            </Border.InputBindings>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -49,7 +52,7 @@
                 <ui:TextBox Grid.Row="1" Grid.Column="2" AutomationProperties.Name="Album" PlaceholderText="{l:T 'leer: nach dem Titel suchen', 'empty: search by title'}" Text="{Binding Album, UpdateSourceTrigger=PropertyChanged}" />
                 <TextBlock Grid.Column="4" Style="{StaticResource FieldLabel}" Margin="0,0,0,3" Text="{l:T 'Titel (wenn Album leer)', 'Title (if album is empty)'}" />
                 <ui:TextBox Grid.Row="1" Grid.Column="4" AutomationProperties.Name="{l:T 'Titel', 'Title'}" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" />
-                <ui:Button Grid.Row="1" Grid.Column="6" MinWidth="112" Appearance="Primary" Command="{Binding SearchCommand}" Content="{l:T 'Suchen', 'Search'}" Icon="{ui:SymbolIcon Search24}" IsDefault="True" />
+                <ui:Button Grid.Row="1" Grid.Column="6" MinWidth="112" Appearance="Primary" Command="{Binding SearchCommand}" Content="{l:T 'Suchen', 'Search'}" Icon="{ui:SymbolIcon Search24}" />
                 <StackPanel Grid.Row="2" Grid.ColumnSpan="7" Margin="0,10,0,0" Orientation="Horizontal">
                     <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{l:T 'Quellen (kostenlos, ohne Konto):', 'Sources (free, no account):'}" />
                     <CheckBox Margin="0,0,16,0" Content="iTunes (Apple)" IsChecked="{Binding UseITunes}" />
@@ -61,7 +64,25 @@
         <!-- Stand der Suche -->
         <DockPanel Grid.Row="2" Margin="24,10,24,8">
             <ui:ProgressRing Width="16" Height="16" Margin="0,0,10,0" IsIndeterminate="True" Visibility="{Binding Busy, Converter={StaticResource Vis}}" />
-            <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding Status}" />
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                <Run FontWeight="SemiBold" Text="{Binding FilesText, Mode=OneWay}" /><Run Text=" · " Foreground="{DynamicResource TextFillColorTertiaryBrush}" /><Run Text="{Binding Status, Mode=OneWay}">
+                    <Run.Style>
+                        <Style TargetType="Run">
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusTone}" Value="Warn">
+                                    <Setter Property="Foreground" Value="{DynamicResource Ui.Warn}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusTone}" Value="Error">
+                                    <Setter Property="Foreground" Value="{DynamicResource Ui.Error}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Run.Style>
+                </Run>
+            </TextBlock>
         </DockPanel>
 
         <Grid Grid.Row="3" Margin="24,0">
@@ -154,6 +175,7 @@
                             <ui:ListView.ItemContainerStyle>
                                 <Style TargetType="ui:ListViewItem" BasedOn="{StaticResource {x:Type ui:ListViewItem}}">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding FileName}" />
                                 </Style>
                             </ui:ListView.ItemContainerStyle>
                             <ui:ListView.ItemTemplate>
@@ -163,7 +185,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="24" />
                                             <ColumnDefinition Width="1.3*" />
-                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="180" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock FontWeight="SemiBold" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Row.Info.Path}" />
@@ -172,7 +194,7 @@
                                         <ui:SymbolIcon Grid.Column="1" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="ArrowRight24" />
                                         <ComboBox Grid.Column="2" AutomationProperties.Name="{Binding FileName}" ItemsSource="{Binding DataContext.Choices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedItem="{Binding Choice}" />
                                         <Border Grid.Column="3" Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource Chip}" Tag="{Binding Tone}">
-                                            <TextBlock Text="{Binding State}" />
+                                            <TextBlock Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
                                         </Border>
                                     </Grid>
                                 </DataTemplate>

@@ -21,7 +21,7 @@ public sealed record Release(string Id, string Title, string Artist, string Date
 }
 
 /// <summary>Ordnet die gewählten Dateien den Titeln eines Albums zu.</summary>
-public static class AlbumMatch
+public static partial class AlbumMatch
 {
     /// <summary>
     /// Erst nach CD und Nummer aus den Tags; ohne Nummern nach Reihenfolge der Dateinamen, wenn die Anzahl passt;
@@ -41,9 +41,11 @@ public static class AlbumMatch
             result[f] = hit;
             free.Remove(hit);
         }
-        var rest = files.Where(f => !result.ContainsKey(f)).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList();
+        // natürliche Reihenfolge: „2 …“ vor „10 …“
+        var rest = files.Where(f => !result.ContainsKey(f)).OrderBy(f => Natural(f.Path), StringComparer.OrdinalIgnoreCase).ToList();
         if (rest.Count == 0) return result;
-        if (result.Count == 0 && rest.Count == free.Count)
+        // Reihenfolge nur, wenn die Dateien nichts verraten („Track01“, „03“); sonst entscheidet der Name
+        if (result.Count == 0 && rest.Count == free.Count && rest.All(PlainNumber))
         {
             for (var i = 0; i < rest.Count; i++) result[rest[i]] = free[i];
             return result;
@@ -59,13 +61,22 @@ public static class AlbumMatch
         return result;
     }
 
+    /// <summary>Ohne Titel-Tag und der Dateiname ist nur eine Nummer („Track01“, „03“, „Audiotrack 7“).</summary>
+    public static bool PlainNumber(TrackInfo f) => f.Title.Length == 0 && OnlyNumber().IsMatch(Path.GetFileNameWithoutExtension(f.Path));
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\W*(track|titel|audio\s*track|piste|spur|song)?\W*\d{1,3}\W*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex OnlyNumber();
+
+    private static string Natural(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\d+", m => m.Value.PadLeft(8, '0'));
+
     private static string Norm(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
 
     /// <summary>0 bis 1: Anteil gemeinsamer Zeichenpaare (Dice), robust gegen Nummern und Satzzeichen im Dateinamen.</summary>
     public static double Similar(string a, string b)
     {
         if (a.Length == 0 || b.Length == 0) return 0;
-        if (a.Contains(b) || b.Contains(a)) return 1;
+        // Enthaltensein zählt fast voll, der längere gemeinsame Teil gewinnt („Love Song“ vor „Love“ für „03 - Love Song“)
+        if (a.Contains(b) || b.Contains(a)) return 0.9 + 0.1 * Math.Min(a.Length, b.Length) / Math.Max(a.Length, b.Length);
         static List<string> Pairs(string s) => Enumerable.Range(0, Math.Max(0, s.Length - 1)).Select(i => s.Substring(i, 2)).ToList();
         var pa = Pairs(a);
         var pb = Pairs(b);

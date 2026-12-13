@@ -55,6 +55,8 @@ public static class Ffmpeg
         catch (OperationCanceledException)
         {
             try { proc.Kill(entireProcessTree: true); } catch { }
+            // erst warten, bis ffmpeg wirklich weg ist, sonst ist die Zwischendatei noch offen und bleibt liegen
+            try { await proc.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); } catch { }
             throw;
         }
         return new ProcessResult(proc.ExitCode, await outTask.ConfigureAwait(false), await errTask.ConfigureAwait(false));

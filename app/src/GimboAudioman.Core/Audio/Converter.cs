@@ -115,7 +115,7 @@ public static class Converter
         if (src.Codec == CodecOf(target))
             plan = string.Equals(Path.GetExtension(src.Path), Extension(target), StringComparison.OrdinalIgnoreCase)
                 ? new(src, dest, ConvertAction.Skip, SkipReason.SameFormat)
-                : new(src, dest, ConvertAction.Remux);
+                : new(src, dest, s.NormalizeOnConvert ? ConvertAction.Encode : ConvertAction.Remux);
         else if (!src.Lossless && !s.ConvertLossy)
             plan = new(src, dest, ConvertAction.Skip, IsLossless(target) ? SkipReason.LossyToLossless : SkipReason.LossyToLossy);
         else
@@ -140,7 +140,7 @@ public static class Converter
     public static List<string> Args(ConvertPlan plan, ConvertTarget target, AppSettings s, string output)
     {
         var a = new List<string> { "-hide_banner", "-nostdin", "-y", "-i", plan.Source.Path, "-map", "0:a:0", "-map_metadata", "-1", "-vn" };
-        if (plan.Action == ConvertAction.Remux)
+        if (plan.Action == ConvertAction.Remux && !s.NormalizeOnConvert)
         {
             a.AddRange(["-c:a", "copy"]);
             if (target == ConvertTarget.Aac) a.AddRange(["-bsf:a", "aac_adtstoasc"]);
@@ -155,6 +155,11 @@ public static class Converter
                 ConvertTarget.Flac => ["-c:a", "flac", "-compression_level", "8"],
                 _ => ["-c:a", plan.Source.BitsPerSample > 16 ? "pcm_s24le" : "pcm_s16le"],
             });
+            if (s.NormalizeOnConvert)
+            {
+                // EBU R128 auf -16 LUFS (Streaming-Lautheit), Spitzen unter -1,5 dB; loudnorm rechnet intern mit 192 kHz, darum Rate zurücksetzen
+                a.AddRange(["-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", target == ConvertTarget.Opus ? "48000" : (plan.Source.SampleRate > 0 ? plan.Source.SampleRate : 44100).ToString()]);
+            }
         }
         if (target == ConvertTarget.Aac) a.AddRange(["-movflags", "+faststart"]);
         a.Add(output);
@@ -164,10 +169,13 @@ public static class Converter
     /// <summary>Wandelt um: erst in eine Zwischendatei neben dem Ziel, Tags und Cover dazu, dann umbenennen. Die Quelle bleibt.</summary>
     public static async Task<ConvertResult> RunAsync(ConvertPlan plan, ConvertTarget target, AppSettings s, CancellationToken ct = default)
     {
+        // Quelle inzwischen verschoben oder gelöscht: als Fehler dieser Datei melden, nicht den ganzen Lauf abbrechen.
+        if (!File.Exists(plan.Source.Path)) return new(false, 0, 0, L.T("Quelle nicht mehr da.", "Source no longer there."));
         var before = new FileInfo(plan.Source.Path).Length;
         if (Ffmpeg.Find() is not { } exe) return new(false, before, 0, L.T("ffmpeg fehlt.", "ffmpeg is missing."));
         var dir = Path.GetDirectoryName(plan.Target)!;
-        var temp = Path.Combine(dir, Path.GetFileNameWithoutExtension(plan.Target) + ".gimbo-tmp" + Extension(target));
+        // eigene Zwischendatei je Lauf: zwei Quellen mit gleichem Ziel (Song.flac, Song.wav) schreiben nie in dieselbe Datei
+        var temp = Path.Combine(dir, Path.GetFileNameWithoutExtension(plan.Target) + ".gimbo-" + Guid.NewGuid().ToString("N")[..8] + Extension(target));
         try
         {
             Directory.CreateDirectory(dir);
@@ -195,6 +203,29 @@ public static class Converter
         {
             try { if (File.Exists(temp)) File.Delete(temp); } catch { }
         }
+    }
+
+    // ungefähre Durchschnitts-Bitrate von LAME je VBR-Stufe V0 … V9 (kbit/s)
+    private static readonly int[] Mp3VbrKbps = [245, 225, 190, 175, 165, 130, 115, 100, 85, 65];
+
+    /// <summary>Geschätzte Größe des Ziels in Byte (für die Vorschau); ohne bekannte Dauer die Quellgröße.</summary>
+    public static long EstimateBytes(ConvertPlan plan, AppSettings s)
+    {
+        var src = plan.Source;
+        if (plan.Action == ConvertAction.Skip) return 0;
+        if (plan.Action == ConvertAction.Remux || src.Duration <= TimeSpan.Zero) return src.Size;
+        var sec = src.Duration.TotalSeconds;
+        double Kbps(int k) => k * 1000 / 8.0 * sec;
+        // wie Args: über 16 Bit wird 24-Bit-PCM geschrieben
+        var wav = (src.SampleRate > 0 ? src.SampleRate : 44100) * 2.0 * (src.BitsPerSample > 16 ? 3 : 2) * sec;
+        return (long)(Path.GetExtension(plan.Target).ToLowerInvariant() switch
+        {
+            ".opus" => Kbps(s.OpusKbps),
+            ".m4a" => Kbps(s.AacKbps),
+            ".mp3" => Kbps(s.Mp3Kbps > 0 ? s.Mp3Kbps : Mp3VbrKbps[Math.Clamp(s.Mp3Vbr, 0, 9)]),
+            ".flac" => src.Codec == Codec.Flac ? src.Size : wav * 0.6,
+            _ => wav,
+        });
     }
 
     private static string LastLine(string text) =>

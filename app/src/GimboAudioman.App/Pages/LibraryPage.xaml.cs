@@ -12,10 +12,74 @@ public partial class LibraryPage : Page
         DataContext = App.Vm;
         // Auswahl beim Zurückkommen wiederherstellen (die Seite wird bei jedem Besuch neu gebaut).
         PaneColumn.Width = new GridLength(App.Vm.Settings.TagPaneWidth);
+        _sortKey = new()
+        {
+            [ColCover] = "Cover", [ColTitle] = "Title", [ColArtist] = "Artist", [ColAlbum] = "Album", [ColNr] = "Nr",
+            [ColYear] = "Year", [ColGenre] = "Genre", [ColFormat] = "Format", [ColQuality] = "Quality",
+        };
+        foreach (var col in _sortKey.Keys) _header[col] = col.Header as string ?? "";
+        _optional = [(ColCover, ColCoverItem, () => App.Vm.Settings.ShowCoverColumn, v => App.Vm.Settings.ShowCoverColumn = v),
+                     (ColYear, ColYearItem, () => App.Vm.Settings.ShowYearColumn, v => App.Vm.Settings.ShowYearColumn = v),
+                     (ColGenre, ColGenreItem, () => App.Vm.Settings.ShowGenreColumn, v => App.Vm.Settings.ShowGenreColumn = v)];
+        ApplyColumns();
+        ShowSort();
         Loaded += (_, _) =>
         {
+            // ohne SetSelection je Zeile (das las jedes Mal das Cover und setzte ungespeicherte Eingaben zurück)
+            _restoring = true;
             foreach (var r in App.Vm.Selected) List.SelectedItems.Add(r);
+            _restoring = false;
+            AllBox.IsChecked = List.SelectedItems.Count == 0 ? false : List.SelectedItems.Count == List.Items.Count ? true : null;
         };
+    }
+
+    private bool _restoring;
+    private readonly Dictionary<GridViewColumn, string> _sortKey;
+    private readonly Dictionary<GridViewColumn, string> _header = [];
+    private readonly (GridViewColumn Col, MenuItem Item, Func<bool> Get, Action<bool> Set)[] _optional;
+
+    /// <summary>Zusatzspalten aus den Einstellungen: ausgeblendete werden aus der Liste genommen, die Reihenfolge bleibt.</summary>
+    private void ApplyColumns()
+    {
+        var view = (GridView)List.View;
+        foreach (var (col, item, get, _) in _optional)
+        {
+            item.IsChecked = get();
+            if (!get()) view.Columns.Remove(col);
+        }
+    }
+
+    private void OnColumnToggle(object sender, RoutedEventArgs e)
+    {
+        var (col, item, _, set) = _optional.First(o => o.Item == sender);
+        set(item.IsChecked);
+        App.Vm.SaveSettings();
+        var view = (GridView)List.View;
+        if (!item.IsChecked) view.Columns.Remove(col);
+        else if (!view.Columns.Contains(col))
+        {
+            // an ihren festen Platz: hinter alle sichtbaren Spalten, die in der Grundordnung davor stehen
+            var order = _sortKey.Keys.ToList();
+            var at = view.Columns.TakeWhile(c => !_sortKey.ContainsKey(c) || order.IndexOf(c) < order.IndexOf(col)).Count();
+            view.Columns.Insert(at, col);
+        }
+    }
+
+    /// <summary>Klick auf einen Spaltenkopf: aufsteigend, absteigend, wieder Lade-Reihenfolge.</summary>
+    private void OnHeaderClick(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not GridViewColumnHeader { Column: { } col } || !_sortKey.TryGetValue(col, out var key)) return;
+        if (App.Vm.LibFilter == "Duplicates") App.Vm.LibFilter = "All";
+        App.Vm.SortBy(key);
+        ShowSort();
+    }
+
+    /// <summary>Pfeil am sortierten Spaltenkopf.</summary>
+    private void ShowSort()
+    {
+        var now = App.Vm.SortColumn;
+        foreach (var (col, key) in _sortKey)
+            col.Header = _header[col] + (now == key ? " ↑" : now == "-" + key ? " ↓" : "");
     }
 
     private void OnPaneResized(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
@@ -28,7 +92,7 @@ public partial class LibraryPage : Page
     {
         var n = List.SelectedItems.Count;
         AllBox.IsChecked = n == 0 ? false : n == List.Items.Count ? true : null;
-        if (!IsLoaded) return;
+        if (!IsLoaded || _restoring) return;
         App.Vm.SetSelection(List.SelectedItems.Cast<TrackRow>());
     }
 
@@ -43,6 +107,14 @@ public partial class LibraryPage : Page
         if (e.Data.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
             await App.Vm.LoadAsync(paths, replace: paths.Length == 1 && Directory.Exists(paths[0]));
     }
+
+    /// <summary>Für den Bildschirmfoto-Modus: eine Zeile markieren, Werkzeuge ins Bild holen.</summary>
+    public void SelectPath(string path)
+    {
+        foreach (var r in App.Vm.Tracks.Where(t => t.Info.Path == path)) List.SelectedItems.Add(r);
+    }
+
+    public void ShowTools() => Pane.ScrollToEnd();
 
     /// <summary>Für den Bildschirmfoto-Modus.</summary>
     public void Select(int from, int count)

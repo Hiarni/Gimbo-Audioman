@@ -12,6 +12,47 @@
 
 </div>
 
+## 1.1.0
+
+- Bibliothek: Cover in jeder Zeile, Jahr und Genre als Spalten zuschaltbar, Sortieren per Klick auf den Spaltenkopf
+- Filter „Unvollständig“, „Ohne Cover“, „Verlustbehaftet“ und „Doppelte“ mit Zähler; Doppelte zeigen je Lied die beste Qualität zuerst
+- Werkzeuge mit Prüffenster: Tags aus Dateinamen, Text bearbeiten (Schreibweise, Ersetzen, Leerzeichen, „feat.“), Liedtexte von LRCLIB, Lautstärke angleichen mit ReplayGain
+- Wiedergabeliste als M3U für Stick und Autoradio, Reinhören mit einem Klick aufs Cover
+- Konvertieren: Größe vorher geschätzt und das Gesparte danach; „Lautstärke angleichen“ (EBU R128) für Geräte ohne ReplayGain
+- Umbenennen hebt den geänderten Teil hervor und blendet Unveränderte auf Wunsch aus
+- Fläche beim Hineinziehen, leere Bibliothek mit zuletzt geöffneten Ordnern, kurze Vorgänge mit schlanker Fortschrittskarte
+- Ein Vorgang nach dem anderen: Während umgewandelt, gespeichert, umbenannt, getaggt oder aktualisiert wird, warten andere Schreibvorgänge mit einem Hinweis, statt dieselben Dateien gleichzeitig anzufassen
+- Updates werden erst eingespielt, wenn nichts mehr läuft; Beenden fragt bei jedem laufenden Vorgang nach und wartet beim Speichern und Umbenennen
+- Bibliothek: F5 liest neu ein, Strg+S speichert die Tags
+- Umwandeln-Liste ruhiger: was umgewandelt wird in Akzentfarbe, gewollt Übersprungenes grau, gelb nur bei „Ziel vorhanden“
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-17.svg" alt="17 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | Absturz, wenn eine Quelle während des Umwandelns verschoben oder gelöscht wurde (auch bei erneutem Start nach „Quelle ersetzen“) |
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | Zwei Quellen mit gleichem Ziel (Song.flac und Song.wav) schrieben gleichzeitig in dieselbe Zwischendatei; jetzt eigene Zwischendatei und die zweite als „Ziel vorhanden“ |
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | Nach Abbrechen blieben Zwischendateien liegen und tauchten beim nächsten Laden als Titel auf |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | Ein einzelner Timeout brach „Automatisch taggen“ ganz ab und meldete „abgebrochen“; jetzt zählt das Album als offen und es geht weiter |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | Ohne Titel-Tag ordnete das Taggen nach alphabetischer Reihenfolge zu, auch wenn die Dateinamen anderes sagten; jetzt entscheidet der Name, die Reihenfolge nur bei „Track01“ usw. |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | Kurze Titel („Love“) schlugen längere („Love Song“) bei der Zuordnung |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | „Cover holen“ nahm nach der Suche die gerade angeklickte Auswahl statt der gesuchten Titel |
+| <picture><img src="https://img.shields.io/badge/Suchfenster-F59E0B?style=flat-square" alt="Suchfenster"></picture> | Enter im Suchfenster startete die Suche neu und löschte die von Hand gewählte Zuordnung |
+| <picture><img src="https://img.shields.io/badge/Suchfenster-F59E0B?style=flat-square" alt="Suchfenster"></picture> | Suchfenster stürzte auf kleinen oder stark skalierten Bildschirmen ab |
+| <picture><img src="https://img.shields.io/badge/Suchfenster-F59E0B?style=flat-square" alt="Suchfenster"></picture> | Zuordnungszeilen sprangen bei längeren Hinweisen; Hinweise „nichts gefunden“ jetzt farbig, dazu „Für 5 markierte Titel“ |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Nach dem Taggen blieben Zeilen grau-kursiv und „nicht lesbar“ veraltet |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Eine beschädigte Datei konnte das Laden eines ganzen Ordners abbrechen |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Beim Zurückkehren zur Bibliothek gingen ungespeicherte Eingaben verloren, große Auswahlen ruckelten |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Fortschrittskarten blieben bei Fehlern beim Speichern oder Umbenennen für immer stehen; unerwartete Fehler beenden das Programm nicht mehr still |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Kaputte Einstellungsdatei (leere Listen) führte bei jedem Start zum Absturz; Programm-Update nur noch mit Prüfsumme |
+| <picture><img src="https://img.shields.io/badge/Umbenennen-EC4899?style=flat-square" alt="Umbenennen"></picture> | {CD} ergab „0-“ bei fehlender CD-Nummer; nach Umbenennen wurden die Seitenpfade nicht gemerkt; Text lief unter die Knöpfe; im Englischen gemischte Platzhalter |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Tags werden über eine Kopie geschrieben: voller oder abgezogener Stick beschädigt die Datei nicht mehr |
+
+</details>
+
 ## 1.0.2
 
 - Helles Design mit mehr Kontrast: kühler grauer Grund statt Mica, deckend weiße Karten, sichtbare Rahmen um Karten, Felder und Knöpfe, kräftigere Schrift

@@ -32,6 +32,14 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Unerwarteter Fehler in einem Knopf: melden statt das Programm still zu beenden
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            ex.Handled = true;
+            Vm?.Show(L.T("Unerwarteter Fehler: ", "Unexpected error: ") + ex.Exception.Message, Wpf.Ui.Controls.InfoBarSeverity.Error);
+            if (Vm is null) System.Windows.MessageBox.Show(ex.Exception.Message, "Gimbo Audioman");
+        };
+        TaskScheduler.UnobservedTaskException += (_, ex) => ex.SetObserved();
         var args = e.Args;
         string? Arg(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         ScreenshotFolder = Arg("--screenshots");
