@@ -15,10 +15,16 @@ public sealed class DemoData
 
     public List<ReleaseHit> Hits { get; } =
     [
-        new("1", "Album Eins", "Band A", "2021-03-12", "DE", 5, "CD", 100),
-        new("2", "Album Eins (Deluxe)", "Band A", "2022-10-01", "XE", 8, "Digital Media", 91),
-        new("3", "Album Eins", "Band A", "2021-03-12", "DE", 5, "Vinyl", 88),
+        new("it:1", "Album Eins", "Band A", "2021-03-12", "", 5, "", 100) { Cover = "a" },
+        new("dz:2", "Album Eins", "Band A", "2021-03-12", "", 5, "", 100) { Cover = "a" },
+        new("it:3", "Album Eins (Deluxe Edition)", "Band A", "2022-10-01", "", 8, "", 86) { Cover = "b" },
+        new("dz:4", "Album Eins – Live", "Band A", "2023-05-19", "", 11, "", 72) { Cover = "b" },
     ];
+
+    /// <summary>Das Album zum ersten Treffer; der fünfte Titel ist länger als die Datei (zeigt die Prüfung der Zuordnung).</summary>
+    public Release Release { get; } = new("it:1", "Album Eins", "Band A", "2021-03-12", "Indie",
+        new[] { "Morgenlicht", "Über den Dächern", "Nachtzug", "Kein Weg zurück", "Leiser werden" }
+            .Select((t, i) => new ReleaseTrack(1, i + 1, t, "Band A", TimeSpan.FromSeconds(200 + i * 17 + (i == 4 ? 9 : 0)), $"it:{10 + i}")).ToList(), 1);
 
     private readonly Dictionary<string, byte[]> _covers = [];
 

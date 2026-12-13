@@ -6,9 +6,9 @@ using System.Text.RegularExpressions;
 namespace GimboAudioman.Core.Online;
 
 /// <summary>
-/// Apples iTunes-Suche als weitere Quelle (frei, ohne Konto und Schlüssel): Daten der Plattenfirmen, sauber mit Nummer, CD,
+/// Apples iTunes-Suche (frei, ohne Konto und Schlüssel): Daten der Plattenfirmen, sauber mit Nummer, CD,
 /// Genre, Jahr und Cover bis 3000 px. Grenze des Dienstes: etwa 20 Anfragen je Minute. https://performance-partners.apple.com/search-api
-/// Kennungen bekommen „it:“ davor, damit sie nie als MusicBrainz-Kennung in die Datei geraten.
+/// Kennungen bekommen „it:“ davor, damit die Quelle an ihnen erkennbar ist.
 /// </summary>
 public sealed partial class ITunes(HttpClient http)
 {
@@ -92,7 +92,7 @@ public sealed partial class ITunes(HttpClient http)
             .Select((t, i) => new ReleaseTrack(Math.Max(1, Int(t, "discNumber")), Int(t, "trackNumber") is > 0 and var n ? n : i + 1, Str(t, "trackName"),
                 Str(t, "artistName"), TimeSpan.FromMilliseconds(Long(t, "trackTimeMillis")), Prefix + Long(t, "trackId")))
             .OrderBy(t => t.Disc).ThenBy(t => t.Number).ToList();
-        return new Release(Prefix + Long(a, "collectionId"), CleanTitle(Str(a, "collectionName")), Str(a, "artistName"), "", Str(a, "releaseDate"), "",
+        return new Release(Prefix + Long(a, "collectionId"), CleanTitle(Str(a, "collectionName")), Str(a, "artistName"), Str(a, "releaseDate"),
             Str(a, "primaryGenreName"), list, Math.Max(1, list.Select(t => t.Disc).DefaultIfEmpty(1).Max())) { Cover = Cover(a) };
     }
 

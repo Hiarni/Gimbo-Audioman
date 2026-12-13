@@ -91,7 +91,7 @@ public sealed class ConvertTests : IDisposable
     public async Task Converting_keeps_tags_and_cover(ConvertTarget target)
     {
         var flac = await MakeFlacAsync();
-        TagIo.Write(flac, new TagEdit { Title = "Morgenlicht", Artist = "Band A", Album = "Album Eins", Track = 3, Year = 2019, ReleaseId = "abc" });
+        TagIo.Write(flac, new TagEdit { Title = "Morgenlicht", Artist = "Band A", Album = "Album Eins", Track = 3, Year = 2019, Composer = "Komponistin K", Comment = "Live" });
         TagIo.SetCover(flac, Png);
 
         var src = TagIo.Read(flac);
@@ -108,8 +108,9 @@ public sealed class ConvertTests : IDisposable
         Assert.Equal("Band A", dst.Artist);
         Assert.Equal(3u, dst.Track);
         Assert.Equal(2019u, dst.Year);
-        Assert.Equal("abc", dst.ReleaseId);
-        Assert.Equal(Png, TagIo.ReadCover(plan.Target));
+        Assert.Equal(("Komponistin K", "Live"), (dst.Composer, dst.Comment));
+        // umgewandelte Dateien bekommen das Cover geräte-sicher als Standard-JPEG
+        Assert.True(CoverImage.IsBaselineJpeg(TagIo.ReadCover(plan.Target)!));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(plan.Target)!, "*.gimbo-tmp*"));
     }
 

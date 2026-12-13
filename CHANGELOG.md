@@ -12,6 +12,29 @@
 
 </div>
 
+## 1.0.0
+
+- MusicBrainz und das Cover Art Archive sind raus, weil sie oft ausgelastet waren: Tags und Cover kommen jetzt von iTunes (Apple) und Deezer, beide kostenlos und ohne Konto, schneller und verlässlicher
+- Eigenes Fenster „Online suchen“: links die Treffer mit Cover, Quelle und Passgenauigkeit, rechts das Album mit Cover, Angaben und Titelliste; jede Datei bekommt ihren Titel per Auswahl, Abweichungen bei Länge oder Titel und doppelte Zuordnungen sind markiert, erst danach kommt das Prüffenster
+- Tag-Bereich neu: breiter und mit der Trennlinie verstellbar (wird gemerkt), zwei Spalten, neue Felder für Titel- und CD-Anzahl, Komponist und Kommentar; geänderte Felder in Akzentfarbe mit Zähler, Format, Bit, kHz, kbit/s, Länge und Größe der Auswahl auf einen Blick
+- Cover für jedes Gerät: genau ein Titelbild als Standard-JPEG (baseline, RGB) in wählbarer Größe, neu mit 600 × 600 als Vorgabe, die auch ältere Autoradios zeigen; MP3-Tags als ID3v2.3; gilt für geladene und eigene Bilder und beim Umwandeln
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-6.svg" alt="6 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Online--Suche-0EA5E9?style=flat-square" alt="Online-Suche"></picture> | Die Treffer der Online-Suche drängten sich im schmalen Tag-Bereich und zeigten weder Cover noch Titelliste; jetzt im eigenen Fenster |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-0EA5E9?style=flat-square" alt="Online-Suche"></picture> | Ohne Album fand die Titelsuche bei iTunes und Deezer Treffer ohne Bewertung; jetzt mit Passgenauigkeit, der beste zuerst |
+| <picture><img src="https://img.shields.io/badge/Cover-A855F7?style=flat-square" alt="Cover"></picture> | PNG-, progressive oder sehr große Cover zeigten manche Autoradios, Player und Fernseher nicht an; sie werden jetzt als Standard-JPEG eingebettet |
+| <picture><img src="https://img.shields.io/badge/Cover-A855F7?style=flat-square" alt="Cover"></picture> | Beim Umwandeln kamen alle Bilder einer Datei mit (etwa die Rückseite), manche Geräte zeigten dann das falsche; jetzt nur das Titelbild |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | MP3-Tags wurden als ID3v2.4 geschrieben, das ältere Geräte und der Windows-Explorer teils nicht lesen; jetzt ID3v2.3 |
+| <picture><img src="https://img.shields.io/badge/Darstellung-F59E0B?style=flat-square" alt="Darstellung"></picture> | Speichern und Verwerfen waren auch ohne Änderung aktiv; jetzt erst, wenn sich ein Feld geändert hat |
+
+</details>
+
 ## 0.1.3
 
 - Dritte Quelle für Tags und Cover: die iTunes-Suche von Apple (kostenlos, ohne Konto), mit sauberen Daten der Plattenfirmen und Covern bis 3000 px; „Album suchen“ fragt MusicBrainz, iTunes und Deezer zugleich, automatisches Taggen nimmt sie der Reihe nach

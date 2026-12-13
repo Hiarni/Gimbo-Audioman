@@ -17,61 +17,12 @@ public sealed class OnlineAndSettingsTests : IDisposable
         try { Directory.Delete(_dir, true); } catch { }
     }
 
-    // Gekürzte Antwort von /ws/2/release/<id>?inc=recordings+artist-credits+release-groups+genres
-    private const string ReleaseJson = """
-    {
-      "id": "rel-1", "title": "Album Eins", "date": "2019-05-03",
-      "artist-credit": [ { "name": "Band A", "joinphrase": " & ", "artist": { "id": "art-1", "name": "Band A" } },
-                         { "name": "Gast", "joinphrase": "", "artist": { "id": "art-2", "name": "Gast" } } ],
-      "release-group": { "id": "rg-1", "genres": [ { "name": "indie rock", "count": 3 }, { "name": "pop", "count": 1 } ] },
-      "media": [
-        { "position": 1, "format": "CD", "tracks": [
-          { "position": 1, "title": "Morgenlicht", "length": 201000, "recording": { "id": "rec-1", "title": "Morgenlicht" } },
-          { "position": 2, "title": "Über den Dächern", "length": 185000, "recording": { "id": "rec-2" },
-            "artist-credit": [ { "name": "Band A feat. Gast", "joinphrase": "" } ] } ] },
-        { "position": 2, "format": "CD", "tracks": [
-          { "position": 1, "title": "Abendrot", "length": 240000, "recording": { "id": "rec-3" } } ] }
-      ]
-    }
-    """;
-
-    [Fact]
-    public void Release_is_parsed_with_discs_credits_and_genre()
-    {
-        using var doc = JsonDocument.Parse(ReleaseJson);
-        var r = MusicBrainz.ParseRelease(doc.RootElement);
-        Assert.Equal("Band A & Gast", r.Artist);
-        Assert.Equal("art-1", r.ArtistId);
-        Assert.Equal(2019u, r.Year);
-        Assert.Equal(2, r.Discs);
-        Assert.Equal("Indie Rock", r.Genre);
-        Assert.Equal(3, r.Tracks.Count);
-        Assert.Equal("Band A feat. Gast", r.Tracks[1].Artist);
-        Assert.Equal((2, 1, "rec-3"), (r.Tracks[2].Disc, r.Tracks[2].Number, r.Tracks[2].RecordingId));
-    }
-
-    [Fact]
-    public void Search_hits_are_parsed()
-    {
-        using var doc = JsonDocument.Parse("""
-        { "releases": [ { "id": "r", "score": 100, "title": "T", "date": "2001", "country": "DE", "track-count": 12,
-            "artist-credit": [ { "name": "X" } ], "media": [ { "format": "CD" }, { "format": "CD" } ] } ] }
-        """);
-        var h = Assert.Single(MusicBrainz.ParseReleaseHits(doc.RootElement));
-        Assert.Equal(("r", "X", "2001", 12, "2× CD", 100), (h.Id, h.Artist, h.Year, h.Tracks, h.Format, h.Score));
-    }
-
-    [Fact]
-    public void Query_quotes_values_and_boosts_track_count()
-    {
-        Assert.Equal("release:\"A \\\"B\\\"\" AND artist:\"C\" tracks:9^0.5", MusicBrainz.ReleaseQuery("C", "A \"B\"", 9));
-    }
-
-    private static Release Rel()
-    {
-        using var doc = JsonDocument.Parse(ReleaseJson);
-        return MusicBrainz.ParseRelease(doc.RootElement);
-    }
+    private static Release Rel() => new("it:1", "Album Eins", "Band A & Gast", "2019-05-03", "Indie Rock",
+    [
+        new(1, 1, "Morgenlicht", "Band A & Gast", TimeSpan.FromSeconds(201), "it:11"),
+        new(1, 2, "Über den Dächern", "Band A feat. Gast", TimeSpan.FromSeconds(185), "it:12"),
+        new(2, 1, "Abendrot", "Band A & Gast", TimeSpan.FromSeconds(240), "it:13"),
+    ], 2);
 
     [Fact]
     public void Match_uses_disc_and_number_first()
@@ -104,7 +55,7 @@ public sealed class OnlineAndSettingsTests : IDisposable
     {
         var r = Rel();
         var e = AlbumMatch.Edit(r, r.Tracks[2]);
-        Assert.Equal(("Abendrot", "Band A & Gast", 2u, 2u, 1u, "rel-1", "rec-3"), (e.Title, e.AlbumArtist, e.Disc, e.DiscCount, e.TrackCount, e.ReleaseId, e.RecordingId));
+        Assert.Equal(("Abendrot", "Band A & Gast", 2u, 2u, 1u, 2019u, "Indie Rock"), (e.Title, e.AlbumArtist, e.Disc, e.DiscCount, e.TrackCount, e.Year, e.Genre));
     }
 
     [Fact]

@@ -11,8 +11,10 @@ using Wpf.Ui.Controls;
 namespace GimboAudioman.App.ViewModels;
 
 /// <summary>Ein Feld des Tag-Bereichs: gemeinsamer Wert der Auswahl oder „verschieden“.</summary>
-public sealed partial class TagField(Func<TrackInfo, string> get) : ObservableObject
+public sealed partial class TagField(string label, Func<TrackInfo, string> get) : ObservableObject
 {
+    public string Label { get; } = label;
+
     private string _original = "";
 
     [ObservableProperty]
@@ -43,20 +45,40 @@ public sealed partial class TagField(Func<TrackInfo, string> get) : ObservableOb
 public sealed partial class MainViewModel
 {
     private static HttpClient? _web;
-    private static HttpClient Web => _web ??= MusicBrainz.CreateClient(App.VersionText);
+    private static HttpClient Web => _web ??= Lookup.CreateClient(App.VersionText);
 
     public List<TrackRow> Selected { get; private set; } = [];
 
-    public TagField FTitle { get; } = new(t => t.Title);
-    public TagField FArtist { get; } = new(t => t.Artist);
-    public TagField FAlbumArtist { get; } = new(t => t.AlbumArtist);
-    public TagField FAlbum { get; } = new(t => t.Album);
-    public TagField FYear { get; } = new(t => t.Year > 0 ? t.Year.ToString() : "");
-    public TagField FTrack { get; } = new(t => t.Track > 0 ? t.Track.ToString() : "");
-    public TagField FDisc { get; } = new(t => t.Disc > 0 ? t.Disc.ToString() : "");
-    public TagField FGenre { get; } = new(t => t.Genre);
+    private static string N(uint n) => n > 0 ? n.ToString() : "";
 
-    private IEnumerable<TagField> Fields => [FTitle, FArtist, FAlbumArtist, FAlbum, FYear, FTrack, FDisc, FGenre];
+    public TagField FTitle { get; } = new(L.T("Titel", "Title"), t => t.Title);
+    public TagField FArtist { get; } = new(L.T("Interpret", "Artist"), t => t.Artist);
+    public TagField FAlbumArtist { get; } = new(L.T("Albuminterpret", "Album artist"), t => t.AlbumArtist);
+    public TagField FAlbum { get; } = new("Album", t => t.Album);
+    public TagField FYear { get; } = new(L.T("Jahr", "Year"), t => N(t.Year));
+    public TagField FGenre { get; } = new("Genre", t => t.Genre);
+    public TagField FTrack { get; } = new(L.T("Titel-Nr", "Track"), t => N(t.Track));
+    public TagField FTrackCount { get; } = new(L.T("von", "of"), t => N(t.TrackCount));
+    public TagField FDisc { get; } = new("CD", t => N(t.Disc));
+    public TagField FDiscCount { get; } = new(L.T("von", "of"), t => N(t.DiscCount));
+    public TagField FComposer { get; } = new(L.T("Komponist", "Composer"), t => t.Composer);
+    public TagField FComment { get; } = new(L.T("Kommentar", "Comment"), t => t.Comment);
+
+    private IEnumerable<TagField> Fields => [FTitle, FArtist, FAlbumArtist, FAlbum, FYear, FGenre, FTrack, FTrackCount, FDisc, FDiscCount, FComposer, FComment];
+    private bool _watching;
+
+    public bool HasChanges => Fields.Any(f => f.Changed);
+
+    public string ChangedText => Fields.Count(f => f.Changed) switch
+    {
+        0 => L.T("Keine Änderungen", "No changes"),
+        1 => L.T("1 Feld geändert", "1 field changed"),
+        var n => L.T($"{n} Felder geändert", $"{n} fields changed"),
+    };
+
+    /// <summary>Format, Qualität, Länge und Größe der Auswahl.</summary>
+    [ObservableProperty]
+    private string _fileInfoText = "";
 
     [ObservableProperty]
     private BitmapSource? _cover;
@@ -70,33 +92,31 @@ public sealed partial class MainViewModel
     public bool HasSelection => Selected.Count > 0;
     public bool SingleSelection => Selected.Count == 1;
 
-    public ObservableCollection<HitRow> Hits { get; } = [];
-
-    [ObservableProperty]
-    private HitRow? _selectedHit;
-
-    [ObservableProperty]
-    private string _hitsText = "";
-
     [ObservableProperty]
     private bool _online;
-
-    [ObservableProperty]
-    private bool _embedCover = true;
 
     public void SetSelection(IEnumerable<TrackRow> rows)
     {
         Selected = rows.ToList();
         var infos = Selected.Select(r => r.Info).ToList();
+        if (!_watching)
+        {
+            foreach (var f in Fields) f.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(TagField.Changed)) return;
+                OnPropertyChanged(nameof(HasChanges));
+                OnPropertyChanged(nameof(ChangedText));
+            };
+            _watching = true;
+        }
         foreach (var f in Fields) f.Load(infos);
+        FileInfoText = Describe(infos);
         SelectionText = Selected.Count switch
         {
             0 => L.T("Nichts markiert", "Nothing marked"),
             1 => Selected[0].FileName,
             var n => L.T($"{n} Titel markiert", $"{n} tracks marked"),
         };
-        Hits.Clear();
-        HitsText = "";
         LoadCover();
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SingleSelection));
@@ -120,6 +140,25 @@ public sealed partial class MainViewModel
         Cover = ToImage(bytes);
         CoverInfo = Cover is null ? L.T("Cover nicht lesbar", "Cover unreadable")
             : $"{Cover.PixelWidth} × {Cover.PixelHeight} · {Fmt(bytes!.Length)}" + (Selected.Count > 1 && counts.Count > 1 ? L.T(" · nicht bei allen", " · not on all") : "");
+    }
+
+    private static string Describe(List<TrackInfo> infos)
+    {
+        if (infos.Count == 0) return "";
+        var size = infos.Sum(i => i.Size);
+        var length = TimeSpan.FromSeconds(infos.Sum(i => i.Duration.TotalSeconds));
+        if (infos.Count == 1)
+        {
+            var f = infos[0];
+            return string.Join(" · ", new[]
+            {
+                Codecs.Name(f.Codec), f.Lossless && f.BitsPerSample > 0 ? $"{f.BitsPerSample} bit" : "",
+                f.SampleRate > 0 ? $"{f.SampleRate / 1000.0:0.#} kHz" : "", f.Bitrate > 0 ? $"{f.Bitrate} kbit/s" : "",
+                f.Duration > TimeSpan.Zero ? Eta.Clock(f.Duration) : "", size > 0 ? Fmt(size) : "",
+            }.Where(x => x.Length > 0));
+        }
+        var formats = string.Join(", ", infos.Select(i => Codecs.Name(i.Codec)).Distinct().Take(4));
+        return string.Join(" · ", new[] { formats, length > TimeSpan.Zero ? Eta.Clock(length) : "", size > 0 ? Fmt(size) : "" }.Where(x => x.Length > 0));
     }
 
     internal static string Fmt(long bytes) => bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
@@ -154,8 +193,12 @@ public sealed partial class MainViewModel
             Album = FAlbum.Value,
             Year = Num(FYear),
             Track = Num(FTrack),
+            TrackCount = Num(FTrackCount),
             Disc = Num(FDisc),
+            DiscCount = Num(FDiscCount),
             Genre = FGenre.Value,
+            Composer = FComposer.Value,
+            Comment = FComment.Value,
         };
     }
 
@@ -237,8 +280,13 @@ public sealed partial class MainViewModel
         if (Selected.Count == 0) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Cover wählen", "Choose cover"), Filter = L.T("Bilder", "Images") + "|*.jpg;*.jpeg;*.png" };
         if (dlg.ShowDialog() != true) return;
-        var bytes = await File.ReadAllBytesAsync(dlg.FileName);
-        if (ToImage(bytes) is null)
+        byte[] bytes;
+        try
+        {
+            // geräte-sicher: Standard-JPEG in der eingestellten Größe
+            bytes = CoverImage.Prepare(await File.ReadAllBytesAsync(dlg.FileName), Settings.CoverSize);
+        }
+        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or ArgumentException or IOException or UnauthorizedAccessException)
         {
             Show(L.T("Das Bild lässt sich nicht lesen.", "The image cannot be read."), InfoBarSeverity.Error);
             return;
@@ -260,34 +308,27 @@ public sealed partial class MainViewModel
             Selected.Select(r => new Proposal(r, new TagEdit(), RemoveCover: true)).ToList(), L.T("Entfernen", "Remove"));
     }
 
-    /// <summary>Cover aus dem Cover Art Archive (über die MusicBrainz-Album-Kennung); ohne Kennung bei Deezer nach Album oder Titel.</summary>
+    /// <summary>Cover bei iTunes und Deezer suchen, je Album einmal (ohne Album je Titel).</summary>
     [RelayCommand]
     private async Task FetchCover()
     {
         if (Selected.Count == 0) return;
-        // Je Album einmal suchen: MusicBrainz-Kennung, sonst Albuminterpret + Album, ohne Album je Titel
-        static string Key(TrackInfo f) => f.ReleaseId.Length > 0 ? f.ReleaseId
-            : f.Album.Length > 0 ? (f.AlbumArtist.Length > 0 ? f.AlbumArtist : f.Artist) + "|" + f.Album : f.Path;
+        static string Key(TrackInfo f) => f.Album.Length > 0 ? (f.AlbumArtist.Length > 0 ? f.AlbumArtist : f.Artist) + "|" + f.Album : f.Path;
         Online = true;
         try
         {
             var images = new Dictionary<string, byte[]>();
             foreach (var g in Selected.GroupBy(r => Key(r.Info)))
-            {
-                var f = g.First().Info;
-                var img = f.ReleaseId.Length > 0 ? await CoverArt.FrontAsync(Web, f.ReleaseId, null, Settings.CoverSize) : null;
-                img ??= await Lookup.FindCoverAsync(Web, f, Settings.CoverSize);
-                if (img is not null) images[g.Key] = img;
-            }
+                if (await Lookup.FindCoverAsync(Web, g.First().Info, Settings.CoverSize) is { } img) images[g.Key] = img;
             if (images.Count == 0)
             {
-                Show(L.T("Kein Cover gefunden (Cover Art Archive, iTunes und Deezer). Album und Interpret prüfen oder ein Bild wählen.", "No cover found (Cover Art Archive, iTunes and Deezer). Check album and artist or choose an image."), InfoBarSeverity.Warning);
+                Show(L.T("Kein Cover gefunden (iTunes und Deezer). Album und Interpret prüfen, „Online suchen“ nehmen oder ein Bild wählen.", "No cover found (iTunes and Deezer). Check album and artist, use “Search online” or choose an image."), InfoBarSeverity.Warning);
                 return;
             }
             var groups = Selected.GroupBy(r => Key(r.Info)).Count();
             Online = false;
             await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),
-                L.T($"Cover Art Archive (MusicBrainz), iTunes oder Deezer · {images.Count} von {groups} Alben gefunden.", $"Cover Art Archive (MusicBrainz), iTunes or Deezer · {images.Count} of {groups} albums found."),
+                L.T($"iTunes oder Deezer · {images.Count} von {groups} Alben gefunden · als Standard-JPEG bis {Settings.CoverSize} px", $"iTunes or Deezer · {images.Count} of {groups} albums found · as standard JPEG up to {Settings.CoverSize} px"),
                 Selected.Where(r => images.ContainsKey(Key(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[Key(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
                 images.Count < groups ? L.T("Für die übrigen Alben gab es kein Bild; sie bleiben, wie sie sind.", "There was no image for the other albums; they stay as they are.") : null);
         }
@@ -301,107 +342,34 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>Suchfenster öffnen; mit dem gewählten Album und der Zuordnung weiter ins Prüffenster.</summary>
     [RelayCommand]
     private async Task FindAlbum()
     {
-        if (Selected.Count == 0) return;
+        if (Selected.Count == 0 || App.Demo is not null) return;
         var guess = Core.Online.AutoTag.Guess(Selected[0].Info);
         var artist = FAlbumArtist.Text.Length > 0 ? FAlbumArtist.Text : FArtist.Text.Length > 0 ? FArtist.Text : guess.Artist;
-        var album = FAlbum.Text;
         var title = FTitle.Text.Length > 0 ? FTitle.Text : guess.Title;
-        // Alle drei Quellen zugleich; was ausgelastet ist, fehlt nur in der Liste. Beste Treffer zuerst.
-        static List<ReleaseHit> Hits(List<OnlineTrack> tracks) => tracks.DistinctBy(t => t.AlbumId)
-            .Select(t => new ReleaseHit(t.AlbumId, t.Album, t.Artist, "", "", 0, Lookup.SourceOf(t.AlbumId), 0) { Cover = t.Cover }).ToList();
-        await SearchAsync(async ct =>
-        {
-            var parts = await Task.WhenAll(album.Length > 0
-                ? [OrNothing("MusicBrainz", new MusicBrainz(Web).SearchReleasesAsync(artist, album, Selected.Count, ct)),
-                   OrNothing("iTunes", new ITunes(Web).SearchAlbumsAsync(artist, album, ct)),
-                   OrNothing("Deezer", new Deezer(Web).SearchAlbumsAsync(artist, album, ct))]
-                : new[]
-                  {
-                      OrNothing("MusicBrainz", new MusicBrainz(Web).SearchRecordingsAsync(artist, title, ct)),
-                      OrNothing("iTunes", Task.Run(async () => Hits(await new ITunes(Web).SearchTracksAsync(artist, title, ct)), ct)),
-                      OrNothing("Deezer", Task.Run(async () => Hits(await new Deezer(Web).SearchTracksAsync(artist, title, ct)), ct)),
-                  });
-            var down = parts.Where(p => p.Down is not null).Select(p => p.Down!).ToList();
-            if (down.Count > 0)
-                Show(L.T($"Nicht erreichbar oder ausgelastet: {string.Join(", ", down)}. Gezeigt wird, was die anderen Quellen fanden.",
-                         $"Not reachable or busy: {string.Join(", ", down)}. Showing what the other sources found."), InfoBarSeverity.Warning);
-            return parts.SelectMany(p => p.Hits).OrderByDescending(h => h.Score).ToList();
-        });
-    }
+        var search = new SearchViewModel(Web, Selected, artist, FAlbum.Text, title);
+        var w = new SearchWindow(search) { Owner = System.Windows.Application.Current.MainWindow is { IsVisible: true } m ? m : null };
+        if (w.ShowDialog() != true || search.Release is not { } release) return;
 
-    /// <summary>Eine Quelle ausgelastet (503, 429) oder weg: ohne ihre Treffer weiter.</summary>
-    private static async Task<(List<ReleaseHit> Hits, string? Down)> OrNothing(string source, Task<List<ReleaseHit>> search)
-    {
-        try { return (await search, null); }
-        catch (HttpRequestException) { return ([], source); }
-    }
-
-    private async Task SearchAsync(Func<CancellationToken, Task<List<ReleaseHit>>> search)
-    {
-        Online = true;
-        Hits.Clear();
-        HitsText = L.T("Suche bei MusicBrainz, iTunes und Deezer …", "Searching MusicBrainz, iTunes and Deezer …");
-        try
+        var pairs = search.Rows.Where(r => r.Choice?.Track is not null).ToList();
+        byte[]? cover = null;
+        if (search.TakeCover)
         {
-            var hits = await search(CancellationToken.None);
-            foreach (var h in hits) Hits.Add(new HitRow(h));
-            SelectedHit = Hits.FirstOrDefault();
-            HitsText = hits.Count == 0 ? L.T("Nichts gefunden. Album und Interpret prüfen.", "Nothing found. Check album and artist.")
-                : L.T($"{hits.Count} Treffer. Passenden wählen, „Übernehmen“ zeigt vor dem Schreiben jede Änderung.", $"{hits.Count} matches. Pick the right one, “Apply” shows every change before writing.");
+            Online = true;
+            try { cover = await Lookup.CoverAsync(Web, release, Settings.CoverSize); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { }
+            finally { Online = false; }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
-        {
-            HitsText = "";
-            Show(L.T("Online-Suche nicht erreichbar: ", "Online lookup not reachable: ") + ex.Message, InfoBarSeverity.Error);
-        }
-        finally
-        {
-            Online = false;
-        }
-    }
-
-    /// <summary>Album übernehmen: Titel der Auswahl den Titeln des Albums zuordnen, Tags schreiben, auf Wunsch Cover dazu.</summary>
-    [RelayCommand]
-    private async Task ApplyHit()
-    {
-        if (SelectedHit is null || Selected.Count == 0) return;
-        Online = true;
-        try
-        {
-            var release = await Lookup.GetReleaseAsync(Web, SelectedHit.Hit.Id);
-            var match = AlbumMatch.Match(Selected.Select(r => r.Info).ToList(), release);
-            if (match.Count == 0)
-            {
-                Show(L.T("Keine Datei passt zu einem Titel dieses Albums.", "No file matches a track of this album."), InfoBarSeverity.Warning);
-                return;
-            }
-            byte[]? cover = null;
-            if (EmbedCover)
-            {
-                try { cover = await Lookup.CoverAsync(Web, release, Settings.CoverSize); }
-                catch (HttpRequestException) { }
-            }
-            var missing = Selected.Where(r => !match.ContainsKey(r.Info)).Select(r => r.FileName).ToList();
-            var source = release.Source;
-            var details = string.Join(" · ", new[] { source, release.Artist, release.Year > 0 ? release.Year.ToString() : "", L.T($"{release.Tracks.Count} Titel", $"{release.Tracks.Count} tracks") }.Where(x => x.Length > 0));
-            Online = false;
-            await ReviewAndWriteAsync(L.T($"„{release.Title}“ übernehmen", $"Apply “{release.Title}”"),
-                details + L.T($" · {match.Count} von {Selected.Count} Dateien zugeordnet", $" · {match.Count} of {Selected.Count} files matched")
-                + (EmbedCover ? cover is not null ? L.T(" · mit Cover", " · with cover") : L.T(" · kein Cover gefunden", " · no cover found") : ""),
-                Selected.Where(r => match.ContainsKey(r.Info)).Select(r => new Proposal(r, AlbumMatch.Edit(release, match[r.Info]), cover, Source: $"{source} · {L.T("Titel", "track")} {match[r.Info].Number}")).ToList(),
-                L.T("Übernehmen", "Apply"),
-                missing.Count > 0 ? L.T($"Ohne passenden Titel, bleiben unverändert: {string.Join(", ", missing.Take(4))}{(missing.Count > 4 ? " …" : "")}", $"No matching track, stay unchanged: {string.Join(", ", missing.Take(4))}{(missing.Count > 4 ? " …" : "")}") : null);
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
-        {
-            Show(L.T("Online-Suche nicht erreichbar: ", "Online lookup not reachable: ") + ex.Message, InfoBarSeverity.Error);
-        }
-        finally
-        {
-            Online = false;
-        }
+        var details = string.Join(" · ", new[] { release.Source, release.Artist, release.Year > 0 ? release.Year.ToString() : "", L.T($"{release.Tracks.Count} Titel", $"{release.Tracks.Count} tracks") }.Where(x => x.Length > 0))
+                      + L.T($" · {pairs.Count} von {Selected.Count} Dateien zugeordnet", $" · {pairs.Count} of {Selected.Count} files assigned")
+                      + (search.TakeCover ? cover is not null ? L.T(" · mit Cover", " · with cover") : L.T(" · kein Cover geladen", " · no cover loaded") : "");
+        var rest = search.Rows.Where(r => r.Choice?.Track is null).Select(r => r.FileName).ToList();
+        await ReviewAndWriteAsync(L.T($"„{release.Title}“ übernehmen", $"Apply “{release.Title}”"), details,
+            pairs.Select(r => new Proposal(r.Row, AlbumMatch.Edit(release, r.Choice!.Track!), cover, Source: $"{release.Source} · {L.T("Titel", "track")} {r.Choice!.Track!.Number}")).ToList(),
+            L.T("Übernehmen", "Apply"),
+            rest.Count > 0 ? L.T($"Nicht zugeordnet, bleiben unverändert: {string.Join(", ", rest.Take(4))}{(rest.Count > 4 ? " …" : "")}", $"Not assigned, stay unchanged: {string.Join(", ", rest.Take(4))}{(rest.Count > 4 ? " …" : "")}") : null);
     }
 }

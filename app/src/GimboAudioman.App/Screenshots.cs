@@ -28,7 +28,7 @@ public static class Screenshots
             vm.FfmpegRows.Add(new FfmpegRow(new Core.Media.FfmpegCandidate(@"C:\ffmpeg\bin", "7.1-essentials_build", false, true), false));
             vm.FfmpegUpdateText = L.T("Aktuell (eingebaut 8.0.1, neueste 8.0.1).", "Up to date (built-in 8.0.1, newest 8.0.1).");
             vm.UpdateText = L.T("Aktuell.", "Up to date.");
-            window.Height = 1000;   // etwas höher als der Standard, damit die MusicBrainz-Treffer mit aufs Bild passen
+            window.Height = 1000;   // etwas höher als der Standard, damit der Tag-Bereich ganz aufs Bild passt
             // Prüfen auf abgeschnittene Texte: GIMBO_SHOT_SIZE=1000x640 (kleinste Fenstergröße)
             if (Environment.GetEnvironmentVariable("GIMBO_SHOT_SIZE")?.Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh))
                 (window.Width, window.Height) = (ww, hh);
@@ -42,11 +42,10 @@ public static class Screenshots
                 await Settle();
                 if (FindChild<LibraryPage>(window) is { } lib) lib.Select(0, 5);
                 await Settle();
-                vm.Hits.Clear();
-                foreach (var h in demo.Hits) vm.Hits.Add(new HitRow(h));
-                vm.SelectedHit = vm.Hits[0];
-                vm.HitsText = L.T($"{demo.Hits.Count} Alben gefunden. Passendes wählen und übernehmen.", $"{demo.Hits.Count} albums found. Pick the right one and apply it.");
+                vm.FGenre.Text = "Indie Pop";   // zeigt ein geändertes Feld
                 await Save(window, folder, "bibliothek" + suffix);
+                await SaveSearch(window, folder, "suchen" + suffix);
+                vm.SetSelection([]);
 
                 // ohne Auswahl: Umbenennen und Konvertieren planen die ganze Bibliothek, das zeigt Änderungen und Übersprungenes
                 vm.SetSelection([]);
@@ -98,11 +97,29 @@ public static class Screenshots
         var cover = App.Demo!.CoverFor(vm.Tracks[8].Info);
         var props = vm.Tracks.Skip(8).Take(3).Select((r, i) => new Proposal(r, new Core.Audio.TagEdit
         {
-            AlbumArtist = "Sängerin B", Year = 2019, Track = (uint)i + 1, TrackCount = 11, Disc = 1, DiscCount = 1, Genre = "Pop", ReleaseId = "demo",
-        }, cover, Source: $"MusicBrainz · „Fenster“ · {L.T("Titel", "track")} {i + 1}")).ToList();
+            AlbumArtist = "Sängerin B", Year = 2019, Track = (uint)i + 1, TrackCount = 11, Disc = 1, DiscCount = 1, Genre = "Pop",
+        }, cover, Source: $"iTunes · „Fenster“ · {L.T("Titel", "track")} {i + 1}")).ToList();
         var w = new ReviewWindow(L.T("„Fenster“ übernehmen", "Apply “Fenster”"),
-            L.T("MusicBrainz · Sängerin B · 2019 · 11 Titel · 3 von 3 Dateien zugeordnet · mit Cover", "MusicBrainz · Sängerin B · 2019 · 11 tracks · 3 of 3 files matched · with cover"),
+            L.T("iTunes · Sängerin B · 2019 · 11 Titel · 3 von 3 Dateien zugeordnet · mit Cover", "iTunes · Sängerin B · 2019 · 11 tracks · 3 of 3 files assigned · with cover"),
             ReviewItem.From(props), L.T("Übernehmen", "Apply"))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000, ShowActivated = false, Owner = owner,
+        };
+        w.Show();
+        await Save(w, folder, name);
+        w.Close();
+    }
+
+    /// <summary>Suchfenster mit Demo-Treffern und dem ersten Album samt Zuordnung (ohne Netz).</summary>
+    private static async Task SaveSearch(Window owner, string folder, string name)
+    {
+        var vm = App.Vm;
+        var demo = App.Demo!;
+        var images = new Dictionary<string, ImageSource?> { ["a"] = MainViewModel.ToImage(demo.CoverFor(vm.Tracks[0].Info)), ["b"] = MainViewModel.ToImage(demo.CoverFor(vm.Tracks[8].Info)) };
+        var search = new SearchViewModel(null!, vm.Tracks.Take(5).ToList(), "Band A", "Album Eins", "") { Image = (url, _) => images.GetValueOrDefault(url) };
+        search.Remember(demo.Release);
+        search.ShowHits(demo.Hits, []);
+        var w = new SearchWindow(search, searchNow: false)
         {
             WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000, ShowActivated = false, Owner = owner,
         };

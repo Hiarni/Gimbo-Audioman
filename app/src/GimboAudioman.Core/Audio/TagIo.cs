@@ -32,6 +32,8 @@ public sealed record TrackInfo(string Path)
     public uint Disc { get; init; }
     public uint DiscCount { get; init; }
     public string Genre { get; init; } = "";
+    public string Composer { get; init; } = "";
+    public string Comment { get; init; } = "";
     public TimeSpan Duration { get; init; }
     /// <summary>kbit/s laut Datei (bei verlustfreien Formaten der Durchschnitt).</summary>
     public int Bitrate { get; init; }
@@ -39,8 +41,8 @@ public sealed record TrackInfo(string Path)
     public int BitsPerSample { get; init; }
     public Codec Codec { get; init; }
     public int Covers { get; init; }
-    public string ReleaseId { get; init; } = "";
-    public string RecordingId { get; init; } = "";
+    /// <summary>Dateigröße in Byte (0, wenn unbekannt).</summary>
+    public long Size { get; init; }
 
     public bool Lossless => Codecs.IsLossless(Codec);
 }
@@ -58,10 +60,8 @@ public sealed record TagEdit
     public uint? Disc { get; init; }
     public uint? DiscCount { get; init; }
     public string? Genre { get; init; }
-    public string? ReleaseId { get; init; }
-    public string? ReleaseGroupId { get; init; }
-    public string? RecordingId { get; init; }
-    public string? ArtistId { get; init; }
+    public string? Composer { get; init; }
+    public string? Comment { get; init; }
 
     public bool IsEmpty => this == new TagEdit();
 }
@@ -110,6 +110,13 @@ public static class Codecs
 /// <summary>Lesen und Schreiben von Tags und Covern mit TagLib# (nur der Tag-Bereich wird neu geschrieben, nicht der Ton).</summary>
 public static class TagIo
 {
+    // ID3v2.3 statt 2.4: 2.4 lesen viele Autoradios, ältere Player und der Windows-Explorer nicht.
+    static TagIo()
+    {
+        TagLib.Id3v2.Tag.DefaultVersion = 3;
+        TagLib.Id3v2.Tag.ForceDefaultVersion = true;
+    }
+
     public static TrackInfo Read(string path)
     {
         using var f = File.Create(path);
@@ -127,14 +134,15 @@ public static class TagIo
             Disc = t.Disc,
             DiscCount = t.DiscCount,
             Genre = t.JoinedGenres ?? "",
+            Composer = t.JoinedComposers ?? "",
+            Comment = t.Comment ?? "",
             Duration = p?.Duration ?? TimeSpan.Zero,
             Bitrate = p?.AudioBitrate ?? 0,
             SampleRate = p?.AudioSampleRate ?? 0,
             BitsPerSample = p?.BitsPerSample ?? 0,
             Codec = Codecs.Detect(path, p?.Description),
             Covers = t.Pictures?.Length ?? 0,
-            ReleaseId = t.MusicBrainzReleaseId ?? "",
-            RecordingId = t.MusicBrainzTrackId ?? "",
+            Size = f.Length,
         };
     }
 
@@ -168,22 +176,21 @@ public static class TagIo
         if (edit.Disc is { } d) t.Disc = d;
         if (edit.DiscCount is { } dc) t.DiscCount = dc;
         if (edit.Genre is { } g) t.Genres = Split(g);
-        // Kennungen nur setzen, nie leeren: TagLib stürzt bei null in Ogg- und MP4-Tags ab.
-        if (Has(edit.ReleaseId)) t.MusicBrainzReleaseId = edit.ReleaseId!.Trim();
-        if (Has(edit.ReleaseGroupId)) t.MusicBrainzReleaseGroupId = edit.ReleaseGroupId!.Trim();
-        if (Has(edit.RecordingId)) t.MusicBrainzTrackId = edit.RecordingId!.Trim();
-        if (Has(edit.ArtistId)) t.MusicBrainzArtistId = edit.ArtistId!.Trim();
+        if (edit.Composer is { } c) t.Composers = Split(c);
+        if (edit.Comment is { } cm) t.Comment = Null(cm);
         f.Save();
     }
 
-    /// <summary>Ersetzt alle Bilder durch ein Titelbild (Vorderseite).</summary>
+    /// <summary>Ersetzt alle Bilder durch genau ein Titelbild (Vorderseite, JPEG): so erkennt es jedes Gerät.</summary>
     public static void SetCover(string path, byte[] image)
     {
         using var f = Open(path);
-        var pic = new Picture(new ByteVector(image)) { Type = PictureType.FrontCover, Description = "Cover" };
-        f.Tag.Pictures = [pic];
+        f.Tag.Pictures = [Front(image)];
         f.Save();
     }
+
+    private static Picture Front(byte[] jpeg) =>
+        new(new ByteVector(jpeg)) { Type = PictureType.FrontCover, MimeType = "image/jpeg", Description = "" };
 
     public static void RemoveCovers(string path)
     {
@@ -208,16 +215,21 @@ public static class TagIo
         }
     }
 
-    /// <summary>Alle Tags samt Covern von einer Datei auf eine andere (nach dem Umwandeln).</summary>
-    public static void CopyAll(string from, string to)
+    /// <summary>
+    /// Alle Tags von einer Datei auf eine andere (nach dem Umwandeln). Vom Cover nur das Titelbild, geräte-sicher
+    /// aufbereitet (<see cref="CoverImage"/>), weil umgewandelte Dateien meist für ein bestimmtes Gerät sind.
+    /// </summary>
+    public static void CopyAll(string from, string to, int coverSize = CoverImage.SafeSize)
     {
         using var src = File.Create(from);
         using var dst = Open(to);
         var s = src.Tag;
         var d = dst.Tag;
         s.CopyTo(d, overwrite: true);
-        d.Pictures = s.Pictures;
-        // CopyTo lässt die MusicBrainz-Kennungen aus.
+        var pics = s.Pictures ?? [];
+        var front = pics.FirstOrDefault(p => p.Type == PictureType.FrontCover) ?? pics.FirstOrDefault();
+        d.Pictures = front?.Data?.Data is { Length: > 0 } img ? [Front(SafeCover(img, coverSize))] : [];
+        // CopyTo lässt die MusicBrainz-Kennungen anderer Programme aus: mitnehmen, damit beim Umwandeln nichts verloren geht.
         if (Has(s.MusicBrainzReleaseId)) d.MusicBrainzReleaseId = s.MusicBrainzReleaseId;
         if (Has(s.MusicBrainzReleaseGroupId)) d.MusicBrainzReleaseGroupId = s.MusicBrainzReleaseGroupId;
         if (Has(s.MusicBrainzTrackId)) d.MusicBrainzTrackId = s.MusicBrainzTrackId;
@@ -235,6 +247,13 @@ public static class TagIo
     }
 
     private static bool Has(string? s) => !string.IsNullOrWhiteSpace(s);
+
+    // Ein Bild, das sich nicht lesen lässt, unverändert mitnehmen statt es zu verlieren.
+    private static byte[] SafeCover(byte[] img, int size)
+    {
+        try { return CoverImage.Prepare(img, size); }
+        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or ArgumentException or InvalidOperationException) { return img; }
+    }
 
     private static string? Null(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 

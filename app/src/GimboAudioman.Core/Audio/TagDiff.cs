@@ -9,8 +9,7 @@ public sealed record FieldChange(string Field, string Old, string New);
 /// </summary>
 public static class TagDiff
 {
-    public const string Ids = "Ids";
-    public static readonly string[] Fields = ["Title", "Artist", "AlbumArtist", "Album", "Year", "Track", "Disc", "Genre", Ids];
+    public static readonly string[] Fields = ["Title", "Artist", "AlbumArtist", "Album", "Year", "Track", "Disc", "Genre", "Composer", "Comment"];
 
     private static string Num(uint n, uint of) => n == 0 ? "" : of > 0 ? $"{n} / {of}" : n.ToString();
 
@@ -35,12 +34,12 @@ public static class TagDiff
         Pair("Track", f.Track, f.TrackCount, e.Track, e.TrackCount);
         Pair("Disc", f.Disc, f.DiscCount, e.Disc, e.DiscCount);
         Text("Genre", f.Genre, e.Genre);
-        if (e.ReleaseId is { Length: > 0 } rel && rel != f.ReleaseId || e.RecordingId is { Length: > 0 } rec && rec != f.RecordingId)
-            list.Add(new(Ids, f.ReleaseId.Length > 0 ? f.ReleaseId : "", e.ReleaseId ?? f.ReleaseId));
+        Text("Composer", f.Composer, e.Composer);
+        Text("Comment", f.Comment, e.Comment);
         return list;
     }
 
-    /// <summary>Nur die angehakten Felder schreiben; Spur- und CD-Anzahl gehen mit ihrer Nummer, die MusicBrainz-Kennungen gemeinsam.</summary>
+    /// <summary>Nur die angehakten Felder schreiben; Spur- und CD-Anzahl gehen mit ihrer Nummer.</summary>
     public static TagEdit Keep(TagEdit e, IReadOnlyCollection<string> fields)
     {
         bool K(string f) => fields.Contains(f);
@@ -56,10 +55,8 @@ public static class TagDiff
             Disc = K("Disc") ? e.Disc : null,
             DiscCount = K("Disc") ? e.DiscCount : null,
             Genre = K("Genre") ? e.Genre : null,
-            ReleaseId = K(Ids) ? e.ReleaseId : null,
-            ReleaseGroupId = K(Ids) ? e.ReleaseGroupId : null,
-            RecordingId = K(Ids) ? e.RecordingId : null,
-            ArtistId = K(Ids) ? e.ArtistId : null,
+            Composer = K("Composer") ? e.Composer : null,
+            Comment = K("Comment") ? e.Comment : null,
         };
     }
 }

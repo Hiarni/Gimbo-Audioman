@@ -11,16 +11,16 @@ public sealed class TagDiffTests
     [Fact]
     public void Only_real_changes_are_listed()
     {
-        var edit = new TagEdit { Title = "Sonnentanz", Artist = "Klangkarussell", Album = "Netzwerk", Track = 1, TrackCount = 12, Year = 2012, Genre = "", ReleaseId = "r1" };
+        var edit = new TagEdit { Title = "Sonnentanz", Artist = "Klangkarussell", Album = "Netzwerk", Track = 1, TrackCount = 12, Year = 2012, Genre = "", Composer = "K" };
         var c = TagDiff.Changes(File, edit);
-        Assert.Equal(["Album", "Track", TagDiff.Ids], c.Select(x => x.Field));
+        Assert.Equal(["Album", "Track", "Composer"], c.Select(x => x.Field));
         Assert.Equal(("1", "1 / 12"), (c[1].Old, c[1].New));
     }
 
     [Fact]
     public void Keep_drops_unticked_fields_and_counts_go_with_their_number()
     {
-        var edit = new TagEdit { Title = "T", Album = "A", Track = 3, TrackCount = 9, ReleaseId = "r", RecordingId = "rec" };
+        var edit = new TagEdit { Title = "T", Album = "A", Track = 3, TrackCount = 9, Comment = "c" };
         var kept = TagDiff.Keep(edit, ["Album", "Track"]);
         Assert.Equal(new TagEdit { Album = "A", Track = 3, TrackCount = 9 }, kept);
         Assert.True(TagDiff.Keep(edit, []).IsEmpty);

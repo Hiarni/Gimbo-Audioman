@@ -96,14 +96,3 @@ public sealed partial class ConvertRow(ConvertPlan plan, TrackRow track) : Obser
         _ => "Neutral",
     };
 }
-
-public sealed record HitRow(Core.Online.ReleaseHit Hit)
-{
-    public string Title => Hit.Title;
-    public string Details => string.Join(" · ", new[] { Hit.Artist, Hit.Year, Hit.Country, Hit.Tracks > 0 ? L.T($"{Hit.Tracks} Titel", $"{Hit.Tracks} tracks") : "", Hit.Format is "Deezer" or "iTunes" ? "" : Hit.Format }
-        .Where(s => !string.IsNullOrEmpty(s)));
-
-    /// <summary>Quelle und wie gut der Treffer zur Suche passt.</summary>
-    public string Source => Hit.Source + (Hit.Score > 0 ? $" · {Hit.Score} %" : "");
-    public string SourceTone => Hit.Score >= 90 ? "Ok" : Hit.Score >= 70 ? "Info" : "Neutral";
-}

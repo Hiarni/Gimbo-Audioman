@@ -11,10 +11,17 @@ public partial class LibraryPage : Page
         InitializeComponent();
         DataContext = App.Vm;
         // Auswahl beim Zurückkommen wiederherstellen (die Seite wird bei jedem Besuch neu gebaut).
+        PaneColumn.Width = new GridLength(App.Vm.Settings.TagPaneWidth);
         Loaded += (_, _) =>
         {
             foreach (var r in App.Vm.Selected) List.SelectedItems.Add(r);
         };
+    }
+
+    private void OnPaneResized(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        App.Vm.Settings.TagPaneWidth = Math.Round(PaneColumn.ActualWidth);
+        App.Vm.SaveSettings();
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)

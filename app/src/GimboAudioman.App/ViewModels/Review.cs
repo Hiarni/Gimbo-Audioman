@@ -5,7 +5,7 @@ using GimboAudioman.Core.Util;
 
 namespace GimboAudioman.App.ViewModels;
 
-/// <summary>Ein Vorschlag für eine Datei: neue Tags, neues Cover oder Cover entfernen, mit Herkunft (z. B. „MusicBrainz · Album Eins“).</summary>
+/// <summary>Ein Vorschlag für eine Datei: neue Tags, neues Cover oder Cover entfernen, mit Herkunft (z. B. „iTunes · Album Eins“).</summary>
 public sealed record Proposal(TrackRow Row, TagEdit Edit, byte[]? Cover = null, bool RemoveCover = false, string Source = "");
 
 /// <summary>Was nach dem Prüfen geschrieben wird.</summary>
@@ -37,7 +37,8 @@ public sealed partial class ReviewItem(Proposal p, string field, string label, s
         "Track" => L.T("Nr", "No"),
         "Disc" => "CD",
         "Genre" => "Genre",
-        TagDiff.Ids => L.T("MusicBrainz-Kennung", "MusicBrainz ID"),
+        "Composer" => L.T("Komponist", "Composer"),
+        "Comment" => L.T("Kommentar", "Comment"),
         _ => "Cover",
     };
 
@@ -49,7 +50,7 @@ public sealed partial class ReviewItem(Proposal p, string field, string label, s
         foreach (var p in proposals)
         {
             foreach (var c in TagDiff.Changes(p.Row.Info, p.Edit))
-                list.Add(new ReviewItem(p, c.Field, LabelOf(c.Field), c.Old, c.Field == TagDiff.Ids ? L.T("von MusicBrainz", "from MusicBrainz") : c.New));
+                list.Add(new ReviewItem(p, c.Field, LabelOf(c.Field), c.Old, c.New));
             var had = p.Row.Info.Covers > 0 ? L.T("vorhanden", "present") : "";
             if (p.Cover is { } bytes)
             {

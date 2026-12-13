@@ -176,7 +176,7 @@ public static class Converter
                 return new(false, before, 0, LastLine(r.StdErr));
             try
             {
-                TagIo.CopyAll(plan.Source.Path, temp);
+                TagIo.CopyAll(plan.Source.Path, temp, s.CoverSize);
             }
             catch (Exception ex) when (ex is TagLib.CorruptFileException or TagLib.UnsupportedFormatException or IOException)
             {

@@ -33,7 +33,8 @@ public sealed partial class MainViewModel
          new("320 kbit/s", 320), new("256 kbit/s", 256), new("192 kbit/s", 192)];
 
     public static List<Choice> CoverChoices { get; } =
-        [new("500 × 500", 500), new("1200 × 1200", 1200), new(L.T("Original (kann sehr groß sein)", "Original (can be very large)"), 0)];
+        [new(L.T("500 × 500 (sehr alte Geräte)", "500 × 500 (very old devices)"), 500), new(L.T("600 × 600 (jedes Gerät, empfohlen)", "600 × 600 (every device, recommended)"), 600),
+         new(L.T("1000 × 1000 (neuere Geräte)", "1000 × 1000 (newer devices)"), 1000), new(L.T("1200 × 1200 (Handy, PC, Fernseher)", "1200 × 1200 (phone, PC, TV)"), 1200)];
 
     public static List<Choice> ParallelChoices { get; } = Enumerable.Range(1, Math.Min(16, Environment.ProcessorCount)).Select(i => new Choice(i.ToString(), i)).ToList();
 

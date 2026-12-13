@@ -7,9 +7,9 @@ namespace GimboAudioman.Core.Online;
 public sealed record OnlineTrack(string Id, string Title, string Artist, string AlbumId, string Album, string Cover);
 
 /// <summary>
-/// Deezer als zweite Quelle (frei, ohne Konto und Schlüssel): kennt viele Singles, Sampler und neuere Titel, die MusicBrainz
-/// noch fehlen. Grenze des Dienstes: 50 Anfragen in 5 Sekunden. https://developers.deezer.com/api
-/// Kennungen bekommen „dz:“ davor, damit sie nie als MusicBrainz-Kennung in die Datei geraten.
+/// Deezer (frei, ohne Konto und Schlüssel): kennt viele Singles, Sampler und neuere Titel.
+/// Grenze des Dienstes: 50 Anfragen in 5 Sekunden. https://developers.deezer.com/api
+/// Kennungen bekommen „dz:“ davor, damit die Quelle an ihnen erkennbar ist.
 /// </summary>
 public sealed class Deezer(HttpClient http)
 {
@@ -79,7 +79,7 @@ public sealed class Deezer(HttpClient http)
             }).ToList()
             : [];
 
-    /// <summary>Alben; die Bewertung (0 bis 100) ist die Ähnlichkeit zu Album und Interpret der Suche, wie die Bewertung von MusicBrainz.</summary>
+    /// <summary>Alben; die Bewertung (0 bis 100) ist die Ähnlichkeit zu Album und Interpret der Suche.</summary>
     public async Task<List<ReleaseHit>> SearchAlbumsAsync(string artist, string album, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(album)) return [];
@@ -122,7 +122,7 @@ public sealed class Deezer(HttpClient http)
             }
         }
         var genre = Obj(a, "genres") is { ValueKind: JsonValueKind.Object } g && g.TryGetProperty("data", out var gd) && gd.GetArrayLength() > 0 ? Str(gd[0], "name") : "";
-        return new Release(Prefix + Long(a, "id"), Str(a, "title"), Str(Obj(a, "artist"), "name"), "", Str(a, "release_date"), "", genre,
+        return new Release(Prefix + Long(a, "id"), Str(a, "title"), Str(Obj(a, "artist"), "name"), Str(a, "release_date"), genre,
             list, Math.Max(1, list.Select(t => t.Disc).DefaultIfEmpty(1).Max())) { Cover = Str(a, "cover_xl") };
     }
 

@@ -22,7 +22,7 @@ public static class Match
 /// <summary>
 /// Automatisch taggen: übernimmt nur eindeutige Treffer, sonst bleibt alles für die Suche von Hand.
 /// Ein Album = Dateien im selben Ordner mit demselben Album-Tag; Titel ohne Album-Tag werden einzeln gesucht.
-/// Erst MusicBrainz, dann iTunes, dann Deezer (alle kostenlos, ohne Konto).
+/// Erst iTunes, dann Deezer (beide kostenlos, ohne Konto).
 /// </summary>
 public static partial class AutoTag
 {
@@ -34,10 +34,6 @@ public static partial class AutoTag
             .GroupBy(f => (Path.GetDirectoryName(f.Path) ?? "").ToLowerInvariant() + "|" + f.Album.Trim().ToLowerInvariant())
             .Select(g => g.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList())
             .ToList();
-
-    /// <summary>Hat das Album schon Tags aus MusicBrainz (alle Dateien mit derselben Album-Kennung)?</summary>
-    public static bool Tagged(IReadOnlyList<TrackInfo> album) =>
-        album[0].ReleaseId.Length > 0 && album.All(f => f.ReleaseId == album[0].ReleaseId);
 
     /// <summary>Nichts mehr zu tun: alle wichtigen Tags und ein Cover sind da.</summary>
     public static bool Complete(TrackInfo f) =>
@@ -65,14 +61,13 @@ public static partial class AutoTag
     [GeneratedRegex(@"^\d{1,3}\s*[-._)]?\s+")]
     private static partial Regex LeadingNumber();
 
-    /// <summary>Album suchen: erst MusicBrainz, dann iTunes, dann Deezer; nur ein eindeutiger Treffer mit passender Zuordnung zählt.</summary>
+    /// <summary>Album suchen: erst iTunes, dann Deezer; nur ein eindeutiger Treffer mit passender Zuordnung zählt.</summary>
     public static async Task<(Release Release, Dictionary<TrackInfo, ReleaseTrack> Match)?> FindAlbumAsync(HttpClient http, IReadOnlyList<TrackInfo> album, CancellationToken ct)
     {
         var artist = album[0].AlbumArtist.Length > 0 ? album[0].AlbumArtist : album[0].Artist;
         var name = album[0].Album;
         var sources = new Func<Task<List<ReleaseHit>>>[]
         {
-            () => new MusicBrainz(http).SearchReleasesAsync(artist, name, album.Count, ct),
             () => new ITunes(http).SearchAlbumsAsync(artist, name, ct),
             () => new Deezer(http).SearchAlbumsAsync(artist, name, ct),
         };
@@ -93,32 +88,12 @@ public static partial class AutoTag
         return null;
     }
 
-    /// <summary>Einzelnen Titel suchen: gleicher Titel und Interpret, bei MusicBrainz das erste passende Album, sonst iTunes, sonst Deezer.</summary>
+    /// <summary>Einzelnen Titel suchen: gleicher Titel und Interpret, erst bei iTunes, dann bei Deezer.</summary>
     public static async Task<(Release Release, ReleaseTrack Track)?> FindTrackAsync(HttpClient http, TrackInfo f, CancellationToken ct)
     {
         var (artist, title) = Guess(f);
         if (title.Length == 0 || artist.Length == 0) return null;
         bool Fits(string a, string t) => Match.Same(title, t) >= 0.85 && Match.Same(artist, a) >= 0.7;
-
-        // MusicBrainz: Aufnahmen mit hoher Bewertung; ein Album des Interpreten selbst vor Samplern.
-        try
-        {
-            var mbHits = (await new MusicBrainz(http).SearchRecordingsAsync(artist, title, ct).ConfigureAwait(false))
-                .Where(h => h.Score >= MinScore)
-                .OrderByDescending(h => Match.Same(artist, h.Artist))
-                .ThenBy(h => h.Date.Length == 0)
-                .ThenBy(h => h.Date, StringComparer.Ordinal)
-                .ToList();
-            if (mbHits.Count > 0)
-            {
-                var release = await new MusicBrainz(http).GetReleaseAsync(mbHits[0].Id, ct).ConfigureAwait(false);
-                if (release.Tracks.FirstOrDefault(t => Fits(t.Artist, t.Title)) is { } track) return (release, track);
-            }
-        }
-        catch (HttpRequestException)
-        {
-            // MusicBrainz ausgelastet oder nicht erreichbar: weiter mit iTunes und Deezer
-        }
 
         var others = new Func<Task<List<OnlineTrack>>>[] { () => new ITunes(http).SearchTracksAsync(artist, title, ct), () => new Deezer(http).SearchTracksAsync(artist, title, ct) };
         for (var i = 0; i < others.Length; i++)
@@ -127,7 +102,7 @@ public static partial class AutoTag
             {
                 if ((await others[i]().ConfigureAwait(false)).FirstOrDefault(t => Fits(t.Artist, t.Title) && t.AlbumId.Length > 3) is not { } hit) continue;
                 var release = await Lookup.GetReleaseAsync(http, hit.AlbumId, ct).ConfigureAwait(false);
-                if (release.Tracks.FirstOrDefault(t => t.RecordingId == hit.Id) is { } track) return (release, track);
+                if (release.Tracks.FirstOrDefault(t => t.Id == hit.Id) is { } track) return (release, track);
             }
             catch (HttpRequestException) when (i < others.Length - 1)
             {
@@ -149,35 +124,39 @@ public static partial class AutoTag
 /// <summary>Alben und Cover aus allen Quellen.</summary>
 public static class Lookup
 {
-    /// <summary>Quelle einer Kennung an ihrer Vorsilbe; MusicBrainz-Kennungen haben keine.</summary>
-    public static string SourceOf(string id) =>
-        id.StartsWith(Deezer.Prefix, StringComparison.Ordinal) ? "Deezer" : id.StartsWith(ITunes.Prefix, StringComparison.Ordinal) ? "iTunes" : "MusicBrainz";
-
-    public static Task<Release> GetReleaseAsync(HttpClient http, string id, CancellationToken ct = default) => SourceOf(id) switch
+    public static HttpClient CreateClient(string version)
     {
-        "Deezer" => new Deezer(http).GetAlbumAsync(id, ct),
-        "iTunes" => new ITunes(http).GetAlbumAsync(id, ct),
-        _ => new MusicBrainz(http).GetReleaseAsync(id, ct),
-    };
+        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        h.DefaultRequestHeaders.UserAgent.ParseAdd($"GimboAudioman/{version} ( https://github.com/Hiarni/Gimbo-Audioman )");
+        h.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        return h;
+    }
 
-    /// <summary>Titelbild zum Album: bei Deezer und iTunes die mitgelieferte Adresse, sonst das Cover Art Archive. null, wenn es keins gibt.</summary>
+    /// <summary>Quelle einer Kennung an ihrer Vorsilbe.</summary>
+    public static string SourceOf(string id) => id.StartsWith(Deezer.Prefix, StringComparison.Ordinal) ? "Deezer" : "iTunes";
+
+    public static Task<Release> GetReleaseAsync(HttpClient http, string id, CancellationToken ct = default) =>
+        SourceOf(id) == "Deezer" ? new Deezer(http).GetAlbumAsync(id, ct) : new ITunes(http).GetAlbumAsync(id, ct);
+
+    /// <summary>Titelbild zum Album in der gewünschten Größe; null, wenn es keins gibt.</summary>
     public static async Task<byte[]?> CoverAsync(HttpClient http, Release r, int size, CancellationToken ct = default) =>
-        r.Cover.Length > 0
-            ? await DownloadAsync(http, r.Cover, size, ct).ConfigureAwait(false)
-            : await CoverArt.FrontAsync(http, r.Id, r.ReleaseGroupId, size, ct).ConfigureAwait(false);
+        r.Cover.Length > 0 ? await DownloadAsync(http, r.Cover, size, ct).ConfigureAwait(false) : null;
 
-    /// <summary>Deezer- oder iTunes-Bild in der gewünschten Größe; gibt es die nicht, das Bild in 1000 × 1000.</summary>
+    /// <summary>Deezer- oder iTunes-Bild in der gewünschten Größe (sonst 1000 × 1000), geräte-sicher als Standard-JPEG.</summary>
     public static async Task<byte[]?> DownloadAsync(HttpClient http, string coverXl, int size, CancellationToken ct = default)
     {
         foreach (var url in new[] { Deezer.CoverUrl(coverXl, size), coverXl }.Distinct())
         {
             using var resp = await http.GetAsync(url, ct).ConfigureAwait(false);
-            if (resp.IsSuccessStatusCode) return await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) continue;
+            var bytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            try { return CoverImage.Prepare(bytes, size); }
+            catch (Exception ex) when (ex is NotSupportedException or FileFormatException or ArgumentException) { continue; }
         }
         return null;
     }
 
-    /// <summary>Cover für Dateien ohne MusicBrainz-Kennung: das Album (oder ohne Album den Titel) erst bei iTunes, dann bei Deezer suchen.</summary>
+    /// <summary>Cover suchen: das Album (oder ohne Album den Titel) erst bei iTunes, dann bei Deezer.</summary>
     public static async Task<byte[]?> FindCoverAsync(HttpClient http, TrackInfo f, int size, CancellationToken ct = default)
     {
         var artist = f.AlbumArtist.Length > 0 ? f.AlbumArtist : AutoTag.Guess(f).Artist;

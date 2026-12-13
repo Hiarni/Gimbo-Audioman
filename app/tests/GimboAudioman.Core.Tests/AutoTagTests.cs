@@ -5,11 +5,11 @@ namespace GimboAudioman.Core.Tests;
 
 public sealed class AutoTagTests
 {
-    private static TrackInfo F(string path, string album = "Album Eins", string title = "", uint nr = 0, string rel = "") =>
-        new(path) { Album = album, Title = title, Track = nr, ReleaseId = rel };
+    private static TrackInfo F(string path, string album = "Album Eins", string title = "", uint nr = 0) =>
+        new(path) { Album = album, Title = title, Track = nr };
 
     private static Release Rel(params string[] titles) =>
-        new("r1", "Album Eins", "Band A", "a1", "2021", "g1", "", titles.Select((t, i) => new ReleaseTrack(1, i + 1, t, "Band A", TimeSpan.Zero, "rec" + i)).ToList(), 1);
+        new("it:1", "Album Eins", "Band A", "2021", "", titles.Select((t, i) => new ReleaseTrack(1, i + 1, t, "Band A", TimeSpan.Zero, "rec" + i)).ToList(), 1);
 
     [Fact]
     public void AlbumsGroupByFolderAndAlbumAndSkipUntagged()
@@ -17,13 +17,6 @@ public sealed class AutoTagTests
         var albums = AutoTag.Albums([F(@"D:\A\1.flac"), F(@"D:\A\2.flac", "album eins"), F(@"D:\B\1.flac"), F(@"D:\C\x.wav", "")]);
         Assert.Equal(2, albums.Count);
         Assert.Equal(2, albums.Single(a => a[0].Path.StartsWith(@"D:\A")).Count);
-    }
-
-    [Fact]
-    public void TaggedOnlyWhenAllShareTheReleaseId()
-    {
-        Assert.True(AutoTag.Tagged([F("a", rel: "x"), F("b", rel: "x")]));
-        Assert.False(AutoTag.Tagged([F("a", rel: "x"), F("b")]));
     }
 
     [Fact]
@@ -80,7 +73,7 @@ public sealed class LookupTests
     [Fact]
     public void Fill_missing_keeps_existing_values()
     {
-        var r = new Release("dz:1", "Single", "Band", "", "2019-05-01", "", "Dance", [], 1);
+        var r = new Release("dz:1", "Single", "Band", "2019-05-01", "Dance", [], 1);
         var e = AutoTag.FillMissing(new TrackInfo("a") { Title = "Eigen", Artist = "" }, r, new ReleaseTrack(1, 1, "Fremd", "Band", TimeSpan.Zero, "dz:2"));
         Assert.Null(e.Title);
         Assert.Equal("Band", e.Artist);
@@ -89,7 +82,7 @@ public sealed class LookupTests
     }
 
     [Fact]
-    public void Deezer_album_parses_positions_discs_and_never_writes_musicbrainz_ids()
+    public void Deezer_album_parses_positions_and_discs()
     {
         using var album = System.Text.Json.JsonDocument.Parse("""
             {"id":302127,"title":"Discovery","release_date":"2001-03-07","cover_xl":"https://x/images/cover/ab/1000x1000-000000-80-0-0.jpg",
@@ -104,9 +97,7 @@ public sealed class LookupTests
         Assert.Equal(2001u, r.Year);
         Assert.Equal("Electro", r.Genre);
         Assert.Equal(2, r.Tracks[1].Number);
-        var edit = AlbumMatch.Edit(r, r.Tracks[0]);
-        Assert.Null(edit.ReleaseId);
-        Assert.Null(edit.RecordingId);
+        Assert.Equal(("One More Time", 2u), (AlbumMatch.Edit(r, r.Tracks[0]).Title, AlbumMatch.Edit(r, r.Tracks[0]).TrackCount));
         Assert.Equal("https://x/images/cover/ab/1200x1200-000000-80-0-0.jpg", Deezer.CoverUrl(r.Cover, 1200));
     }
 
@@ -122,19 +113,19 @@ public sealed class LookupTests
         Assert.Equal("dz:1", AutoTag.Pick(hits, "Discovery", 14)?.Id);
     }
 
-    /// <summary>Echte Abfrage bei MusicBrainz und Deezer; nur mit GIMBO_NET_TESTS=1 (nicht in der CI).</summary>
+    /// <summary>Echte Abfrage bei iTunes und Deezer; nur mit GIMBO_NET_TESTS=1 (nicht in der CI).</summary>
     [SkippableFact]
     public async Task Live_lookup_finds_a_well_known_single()
     {
         Skip.IfNot(Environment.GetEnvironmentVariable("GIMBO_NET_TESTS") == "1");
-        using var http = MusicBrainz.CreateClient("test");
+        using var http = Lookup.CreateClient("test");
         var hit = await AutoTag.FindTrackAsync(http, new TrackInfo(@"C:\m\Daft Punk - One More Time.mp3"), CancellationToken.None);
         Assert.NotNull(hit);
         Assert.Equal(1, Match.Same("One More Time", hit.Value.Track.Title));
         var dz = await new Deezer(http).SearchTracksAsync("Daft Punk", "One More Time");
         Assert.NotEmpty(dz);
         var album = await new Deezer(http).GetAlbumAsync(dz[0].AlbumId);
-        Assert.Contains(album.Tracks, t => t.RecordingId == dz[0].Id && t.Number > 0);
+        Assert.Contains(album.Tracks, t => t.Id == dz[0].Id && t.Number > 0);
         Assert.NotNull(await Lookup.DownloadAsync(http, album.Cover, 500));
         // Deezers Feldsuche (artist:"…") findet zeitweise nichts: die freie Suche muss einspringen
         var albums = await new Deezer(http).SearchAlbumsAsync("Klangkarussell", "Netzwerk");
@@ -159,8 +150,8 @@ public sealed class LookupTests
             """);
         var r = ITunes.ParseAlbum(doc.RootElement);
         Assert.Equal(("it:5", "Netzwerk", 2014u, "Dance", "https://x/a/1000x1000bb.jpg"), (r.Id, r.Title, r.Year, r.Genre, r.Cover));
-        Assert.Equal(["it:8", "it:9"], r.Tracks.Select(t => t.RecordingId));
-        Assert.False(r.FromMusicBrainz);
+        Assert.Equal(["it:8", "it:9"], r.Tracks.Select(t => t.Id));
+        Assert.Equal("iTunes", r.Source);
         Assert.Equal("https://x/a/1200x1200bb.jpg", Deezer.CoverUrl(r.Cover, 1200));
     }
 }

@@ -75,8 +75,9 @@ public sealed class AppSettings
     /// <summary>Aus: nur Dateinamen ändern, jede Datei bleibt in ihrem Ordner. An: Ordner nach dem Muster anlegen.</summary>
     public bool RenameFolders { get; set; }
 
-    /// <summary>Größe des Covers aus dem Cover Art Archive: 500, 1200 oder 0 (Original).</summary>
-    public int CoverSize { get; set; } = 1200;
+    /// <summary>Höchstgröße eingebetteter Cover in Pixeln (<see cref="Audio.CoverImage.Sizes"/>). Neuer Name, damit die alte Vorgabe 1200 nicht übernommen wird.</summary>
+    [System.Text.Json.Serialization.JsonPropertyName("CoverPixels")]
+    public int CoverSize { get; set; } = Audio.CoverImage.SafeSize;
 
     public string LastFolder { get; set; } = "";
     /// <summary>Beim Start wieder laden, was zuletzt in Bibliothek, Umbenennen und Konvertieren gewählt war; aus, bis man es einschaltet.
@@ -86,6 +87,8 @@ public sealed class AppSettings
     public List<string> RenamePaths { get; set; } = [];
     public List<string> ConvertPaths { get; set; } = [];
     public bool SidebarOpen { get; set; }
+    /// <summary>Breite des Tag-Bereichs in der Bibliothek (mit der Trennlinie verstellbar).</summary>
+    public double TagPaneWidth { get; set; } = 440;
 
     /// <summary>Welches ffmpeg: automatisch (neueste vollständige), immer das eingebaute oder ein eigener Ordner.</summary>
     public Media.FfmpegMode FfmpegMode { get; set; }
@@ -102,7 +105,8 @@ public sealed class AppSettings
         if (Mp3Kbps is not (0 or 128 or 160 or 192 or 256 or 320)) Mp3Kbps = 0;
         Mp3Vbr = Math.Clamp(Mp3Vbr, 0, 9);
         Parallel = Math.Clamp(Parallel, 1, 16);
-        if (CoverSize is not (0 or 250 or 500 or 1200)) CoverSize = 1200;
+        TagPaneWidth = double.IsFinite(TagPaneWidth) ? Math.Clamp(TagPaneWidth, 380, 760) : 440;
+        if (!Audio.CoverImage.Sizes.Contains(CoverSize)) CoverSize = Audio.CoverImage.SafeSize;
         if (string.IsNullOrWhiteSpace(RenamePattern) || RenamePattern == Renamer.OldDefaultPattern) RenamePattern = Renamer.DefaultPattern;
         if (!Enum.IsDefined(Target)) Target = ConvertTarget.Opus;
         if (!Enum.IsDefined(OutputMode)) OutputMode = OutputMode.SubFolder;

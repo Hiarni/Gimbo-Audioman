@@ -5,10 +5,30 @@
     xmlns:b="clr-namespace:GimboAudioman.App.Behaviors"
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:GimboAudioman.App.ViewModels"
     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     ScrollViewer.CanContentScroll="False"
     AllowDrop="True"
     Drop="OnDrop">
+    <Page.Resources>
+        <!-- Ein Tag-Feld: Beschriftung (geändert: Akzentfarbe und Punkt) und Eingabe; ‹mehrere› bei verschiedenen Werten -->
+        <DataTemplate x:Key="FieldEditor" DataType="{x:Type vm:TagField}">
+            <StackPanel>
+                <DockPanel>
+                    <Ellipse x:Name="Dot" Width="6" Height="6" Margin="6,5,0,0" VerticalAlignment="Center" DockPanel.Dock="Left" Fill="{DynamicResource Ui.Accent}" Visibility="Collapsed" />
+                    <TextBlock x:Name="Label" Style="{StaticResource FieldLabel}" Text="{Binding Label}" />
+                </DockPanel>
+                <ui:TextBox AutomationProperties.Name="{Binding Label}" PlaceholderText="{Binding Placeholder}" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Changed}" Value="True">
+                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ui.Accent}" />
+                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Page.Resources>
     <Grid Margin="24,16,24,20" MaxWidth="{StaticResource PageWide}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -30,7 +50,7 @@
             <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0" Style="{StaticResource Muted}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Summary}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
                 <ui:TextBox Width="220" Margin="0,0,8,0" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:T 'Suchen: Titel, Album …', 'Search: title, album …'}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
-                <ui:Button Margin="0,0,6,0" Command="{Binding AutoTagCommand}" Content="{l:T 'Automatisch taggen', 'Tag automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Die markierten Titel (ohne Markierung alle) bei MusicBrainz, iTunes und Deezer suchen und eindeutige Treffer samt Cover übernehmen; vollständige Dateien bleiben unberührt', 'Look up the marked tracks (without marks all) on MusicBrainz, iTunes and Deezer and apply clear matches with covers; complete files are left alone'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
+                <ui:Button Margin="0,0,6,0" Command="{Binding AutoTagCommand}" Content="{l:T 'Automatisch taggen', 'Tag automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Die markierten Titel (ohne Markierung alle) bei iTunes und Deezer suchen und eindeutige Treffer samt Cover übernehmen; vollständige Dateien bleiben unberührt', 'Look up the marked tracks (without marks all) on iTunes and Deezer and apply clear matches with covers; complete files are left alone'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding AutoRunning, Converter={StaticResource Vis}}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding OpenFolderCommand}" Content="{l:T 'Ordner öffnen', 'Open folder'}" Icon="{ui:SymbolIcon FolderOpen24}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding AddFilesCommand}" Content="{l:T 'Dateien', 'Files'}" Icon="{ui:SymbolIcon DocumentAdd24}" ToolTip="{l:T 'Einzelne Dateien hinzufügen', 'Add single files'}" />
@@ -53,9 +73,9 @@
 
         <Grid Grid.Row="2" Visibility="{Binding HasTracks, Converter={StaticResource Vis}}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" MinWidth="300" />
                 <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="350" />
+                <ColumnDefinition x:Name="PaneColumn" Width="440" MinWidth="380" MaxWidth="760" />
             </Grid.ColumnDefinitions>
 
             <!-- Titelliste -->
@@ -86,7 +106,7 @@
                                     </DataTemplate>
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="250" Header="{l:T 'Titel', 'Title'}">
+                            <ui:GridViewColumn Width="210" Header="{l:T 'Titel', 'Title'}">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock x:Name="T" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
@@ -99,14 +119,14 @@
                                     </DataTemplate>
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="170" Header="{l:T 'Interpret', 'Artist'}">
+                            <ui:GridViewColumn Width="140" Header="{l:T 'Interpret', 'Artist'}">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Artist}" TextTrimming="CharacterEllipsis" />
                                     </DataTemplate>
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="176" Header="Album">
+                            <ui:GridViewColumn Width="150" Header="Album">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Album}" TextTrimming="CharacterEllipsis" />
@@ -114,8 +134,8 @@
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
                             <ui:GridViewColumn Width="44" DisplayMemberBinding="{Binding Nr}" Header="{l:T 'Nr', 'No'}" />
-                            <ui:GridViewColumn Width="66" DisplayMemberBinding="{Binding Format}" Header="Format" />
-                            <ui:GridViewColumn Width="120" Header="{l:T 'Qualität', 'Quality'}">
+                            <ui:GridViewColumn Width="62" DisplayMemberBinding="{Binding Format}" Header="Format" />
+                            <ui:GridViewColumn Width="110" Header="{l:T 'Qualität', 'Quality'}">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource Chip}" Tag="{Binding QualityTone}">
@@ -129,7 +149,18 @@
                 </ui:ListView>
             </Border>
 
-            <!-- Tags, Cover, MusicBrainz -->
+            <!-- Trennlinie: Tag-Bereich breiter oder schmaler ziehen (wird gemerkt) -->
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="SizeWE" DragCompleted="OnPaneResized" Focusable="False" ResizeBehavior="PreviousAndNext" ToolTip="{l:T 'Ziehen: Tag-Bereich breiter oder schmaler', 'Drag: make the tag pane wider or narrower'}">
+                <GridSplitter.Template>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Border Background="Transparent">
+                            <Border Width="4" Height="48" VerticalAlignment="Center" Background="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="2" />
+                        </Border>
+                    </ControlTemplate>
+                </GridSplitter.Template>
+            </GridSplitter>
+
+            <!-- Tags und Cover -->
             <ScrollViewer Grid.Column="2" b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <Border Padding="16" Style="{StaticResource Card}" Visibility="{Binding HasSelection, Converter={StaticResource NotVis}}">
@@ -141,106 +172,90 @@
                     </Border>
 
                     <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource Vis}}">
+                        <!-- Auswahl: Cover, Datei, Format -->
                         <Border Padding="16" Style="{StaticResource Card}">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="104" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border Width="104" Height="104" Background="{DynamicResource Ui.Accent.Fill}" CornerRadius="6">
-                                        <Grid>
-                                            <ui:SymbolIcon FontSize="32" Foreground="{DynamicResource Ui.Accent}" Symbol="MusicNote224" />
-                                            <Border CornerRadius="6" Visibility="{Binding Cover, Converter={StaticResource Vis}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
-                                                <Border.Background>
-                                                    <ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" />
-                                                </Border.Background>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding SelectionText}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Margin="0,2,0,8" Style="{StaticResource Faint}" Text="{Binding CoverInfo}" />
-                                        <WrapPanel>
-                                            <ui:Button Margin="0,0,4,4" Padding="8,4" Command="{Binding FetchCoverCommand}" Content="{l:T 'Cover holen', 'Fetch cover'}" ToolTip="{l:T 'Titelbild suchen: Cover Art Archive (MusicBrainz), sonst Deezer. Vor dem Einbetten siehst du das Bild.', 'Search a front cover: Cover Art Archive (MusicBrainz), otherwise Deezer. You see the image before it is embedded.'}" />
-                                            <ui:Button Margin="0,0,4,4" Padding="8,4" Command="{Binding PickCoverCommand}" Content="{l:T 'Bild …', 'Image …'}" ToolTip="{l:T 'Eigenes Bild einbetten (JPG, PNG)', 'Embed your own image (JPG, PNG)'}" />
-                                            <ui:Button Margin="0,0,4,4" Padding="8,4" Command="{Binding RemoveCoverCommand}" Icon="{ui:SymbolIcon Delete24}" ToolTip="{l:T 'Cover entfernen', 'Remove cover'}" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="132" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="132" Height="132" VerticalAlignment="Top" Background="{DynamicResource Ui.Accent.Fill}" CornerRadius="6">
+                                    <Grid>
+                                        <ui:SymbolIcon FontSize="36" Foreground="{DynamicResource Ui.Accent}" Symbol="MusicNote224" />
+                                        <Border CornerRadius="6" Visibility="{Binding Cover, Converter={StaticResource Vis}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+                                            <Border.Background>
+                                                <ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" />
+                                            </Border.Background>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding SelectionText}" TextWrapping="Wrap" MaxHeight="42" TextTrimming="CharacterEllipsis" ToolTip="{Binding SelectionText}" />
+                                    <TextBlock Margin="0,4,0,0" Style="{StaticResource Muted}" FontSize="12" Text="{Binding FileInfoText}" />
+                                    <TextBlock Margin="0,2,0,10" Style="{StaticResource Faint}" Text="{Binding CoverInfo}" />
+                                    <WrapPanel>
+                                        <ui:Button Margin="0,0,6,6" Appearance="Primary" Command="{Binding FindAlbumCommand}" Content="{l:T 'Online suchen …', 'Search online …'}" Icon="{ui:SymbolIcon Search24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Album oder Titel bei iTunes und Deezer suchen (kostenlos, ohne Konto): Treffer mit Cover und Titelliste, du ordnest zu und siehst vor dem Schreiben jede Änderung', 'Search an album or title on iTunes and Deezer (free, no account): matches with cover and track list, you assign and see every change before writing'}" />
+                                        <ui:Button Margin="0,0,6,6" Command="{Binding FetchCoverCommand}" Content="{l:T 'Cover holen', 'Fetch cover'}" Icon="{ui:SymbolIcon ImageSearch24}" ToolTip="{l:T 'Titelbild bei iTunes und Deezer suchen; vor dem Einbetten siehst du das Bild', 'Search a front cover on iTunes and Deezer; you see the image before it is embedded'}" />
+                                        <ui:Button Margin="0,0,6,6" Command="{Binding PickCoverCommand}" Content="{l:T 'Bild …', 'Image …'}" Icon="{ui:SymbolIcon ImageAdd24}" ToolTip="{l:T 'Eigenes Bild einbetten (JPG, PNG); wird als Standard-JPEG gespeichert', 'Embed your own image (JPG, PNG); saved as standard JPEG'}" />
+                                        <ui:Button Margin="0,0,6,6" Command="{Binding RemoveCoverCommand}" Icon="{ui:SymbolIcon Delete24}" ToolTip="{l:T 'Cover entfernen', 'Remove cover'}" AutomationProperties.Name="{l:T 'Cover entfernen', 'Remove cover'}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'Titel', 'Title'}" />
-                                <ui:TextBox PlaceholderText="{Binding FTitle.Placeholder}" Text="{Binding FTitle.Text, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'Interpret', 'Artist'}" />
-                                <ui:TextBox PlaceholderText="{Binding FArtist.Placeholder}" Text="{Binding FArtist.Text, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'Albuminterpret', 'Album artist'}" />
-                                <ui:TextBox PlaceholderText="{Binding FAlbumArtist.Placeholder}" Text="{Binding FAlbumArtist.Text, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Album" />
-                                <ui:TextBox PlaceholderText="{Binding FAlbum.Placeholder}" Text="{Binding FAlbum.Text, UpdateSourceTrigger=PropertyChanged}" />
+                        <!-- Tags: zwei Spalten, geänderte Felder in Akzentfarbe mit Punkt -->
+                        <Border Margin="0,12,0,0" Padding="16,12,16,16" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,2">
+                                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Right" Style="{StaticResource Faint}" Text="{Binding ChangedText}" />
+                                    <TextBlock Margin="0" Style="{StaticResource SectionTitle}" Text="Tags" />
+                                </DockPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="8" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="12" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'Jahr', 'Year'}" />
-                                        <ui:TextBox PlaceholderText="{Binding FYear.Placeholder}" Text="{Binding FYear.Text, UpdateSourceTrigger=PropertyChanged}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{l:T 'Nr', 'No'}" />
-                                        <ui:TextBox PlaceholderText="{Binding FTrack.Placeholder}" Text="{Binding FTrack.Text, UpdateSourceTrigger=PropertyChanged}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="4">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="CD" />
-                                        <ui:TextBox PlaceholderText="{Binding FDisc.Placeholder}" Text="{Binding FDisc.Text, UpdateSourceTrigger=PropertyChanged}" />
-                                    </StackPanel>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <ContentControl Grid.ColumnSpan="3" Content="{Binding FTitle}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                    <ContentControl Grid.Row="1" Content="{Binding FArtist}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                    <ContentControl Grid.Row="1" Grid.Column="2" Content="{Binding FAlbumArtist}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                    <ContentControl Grid.Row="2" Grid.ColumnSpan="3" Content="{Binding FAlbum}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                    <ContentControl Grid.Row="3" Content="{Binding FYear}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                    <ContentControl Grid.Row="3" Grid.Column="2" Content="{Binding FGenre}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                    <Grid Grid.Row="4" Grid.ColumnSpan="3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ContentControl Content="{Binding FTrack}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                        <ContentControl Grid.Column="2" Content="{Binding FTrackCount}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                        <ContentControl Grid.Column="4" Content="{Binding FDisc}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                        <ContentControl Grid.Column="6" Content="{Binding FDiscCount}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                    </Grid>
+                                    <ContentControl Grid.Row="5" Grid.ColumnSpan="3" Content="{Binding FComposer}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
+                                    <ContentControl Grid.Row="6" Grid.ColumnSpan="3" Content="{Binding FComment}" ContentTemplate="{StaticResource FieldEditor}" Focusable="False" />
                                 </Grid>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Genre" />
-                                <ui:TextBox PlaceholderText="{Binding FGenre.Placeholder}" Text="{Binding FGenre.Text, UpdateSourceTrigger=PropertyChanged}" />
                                 <StackPanel Margin="0,14,0,0" Orientation="Horizontal">
-                                    <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding SaveTagsCommand}" Content="{l:T 'Speichern', 'Save'}" Icon="{ui:SymbolIcon Save24}" />
-                                    <ui:Button Command="{Binding RevertTagsCommand}" Content="{l:T 'Verwerfen', 'Discard'}" />
+                                    <ui:Button Margin="0,0,8,0" Appearance="Primary" Command="{Binding SaveTagsCommand}" Content="{l:T 'Speichern …', 'Save …'}" Icon="{ui:SymbolIcon Save24}" IsEnabled="{Binding HasChanges}" ToolTip="{l:T 'Zeigt erst jede Änderung, dann wird geschrieben', 'Shows every change first, then writes'}" />
+                                    <ui:Button Command="{Binding RevertTagsCommand}" Content="{l:T 'Verwerfen', 'Discard'}" IsEnabled="{Binding HasChanges}" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>
 
-                        <Border Margin="0,12,0,0" Padding="16" Style="{StaticResource Card}">
-                            <StackPanel>
-                                <Grid>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Online suchen', 'Search online'}" />
-                                    <ui:ProgressRing Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Top" IsIndeterminate="True" Visibility="{Binding Online, Converter={StaticResource Vis}}" />
-                                </Grid>
-                                <TextBlock Style="{StaticResource Faint}" Text="{l:T 'MusicBrainz, iTunes und Deezer, kostenlos und ohne Konto. Sucht mit Album und Interpret aus den Feldern oben (ohne Album: den Titel).', 'MusicBrainz, iTunes and Deezer, free and without an account. Searches with album and artist from the fields above (without album: the title).'}" />
-                                <ui:Button Margin="0,10,0,0" Command="{Binding FindAlbumCommand}" Content="{l:T 'Album suchen', 'Find album'}" Icon="{ui:SymbolIcon Search24}" />
-                                <TextBlock Margin="0,10,0,6" Style="{StaticResource Muted}" FontSize="12" Text="{Binding HitsText}" Visibility="{Binding HitsText, Converter={StaticResource TextVis}}" />
-                                <!-- Treffer: wie die Titelliste (Akzentstrich statt greller Fläche), mit Quelle und Passgenauigkeit -->
-                                <ui:ListView MaxHeight="300" BorderThickness="0" ItemsSource="{Binding Hits}" SelectedItem="{Binding SelectedHit}" SelectionMode="Single" Visibility="{Binding Hits.Count, Converter={StaticResource Vis}}">
-                                    <ui:ListView.Resources>
-                                        <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
-                                            <Setter Property="b:Wheel.ScrollPage" Value="True" />
-                                        </Style>
-                                    </ui:ListView.Resources>
-                                    <ui:ListView.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="2,4">
-                                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
-                                                <TextBlock Margin="0,1,0,3" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Details}" TextWrapping="Wrap" />
-                                                <Border Style="{StaticResource Chip}" Tag="{Binding SourceTone}">
-                                                    <TextBlock Text="{Binding Source}" />
-                                                </Border>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ui:ListView.ItemTemplate>
-                                </ui:ListView>
-                                <StackPanel Margin="0,8,0,0" Visibility="{Binding Hits.Count, Converter={StaticResource Vis}}">
-                                    <CheckBox Content="{l:T 'Cover mitnehmen', 'Include cover'}" IsChecked="{Binding EmbedCover}" />
-                                    <ui:Button Margin="0,6,0,0" Appearance="Primary" Command="{Binding ApplyHitCommand}" Content="{l:T 'Übernehmen', 'Apply'}" Icon="{ui:SymbolIcon Checkmark24}" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

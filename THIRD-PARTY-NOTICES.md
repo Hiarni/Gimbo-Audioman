@@ -59,14 +59,11 @@ die folgende Software anderer Hersteller, jeweils unter deren eigener Lizenz.
 
 ## Online data / Online-Daten
 
-- **MusicBrainz:** tag data is fetched on request from the [MusicBrainz](https://musicbrainz.org/) web service. The core data is
-  in the public domain (CC0), see [musicbrainz.org/doc/About/Data_License](https://musicbrainz.org/doc/About/Data_License).
-  Tags kommen auf Anfrage vom MusicBrainz-Webdienst; die Kerndaten sind gemeinfrei (CC0).
-- **Cover Art Archive:** covers are fetched on request from the [Cover Art Archive](https://coverartarchive.org/) (MusicBrainz and
-  Internet Archive). The images are uploaded by users and may be protected by copyright; they are embedded only into the
-  user's own files. Cover kommen auf Anfrage vom Cover Art Archive; die Bilder können urheberrechtlich geschützt sein und
-  werden nur in die eigenen Dateien des Benutzers eingebettet.
-- **Deezer:** when MusicBrainz has no match, track and album data and covers are fetched on request from the public
+- **iTunes Search API (Apple):** album and track data and covers are fetched on request from the public
+  [iTunes Search API](https://performance-partners.apple.com/search-api) (no account, no key). Covers may be protected by
+  copyright and are embedded only into the user's own files. Titel-, Albumdaten und Cover kommen auf Anfrage von der
+  öffentlichen iTunes-Suche von Apple (ohne Konto und Schlüssel); Cover werden nur in die eigenen Dateien eingebettet.
+- **Deezer:** album and track data and covers are fetched on request from the public
   [Deezer API](https://developers.deezer.com/api) (no account, no key). Covers may be protected by copyright and are embedded
-  only into the user's own files. Fehlt ein Treffer bei MusicBrainz, kommen Titel-, Albumdaten und Cover auf Anfrage von der
-  öffentlichen Deezer-Schnittstelle (ohne Konto und Schlüssel); Cover werden nur in die eigenen Dateien eingebettet.
+  only into the user's own files. Titel-, Albumdaten und Cover kommen auf Anfrage von der öffentlichen Deezer-Schnittstelle
+  (ohne Konto und Schlüssel); Cover werden nur in die eigenen Dateien eingebettet.

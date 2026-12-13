@@ -10,7 +10,7 @@ namespace GimboAudioman.App.ViewModels;
 
 /// <summary>
 /// Automatisch taggen (Regeln in <see cref="Core.Online.AutoTag"/>): Alben als Ganzes, Titel ohne Album einzeln,
-/// erst MusicBrainz, dann iTunes, dann Deezer. Nur eindeutige Treffer werden geschrieben; vollständige Dateien bleiben unberührt.
+/// erst iTunes, dann Deezer. Nur eindeutige Treffer werden geschrieben; vollständige Dateien bleiben unberührt.
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -103,23 +103,14 @@ public sealed partial class MainViewModel
             return;
         }
         await ReviewAndWriteAsync(L.T("Automatisch gefunden", "Found automatically"), stopped + Report(n), n.Found, L.T("Übernehmen", "Apply"),
-            n.NotFound > 0 ? L.T($"Nicht eindeutig gefunden, bleiben unverändert (von Hand mit „Album suchen“): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}",
-                                 $"Not found clearly, stay unchanged (by hand with “Find album”): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}") : null);
+            n.NotFound > 0 ? L.T($"Nicht eindeutig gefunden, bleiben unverändert (von Hand mit „Online suchen“): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}",
+                                 $"Not found clearly, stay unchanged (by hand with “Search online”): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}") : null);
     }
 
     private static string Src(Release r) => r.Source;
 
     private async Task AutoAlbumAsync(List<TrackInfo> album, Dictionary<string, TrackRow> rowOf, Tally n, CancellationToken ct)
     {
-        if (Core.Online.AutoTag.Tagged(album))
-        {
-            // Album schon aus MusicBrainz: höchstens das Cover fehlt
-            if (!Settings.AutoCover || album.All(f => f.Covers > 0)) return;
-            if (await CoverArt.FrontAsync(Web, album[0].ReleaseId, null, Settings.CoverSize, ct) is not { } img) return;
-            foreach (var f in album.Where(f => f.Covers == 0)) n.Found.Add(new Proposal(rowOf[f.Path], new TagEdit(), img, Source: "Cover Art Archive"));
-            n.Covers++;
-            return;
-        }
         if (await Core.Online.AutoTag.FindAlbumAsync(Web, album, ct) is { } found)
         {
             var cover = Settings.AutoCover ? await TryCoverAsync(found.Release, ct) : null;

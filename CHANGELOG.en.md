@@ -12,6 +12,29 @@
 
 </div>
 
+## 1.0.0
+
+- MusicBrainz and the Cover Art Archive are gone because they were often busy: tags and covers now come from iTunes (Apple) and Deezer, both free and without an account, faster and more reliable
+- “Search online” window of its own: on the left the matches with cover, source and fit, on the right the album with cover, details and track list; each file gets its track by choice, differences in length or title and double assignments are marked, only then comes the review window
+- New tag pane: wider and resizable with the divider (remembered), two columns, new fields for track and disc count, composer and comment; changed fields in the accent color with a counter, format, bits, kHz, kbit/s, length and size of the selection at a glance
+- Covers for every device: exactly one front cover as standard JPEG (baseline, RGB) in a size of your choice, new default 600 × 600 that older car stereos show too; MP3 tags as ID3v2.3; applies to fetched and own images and when converting
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-6.svg" alt="6 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Online_search-0EA5E9?style=flat-square" alt="Online search"></picture> | The online search matches were crammed into the narrow tag pane and showed neither cover nor track list; now in a window of their own |
+| <picture><img src="https://img.shields.io/badge/Online_search-0EA5E9?style=flat-square" alt="Online search"></picture> | Without an album the title search on iTunes and Deezer found matches without a score; now with fit, best first |
+| <picture><img src="https://img.shields.io/badge/Covers-A855F7?style=flat-square" alt="Covers"></picture> | PNG, progressive or very large covers were not shown by some car stereos, players and TVs; they are now embedded as standard JPEG |
+| <picture><img src="https://img.shields.io/badge/Covers-A855F7?style=flat-square" alt="Covers"></picture> | Converting took along every image of a file (such as the back), some devices then showed the wrong one; now only the front cover |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | MP3 tags were written as ID3v2.4, which older devices and Windows Explorer partly cannot read; now ID3v2.3 |
+| <picture><img src="https://img.shields.io/badge/Layout-F59E0B?style=flat-square" alt="Layout"></picture> | Save and Discard were active even without a change; now only once a field has changed |
+
+</details>
+
 ## 0.1.3
 
 - Third source for tags and covers: Apple's iTunes search (free, no account), with clean label data and covers up to 3000 px; “Find album” asks MusicBrainz, iTunes and Deezer at once, automatic tagging uses them in turn

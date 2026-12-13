@@ -1,0 +1,19 @@
+using System.Windows;
+using GimboAudioman.App.ViewModels;
+
+namespace GimboAudioman.App;
+
+/// <summary>Online suchen und zuordnen (<see cref="SearchViewModel"/>); OK heißt: weiter zum Prüffenster.</summary>
+public partial class SearchWindow : Wpf.Ui.Controls.FluentWindow
+{
+    public SearchWindow(SearchViewModel vm, bool searchNow = true)
+    {
+        InitializeComponent();
+        DataContext = vm;
+        if (searchNow) Loaded += (_, _) => vm.SearchCommand.Execute(null);
+    }
+
+    private void OnOk(object sender, RoutedEventArgs e) => DialogResult = true;
+
+    private void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
+}
