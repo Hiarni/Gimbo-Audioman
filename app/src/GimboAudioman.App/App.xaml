@@ -64,6 +64,14 @@
             </Style>
 
             <!-- Chip: getönter Grund in der Farbe des Tons (Tag = UiTone), Schrift lesbar darauf (UiTheme) -->
+            <!-- Markierfeld in Listen: ohne den Innenabstand und die Mindestbreite der WPF-UI-CheckBox -->
+            <Style x:Key="RowCheck" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
             <Style x:Key="Chip" TargetType="Border">
                 <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="Padding" Value="8,2" />

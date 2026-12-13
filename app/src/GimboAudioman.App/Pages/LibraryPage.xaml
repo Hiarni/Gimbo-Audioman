@@ -5,6 +5,7 @@
     xmlns:b="clr-namespace:GimboAudioman.App.Behaviors"
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     AllowDrop="True"
     Drop="OnDrop">
     <Grid Margin="24,16,24,20" MaxWidth="{StaticResource PageWide}">
@@ -26,6 +27,8 @@
             </StackPanel>
             <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal">
                 <ui:TextBox Width="220" Margin="0,0,8,0" Icon="{ui:SymbolIcon Search24}" PlaceholderText="{l:T 'Suchen: Titel, Album …', 'Search: title, album …'}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
+                <ui:Button Margin="0,0,6,0" Command="{Binding AutoTagCommand}" Content="{l:T 'Automatisch taggen', 'Tag automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Die markierten Titel (ohne Markierung alle) bei MusicBrainz und Deezer suchen und eindeutige Treffer samt Cover übernehmen; vollständige Dateien bleiben unberührt', 'Look up the marked tracks (without marks all) on MusicBrainz and Deezer and apply clear matches with covers; complete files are left alone'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
+                <ui:Button Margin="0,0,6,0" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding AutoRunning, Converter={StaticResource Vis}}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding OpenFolderCommand}" Content="{l:T 'Ordner öffnen', 'Open folder'}" Icon="{ui:SymbolIcon FolderOpen24}" />
                 <ui:Button Margin="0,0,6,0" Command="{Binding AddFilesCommand}" Content="{l:T 'Dateien', 'Files'}" Icon="{ui:SymbolIcon DocumentAdd24}" ToolTip="{l:T 'Einzelne Dateien hinzufügen', 'Add single files'}" />
                 <ui:Button Command="{Binding ReloadCommand}" Icon="{ui:SymbolIcon ArrowClockwise24}" ToolTip="{l:T 'Neu einlesen', 'Reload'}" />
@@ -69,7 +72,18 @@
                     </ui:ListView.Resources>
                     <ui:ListView.View>
                         <ui:GridView>
-                            <ui:GridViewColumn Width="270" Header="{l:T 'Titel', 'Title'}">
+                            <!-- Markieren = Auswahl: der Haken fügt hinzu oder nimmt weg, ohne die anderen abzuwählen -->
+                            <ui:GridViewColumn Width="44">
+                                <ui:GridViewColumn.Header>
+                                    <CheckBox x:Name="AllBox" AutomationProperties.Name="{l:T 'Alle markieren', 'Mark all'}" Click="OnAllClick" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle markieren oder keine (Strg+A)', 'Mark all or none (Ctrl+A)'}" />
+                                </ui:GridViewColumn.Header>
+                                <ui:GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox AutomationProperties.Name="{l:T 'Markiert', 'Marked'}" IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListViewItem}}" Style="{StaticResource RowCheck}" />
+                                    </DataTemplate>
+                                </ui:GridViewColumn.CellTemplate>
+                            </ui:GridViewColumn>
+                            <ui:GridViewColumn Width="250" Header="{l:T 'Titel', 'Title'}">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock x:Name="T" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
@@ -82,14 +96,14 @@
                                     </DataTemplate>
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="180" Header="{l:T 'Interpret', 'Artist'}">
+                            <ui:GridViewColumn Width="170" Header="{l:T 'Interpret', 'Artist'}">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Artist}" TextTrimming="CharacterEllipsis" />
                                     </DataTemplate>
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
-                            <ui:GridViewColumn Width="190" Header="Album">
+                            <ui:GridViewColumn Width="176" Header="Album">
                                 <ui:GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Album}" TextTrimming="CharacterEllipsis" />
@@ -119,7 +133,7 @@
                         <StackPanel>
                             <ui:SymbolIcon HorizontalAlignment="Left" FontSize="28" Foreground="{DynamicResource Ui.Accent}" Symbol="TagMultiple24" />
                             <TextBlock Margin="0,8,0,4" Style="{StaticResource SectionTitle}" Text="{l:T 'Tags und Cover', 'Tags and cover'}" />
-                            <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Einen oder mehrere Titel wählen (Strg/Umschalt), um Tags und Cover zu bearbeiten oder das Album bei MusicBrainz zu suchen.', 'Select one or more tracks (Ctrl/Shift) to edit tags and covers or to find the album on MusicBrainz.'}" />
+                            <TextBlock Style="{StaticResource Muted}" Text="{l:T 'Einen oder mehrere Titel markieren (Haken, Strg oder Umschalt), um Tags und Cover zu bearbeiten oder online zu suchen. „Automatisch taggen“ nimmt die markierten, ohne Markierung alle.', 'Mark one or more tracks (tick, Ctrl or Shift) to edit tags and covers or search online. “Tag automatically” takes the marked ones, without marks all.'}" />
                         </StackPanel>
                     </Border>
 
@@ -193,16 +207,11 @@
                         <Border Margin="0,12,0,0" Padding="16" Style="{StaticResource Card}">
                             <StackPanel>
                                 <Grid>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="MusicBrainz" />
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Online suchen', 'Search online'}" />
                                     <ui:ProgressRing Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Top" IsIndeterminate="True" Visibility="{Binding Online, Converter={StaticResource Vis}}" />
                                 </Grid>
-                                <TextBlock Style="{StaticResource Faint}" Text="{l:T 'Freie Musikdatenbank, ohne Konto. Sucht mit Album und Interpret aus den Feldern oben (ohne Album: den Titel).', 'Free music database, no account. Searches with album and artist from the fields above (without album: the title).'}" />
-                                <WrapPanel Margin="0,10,0,0">
-                                    <ui:Button Margin="0,0,8,4" Command="{Binding FindAlbumCommand}" Content="{l:T 'Album suchen', 'Find album'}" Icon="{ui:SymbolIcon Search24}" />
-                                    <ui:Button Margin="0,0,8,4" Command="{Binding AutoTagCommand}" Content="{l:T 'Automatisch', 'Automatic'}" Icon="{ui:SymbolIcon Wand24}" ToolTip="{l:T 'Alle Alben der Auswahl (ohne Auswahl: der ganzen Bibliothek) suchen und eindeutige Treffer samt Cover übernehmen', 'Look up all albums of the selection (without one: the whole library) and apply clear matches with covers'}" />
-                                    <ui:Button Margin="0,0,0,4" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Visibility="{Binding AutoText, Converter={StaticResource TextVis}}" />
-                                </WrapPanel>
-                                <TextBlock Margin="0,6,0,0" FontSize="12" Style="{StaticResource Muted}" Text="{Binding AutoText}" TextWrapping="Wrap" Visibility="{Binding AutoText, Converter={StaticResource TextVis}}" />
+                                <TextBlock Style="{StaticResource Faint}" Text="{l:T 'MusicBrainz und Deezer, kostenlos und ohne Konto. Sucht mit Album und Interpret aus den Feldern oben (ohne Album: den Titel).', 'MusicBrainz and Deezer, free and without an account. Searches with album and artist from the fields above (without album: the title).'}" />
+                                <ui:Button Margin="0,10,0,0" Command="{Binding FindAlbumCommand}" Content="{l:T 'Album suchen', 'Find album'}" Icon="{ui:SymbolIcon Search24}" />
                                 <TextBlock Margin="0,10,0,6" Style="{StaticResource Muted}" FontSize="12" Text="{Binding HitsText}" Visibility="{Binding HitsText, Converter={StaticResource TextVis}}" />
                                 <ListBox MaxHeight="230" ItemsSource="{Binding Hits}" SelectedItem="{Binding SelectedHit}" Visibility="{Binding Hits.Count, Converter={StaticResource Vis}}">
                                     <ListBox.ItemTemplate>

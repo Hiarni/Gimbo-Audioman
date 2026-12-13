@@ -6,6 +6,7 @@
     xmlns:c="clr-namespace:GimboAudioman.App.Controls"
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     ScrollViewer.CanContentScroll="False">
     <Page.Resources>
         <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
@@ -44,6 +45,9 @@
                         </c:SettingGroup>
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Start und Infobereich', 'Startup and notification area'}" />
                         <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Zuletzt Geladenes wieder öffnen', 'Reopen what was loaded last'}" Description="{l:T 'Beim Start lädt Gimbo die Ordner und Dateien von Bibliothek, Umbenennen und Konvertieren wieder. Die Seitenleiste bleibt offen oder zu wie beim letzten Mal.', 'At startup Gimbo loads the folders and files of Library, Rename and Convert again. The sidebar stays open or closed like last time.'}" Icon="History24">
+                                <ui:ToggleSwitch IsChecked="{Binding RestoreLast}" />
+                            </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Mit Windows starten', 'Start with Windows'}" Description="{l:T 'Startet nach der Anmeldung, für dieses Benutzerkonto.', 'Starts after sign-in, for this user account.'}" Icon="Power24">
                                 <ui:ToggleSwitch IsChecked="{Binding StartWithWindows}" />
                             </c:SettingCard>
@@ -96,8 +100,8 @@
                         </c:SettingGroup>
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Ablauf', 'Process'}" />
                         <c:SettingGroup>
-                            <c:SettingCard Header="{l:T 'Verlustbehaftet in verlustbehaftet erlauben', 'Allow lossy to lossy'}" Description="{l:T 'Zum Beispiel MP3 in Opus. Jede weitere Komprimierung kostet hörbar Qualität, darum aus. Verlustbehaftet in FLAC oder WAV bleibt immer gesperrt, das bläht nur auf.', 'For example MP3 to Opus. Every extra compression costs audible quality, so off. Lossy to FLAC or WAV stays blocked, that only bloats.'}" Icon="Warning24">
-                                <ui:ToggleSwitch IsChecked="{Binding AllowLossyToLossy}" />
+                            <c:SettingCard Header="{l:T 'Auch verlustbehaftete Quellen umwandeln', 'Also convert lossy sources'}" Description="{l:T 'Zum Beispiel MP3 in Opus oder AAC in WAV, für Geräte, die nur ein Format abspielen. Jede weitere Komprimierung kostet etwas Qualität, WAV oder FLAC aus MP3 wird nur größer. Auch direkt auf der Seite Konvertieren.', 'For example MP3 to Opus or AAC to WAV, for devices that only play one format. Every extra compression costs some quality, WAV or FLAC from MP3 only gets bigger. Also right on the Convert page.'}" Icon="Warning24">
+                                <ui:ToggleSwitch IsChecked="{Binding ConvertLossy}" />
                             </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Gleichzeitig', 'At the same time'}" Description="{l:T 'So viele Dateien wandelt ffmpeg parallel um.', 'This many files are converted in parallel.'}" Icon="TopSpeed24">
                                 <ComboBox Width="120" ItemsSource="{Binding ParallelChoices}" SelectedValue="{Binding ParallelValue}" />
@@ -112,10 +116,10 @@
                     <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Tags und Cover', 'Tags and covers'}" />
                         <c:SettingGroup>
-                            <c:SettingCard Header="{l:T 'Nach dem Laden automatisch taggen', 'Tag automatically after loading'}" Description="{l:T 'Sucht jedes Album bei MusicBrainz und übernimmt nur eindeutige Treffer (gleiche Titelzahl, passende Titel). Unsichere bleiben für „Album suchen“.', 'Looks up every album on MusicBrainz and applies only clear matches (same track count, matching titles). Uncertain ones are left for “Find album”.'}" Icon="Wand24">
+                            <c:SettingCard Header="{l:T 'Nach dem Laden automatisch taggen', 'Tag automatically after loading'}" Description="{l:T 'Wie der Knopf „Automatisch taggen“ in der Bibliothek: sucht Alben und einzelne Titel bei MusicBrainz und Deezer und übernimmt nur eindeutige Treffer. Vollständige Dateien bleiben unberührt, unsichere für „Album suchen“.', 'Like the “Tag automatically” button in the library: looks up albums and single tracks on MusicBrainz and Deezer and applies only clear matches. Complete files are left alone, uncertain ones for “Find album”.'}" Icon="Wand24">
                                 <ui:ToggleSwitch IsChecked="{Binding AutoTagOnLoad}" />
                             </c:SettingCard>
-                            <c:SettingCard Header="{l:T 'Cover automatisch einbetten', 'Embed covers automatically'}" Description="{l:T 'Beim automatischen Taggen das Titelbild mitnehmen; Alben aus MusicBrainz ohne Cover bekommen es nachgeholt.', 'Take the front cover along when tagging automatically; MusicBrainz albums without a cover get it fetched.'}" Icon="ImageAdd24">
+                            <c:SettingCard Header="{l:T 'Cover automatisch einbetten', 'Embed covers automatically'}" Description="{l:T 'Beim automatischen Taggen das Titelbild mitnehmen, wenn eine Datei noch keins hat.', 'Take the front cover along when tagging automatically, if a file has none yet.'}" Icon="ImageAdd24">
                                 <ui:ToggleSwitch IsChecked="{Binding AutoCover}" />
                             </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Covergröße', 'Cover size'}" Description="{l:T 'Wird so in die Dateien eingebettet. 1200 × 1200 ist scharf und bleibt klein.', 'Embedded like this in the files. 1200 × 1200 is sharp and stays small.'}" Icon="Image24">
@@ -123,7 +127,7 @@
                             </c:SettingCard>
                         </c:SettingGroup>
                         <Border Margin="0,16,0,0" Padding="16,12" Style="{StaticResource Card}">
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'Tags kommen von MusicBrainz, Cover vom Cover Art Archive. Beide sind kostenlos, offen und brauchen kein Konto. Gesendet werden nur Album, Interpret und Titelanzahl der Suche, keine Dateien.', 'Tags come from MusicBrainz, covers from the Cover Art Archive. Both are free, open and need no account. Only album, artist and track count of the search are sent, no files.'}" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="{l:T 'Tags kommen von MusicBrainz, Cover vom Cover Art Archive; was dort fehlt (viele Singles und Sampler), von Deezer. Alle drei sind kostenlos und brauchen kein Konto. Gesendet werden nur Album, Interpret, Titel und Titelanzahl der Suche, keine Dateien.', 'Tags come from MusicBrainz, covers from the Cover Art Archive; what is missing there (many singles and compilations) from Deezer. All three are free and need no account. Only album, artist, title and track count of the search are sent, no files.'}" />
                         </Border>
                     </StackPanel>
                 </ScrollViewer>

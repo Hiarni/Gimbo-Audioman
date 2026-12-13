@@ -46,6 +46,23 @@ public sealed class RenameTests : IDisposable
     }
 
     [Fact]
+    public void Track_artist_only_on_compilations()
+    {
+        var comp = T(@"C:\x\a.mp3", "Sonnentanz", "Klangkarussell", "Summer Mix", 1, albumArtist: "Various Artists");
+        Assert.Equal(Path.Combine("Various Artists", "Summer Mix", "01 - Klangkarussell - Sonnentanz"), Renamer.Format(Renamer.DefaultPattern, comp));
+        var band = T(@"C:\x\a.mp3", "Lied", "Band", "Platte", 2, albumArtist: "band");
+        Assert.Equal(Path.Combine("band", "Platte", "02 - Lied"), Renamer.Format(Renamer.DefaultPattern, band));
+    }
+
+    [Fact]
+    public void Without_folders_only_the_file_name_changes()
+    {
+        var t = T(@"C:\Musik\Mix\x.mp3", "Sonnentanz", "Klangkarussell", "Summer Mix", 1, albumArtist: "Various Artists");
+        var plan = Renamer.Plan([t], @"C:\Musik\Mix", Renamer.DefaultPattern, _ => false, folders: false);
+        Assert.Equal(@"C:\Musik\Mix\01 - Klangkarussell - Sonnentanz.mp3", plan[0].New);
+    }
+
+    [Fact]
     public void Slashes_and_forbidden_characters_in_values_do_not_create_folders()
     {
         var t = T(@"C:\x\a.mp3", "Wer? Was: Wie*", "AC/DC", "Live.", 1);

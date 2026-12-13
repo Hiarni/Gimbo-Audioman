@@ -63,15 +63,24 @@ public sealed class AppSettings
     public int Mp3Vbr { get; set; }
     public OutputMode OutputMode { get; set; } = OutputMode.SubFolder;
     public string OutputFolder { get; set; } = "";
-    public bool AllowLossyToLossy { get; set; }
+    /// <summary>Auch verlustbehaftete Quellen umwandeln (MP3 → Opus, AAC → WAV …), etwa für Geräte, die nur ein Format abspielen.</summary>
+    public bool ConvertLossy { get; set; }
     public int Parallel { get; set; } = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
 
     public string RenamePattern { get; set; } = Renamer.DefaultPattern;
+    /// <summary>Aus: nur Dateinamen ändern, jede Datei bleibt in ihrem Ordner. An: Ordner nach dem Muster anlegen.</summary>
+    public bool RenameFolders { get; set; }
 
     /// <summary>Größe des Covers aus dem Cover Art Archive: 500, 1200 oder 0 (Original).</summary>
     public int CoverSize { get; set; } = 1200;
 
     public string LastFolder { get; set; } = "";
+    /// <summary>Beim Start wieder laden, was zuletzt in Bibliothek, Umbenennen und Konvertieren gewählt war.</summary>
+    public bool RestoreLast { get; set; } = true;
+    public List<string> LibraryPaths { get; set; } = [];
+    public List<string> RenamePaths { get; set; } = [];
+    public List<string> ConvertPaths { get; set; } = [];
+    public bool SidebarOpen { get; set; }
     public WindowPlace? Window { get; set; }
 
     public void Normalize()
@@ -82,7 +91,7 @@ public sealed class AppSettings
         Mp3Vbr = Math.Clamp(Mp3Vbr, 0, 9);
         Parallel = Math.Clamp(Parallel, 1, 16);
         if (CoverSize is not (0 or 250 or 500 or 1200)) CoverSize = 1200;
-        if (string.IsNullOrWhiteSpace(RenamePattern)) RenamePattern = Renamer.DefaultPattern;
+        if (string.IsNullOrWhiteSpace(RenamePattern) || RenamePattern == Renamer.OldDefaultPattern) RenamePattern = Renamer.DefaultPattern;
         if (!Enum.IsDefined(Target)) Target = ConvertTarget.Opus;
         if (!Enum.IsDefined(OutputMode)) OutputMode = OutputMode.SubFolder;
         if (!Enum.IsDefined(Updates)) Updates = UpdateMode.Notify;

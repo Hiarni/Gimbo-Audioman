@@ -15,6 +15,10 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
     [ObservableProperty]
     private string? _error = error;
 
+    /// <summary>Markiert (Umbenennen, Konvertieren): nur markierte Dateien werden bearbeitet.</summary>
+    [ObservableProperty]
+    private bool _isChecked = true;
+
     public string Title => Info.Title.Length > 0 ? Info.Title : Path.GetFileNameWithoutExtension(Info.Path);
     public bool Untagged => Info.Title.Length == 0;
     public string Artist => Info.Artist;
@@ -38,9 +42,11 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
         || FileName.Contains(search, StringComparison.CurrentCultureIgnoreCase);
 }
 
-public sealed class RenameRow(RenameItem item, string root)
+public sealed class RenameRow(RenameItem item, string root, TrackRow track)
 {
     public RenameItem Item { get; } = item;
+    /// <summary>Die Datei dahinter; ihr Haken entscheidet, ob sie umbenannt wird.</summary>
+    public TrackRow Track { get; } = track;
     public string Old { get; } = Rel(item.Old, root);
     public string New { get; } = Rel(item.New, root);
 
@@ -65,9 +71,11 @@ public sealed class RenameRow(RenameItem item, string root)
     }
 }
 
-public sealed partial class ConvertRow(ConvertPlan plan) : ObservableObject
+public sealed partial class ConvertRow(ConvertPlan plan, TrackRow track) : ObservableObject
 {
     public ConvertPlan Plan { get; } = plan;
+    /// <summary>Die Datei dahinter; ihr Haken entscheidet, ob sie umgewandelt wird.</summary>
+    public TrackRow Track { get; } = track;
     public string Name { get; } = Path.GetFileName(plan.Source.Path);
     public string Source { get; } = Codecs.Name(plan.Source.Codec) + (plan.Source.Lossless ? "" : plan.Source.Bitrate > 0 ? $" · {plan.Source.Bitrate} kbit/s" : "");
 

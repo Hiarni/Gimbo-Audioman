@@ -18,18 +18,24 @@ public sealed record RenameMove(string From, string To);
 
 /// <summary>
 /// Neue Namen aus Tags nach einem Muster. Platzhalter (deutsch oder englisch, Groß/klein egal):
-/// {Interpret}, {Albuminterpret}, {Album}, {Titel}, {Nr}, {CD}, {Jahr}, {Genre}. „/“ trennt Ordner.
+/// {Interpret}, {Albuminterpret}, {Album}, {Titel}, {Nr}, {CD}, {Jahr}, {Genre} und {Titelinterpret}
+/// (Interpret des Titels nur, wenn er vom Albuminterpreten abweicht, also bei Samplern). „/“ trennt Ordner.
 /// Ein Teil in [eckigen Klammern] erscheint nur, wenn alle Platzhalter darin einen Wert haben, z. B. „[{Nr} - ]“.
 /// </summary>
 public static class Renamer
 {
-    public const string DefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}";
+    public const string DefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}";
+
+    /// <summary>Muster bis 0.1.0, wird beim Laden der Einstellungen auf das neue gehoben.</summary>
+    public const string OldDefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}";
 
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
 
     public static string? Value(string token, TrackInfo t) => token.ToLowerInvariant() switch
     {
         "interpret" or "artist" => Or(t.Artist, L.T("Unbekannter Interpret", "Unknown artist")),
+        "titelinterpret" or "trackartist" => t.AlbumArtist.Trim().Length > 0 && t.Artist.Trim().Length > 0
+                                             && !string.Equals(t.AlbumArtist.Trim(), t.Artist.Trim(), StringComparison.CurrentCultureIgnoreCase) ? t.Artist.Trim() : "",
         "albuminterpret" or "albumartist" => Or(t.AlbumArtist, Or(t.Artist, L.T("Unbekannter Interpret", "Unknown artist"))),
         "album" => Or(t.Album, L.T("Unbekanntes Album", "Unknown album")),
         "titel" or "title" => Or(t.Title, Path.GetFileNameWithoutExtension(t.Path)),
@@ -109,14 +115,16 @@ public static class Renamer
         return s;
     }
 
-    public static List<RenameItem> Plan(IEnumerable<TrackInfo> tracks, string root, string pattern, Func<string, bool>? exists = null)
+    /// <param name="folders">An: Ordner nach dem Muster unter <paramref name="root"/>. Aus: nur der letzte Teil des Musters als Dateiname, die Datei bleibt in ihrem Ordner.</param>
+    public static List<RenameItem> Plan(IEnumerable<TrackInfo> tracks, string root, string pattern, Func<string, bool>? exists = null, bool folders = true)
     {
         exists ??= File.Exists;
         var items = new List<RenameItem>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var t in tracks)
         {
-            var target = Path.GetFullPath(Path.Combine(root, Format(pattern, t) + Path.GetExtension(t.Path).ToLowerInvariant()));
+            var name = Format(pattern, t) + Path.GetExtension(t.Path).ToLowerInvariant();
+            var target = Path.GetFullPath(folders ? Path.Combine(root, name) : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(t.Path))!, Path.GetFileName(name)));
             var old = Path.GetFullPath(t.Path);
             RenameState state;
             if (string.Equals(old, target, StringComparison.Ordinal)) state = RenameState.Unchanged;

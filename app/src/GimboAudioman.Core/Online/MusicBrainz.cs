@@ -7,6 +7,8 @@ namespace GimboAudioman.Core.Online;
 public sealed record ReleaseHit(string Id, string Title, string Artist, string Date, string Country, int Tracks, string Format, int Score)
 {
     public string Year => Date.Length >= 4 ? Date[..4] : Date;
+    /// <summary>Bild-Adresse, wenn die Quelle sie gleich mitliefert (Deezer).</summary>
+    public string Cover { get; init; } = "";
 }
 
 public sealed record ReleaseTrack(int Disc, int Number, string Title, string Artist, TimeSpan Length, string RecordingId);
@@ -14,6 +16,9 @@ public sealed record ReleaseTrack(int Disc, int Number, string Title, string Art
 public sealed record Release(string Id, string Title, string Artist, string ArtistId, string Date, string ReleaseGroupId, string Genre, List<ReleaseTrack> Tracks, int Discs)
 {
     public uint Year => Date.Length >= 4 && uint.TryParse(Date[..4], out var y) ? y : 0;
+    /// <summary>Bild-Adresse bei Deezer; bei MusicBrainz leer (dann Cover Art Archive).</summary>
+    public string Cover { get; init; } = "";
+    public bool FromDeezer => Id.StartsWith(Deezer.Prefix, StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -46,10 +51,11 @@ public sealed class MusicBrainz(HttpClient http)
                 if (wait > TimeSpan.Zero) await Task.Delay(wait, ct).ConfigureAwait(false);
                 _last = DateTime.UtcNow;
                 using var resp = await http.GetAsync(Api + query, ct).ConfigureAwait(false);
-                // 503 = zu viele Anfragen: kurz warten und noch einmal.
-                if (resp.StatusCode == HttpStatusCode.ServiceUnavailable && attempt < 2)
+                // 503 = MusicBrainz gerade ausgelastet (die Grenze gilt für alle Programme zusammen): länger warten, noch einmal.
+                if (resp.StatusCode == HttpStatusCode.ServiceUnavailable && attempt < 3)
                 {
-                    await Task.Delay(2000, ct).ConfigureAwait(false);
+                    var retry = resp.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(2 << attempt);
+                    await Task.Delay(retry > TimeSpan.FromSeconds(20) ? TimeSpan.FromSeconds(20) : retry, ct).ConfigureAwait(false);
                     continue;
                 }
                 resp.EnsureSuccessStatusCode();
@@ -263,10 +269,11 @@ public static class AlbumMatch
         Disc = (uint)t.Disc,
         DiscCount = (uint)r.Discs,
         Genre = r.Genre.Length > 0 ? r.Genre : null,
-        ReleaseId = r.Id,
-        ReleaseGroupId = r.ReleaseGroupId,
-        RecordingId = t.RecordingId,
-        ArtistId = r.ArtistId,
+        // Kennungen nur von MusicBrainz; Deezer-Nummern gehören nicht in die MusicBrainz-Felder der Datei.
+        ReleaseId = r.FromDeezer ? null : r.Id,
+        ReleaseGroupId = r.FromDeezer ? null : r.ReleaseGroupId,
+        RecordingId = r.FromDeezer ? null : t.RecordingId,
+        ArtistId = r.FromDeezer ? null : r.ArtistId,
     };
 }
 

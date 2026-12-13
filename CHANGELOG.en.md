@@ -12,6 +12,29 @@
 
 </div>
 
+## 0.1.1
+
+- Tag automatically with one button for the whole library, including single tracks without an album; Deezer as a second free source without an account when MusicBrainz finds nothing or is busy
+- Convert: switch “Also convert lossy sources”, e.g. for devices that only play one format
+- Rename only changes the file names at first, folders from the pattern on request; new placeholder {TrackArtist} for compilations
+- Mark files with a tick in Library, Rename and Convert, with all/none and a counter: only marked files are renamed, converted or tagged automatically; “Tag marked automatically” also right on Rename and Convert, then the pages plan with the new tags
+- At startup the last loaded folders and files come back, the sidebar stays open or closed like last time
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-5.svg" alt="5 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Design-EC4899?style=flat-square" alt="Design"></picture> | Text without its own colour stayed black after switching to the dark theme (Rename, Convert) |
+| <picture><img src="https://img.shields.io/badge/Online-3B82F6?style=flat-square" alt="Online"></picture> | When MusicBrainz was busy (error 503) the lookup stopped; now it waits longer and Deezer steps in |
+| <picture><img src="https://img.shields.io/badge/Cover-F59E0B?style=flat-square" alt="Cover"></picture> | “Fetch cover” only worked with a MusicBrainz ID; now also via album or title on Deezer |
+| <picture><img src="https://img.shields.io/badge/Rename-10B981?style=flat-square" alt="Rename"></picture> | On compilations the artist was missing from the new file name |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | The ffmpeg card now shows whether the built-in ffmpeg or one from the PC is used |
+
+</details>
+
 ## 0.1.0
 
 - First version: library for MP3, AAC/M4A, FLAC, WAV, Opus, OGG and more, with quality display and search

@@ -10,7 +10,7 @@ namespace GimboAudioman.App.ViewModels;
 /// Eigene Auswahl von Ordnern und Dateien für Umbenennen und Konvertieren (wie im Gimbo Converter):
 /// Ordner …, Dateien …, Aktualisieren (F5), aus der Bibliothek übernehmen, leeren.
 /// </summary>
-public sealed partial class FileSource(MainViewModel vm) : ObservableObject
+public sealed partial class FileSource(MainViewModel vm, Action<List<string>> remember) : ObservableObject
 {
     private readonly List<string> _paths = [];
     private bool _filledOnce;
@@ -28,6 +28,44 @@ public sealed partial class FileSource(MainViewModel vm) : ObservableObject
 
     /// <summary>Nach jedem Einlesen: die Seite plant neu.</summary>
     public event Action? Changed;
+
+    /// <summary>Ein Haken hat sich geändert: nur die Zahlen neu.</summary>
+    public event Action? CheckedChanged;
+
+    private bool _bulk;
+
+    /// <summary>Kopf-Haken „alle“: an, aus oder gemischt (null).</summary>
+    public bool? AllChecked
+    {
+        get => Rows.Count == 0 ? false : Rows.All(r => r.IsChecked) ? true : Rows.Any(r => r.IsChecked) ? null : false;
+        set
+        {
+            _bulk = true;
+            foreach (var r in Rows) r.IsChecked = value ?? false;
+            _bulk = false;
+            Checked();
+        }
+    }
+
+    public string CheckedText => Rows.Count == 0 ? "" : L.T($"{Rows.Count(r => r.IsChecked)} von {Rows.Count} markiert", $"{Rows.Count(r => r.IsChecked)} of {Rows.Count} marked");
+
+    private void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TrackRow.IsChecked) && !_bulk) Checked();
+    }
+
+    private void Checked()
+    {
+        OnPropertyChanged(nameof(AllChecked));
+        OnPropertyChanged(nameof(CheckedText));
+        CheckedChanged?.Invoke();
+    }
+
+    private void Add(TrackRow r)
+    {
+        r.PropertyChanged += OnRowChanged;
+        Rows.Add(r);
+    }
 
     public bool IsEmpty => Rows.Count == 0;
 
@@ -74,6 +112,8 @@ public sealed partial class FileSource(MainViewModel vm) : ObservableObject
         _paths.Clear();
         Rows.Clear();
         Root = "";
+        remember([]);
+        vm.SaveSettings();
         Done();
     }
 
@@ -99,15 +139,16 @@ public sealed partial class FileSource(MainViewModel vm) : ObservableObject
     {
         _filledOnce = true;
         Rows.Clear();
-        foreach (var r in rows) Rows.Add(r);
+        foreach (var r in rows) Add(new TrackRow(r.Info, r.Error));
         _paths.Clear();
         _paths.Add(root);
         Root = root;
         Done();
     }
 
-    public async Task LoadAsync(IReadOnlyList<string> paths, bool add)
+    public async Task LoadAsync(IReadOnlyList<string> paths, bool add, bool restoring = false)
     {
+        TrackRow[] added = [];
         if (Busy || paths.Count == 0) return;
         _filledOnce = true;
         Busy = true;
@@ -121,16 +162,24 @@ public sealed partial class FileSource(MainViewModel vm) : ObservableObject
             }
             _paths.AddRange(paths.Where(p => !_paths.Contains(p, StringComparer.OrdinalIgnoreCase)));
             var known = Rows.Select(r => r.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var r in rows.Where(r => r.Error is null && known.Add(r.Info.Path))) Rows.Add(r);
+            added = [.. rows.Where(r => r.Error is null && known.Add(r.Info.Path))];
+            foreach (var r in added) Add(r);
             var folders = _paths.Where(Directory.Exists).ToList();
             Root = folders.Count == 1 && _paths.Count == 1 ? folders[0] : Rows.Count > 0 ? MainViewModel.CommonFolder(Rows.Select(r => r.Info.Path)) : "";
             vm.ReportRead(rows.Length, unreadable);
+            if (App.Demo is null)
+            {
+                remember([.. _paths]);
+                vm.SaveSettings();
+            }
         }
         finally
         {
             Busy = false;
             Done();
         }
+        // wie in der Bibliothek: neu Geladenes gleich taggen, danach plant die Seite mit den neuen Tags
+        if (added.Length > 0 && vm.Settings.AutoTagOnLoad && !restoring && App.Demo is null) await vm.AutoTagAsync(added);
     }
 
     /// <summary>Nach Umbenennen oder Rückgängig: Pfade nachziehen, ausgewählte Pfade ebenso.</summary>
@@ -145,6 +194,8 @@ public sealed partial class FileSource(MainViewModel vm) : ObservableObject
 
     private void Done()
     {
+        OnPropertyChanged(nameof(AllChecked));
+        OnPropertyChanged(nameof(CheckedText));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(Details));

@@ -20,12 +20,14 @@ public static class Screenshots
             foreach (var t in demo.Tracks) vm.Tracks.Add(new TrackRow(t));
             vm.RenameSource.Set(vm.Tracks, DemoData.Root);
             vm.ConvertSource.Set(vm.Tracks, DemoData.Root);
+            // zeigt das Markieren: die drei Rohaufnahmen bleiben liegen
+            foreach (var r in vm.ConvertSource.Rows.Where(r => r.Info.Path.Contains("Rip 2019"))) r.IsChecked = false;
             vm.FfmpegText = "ffmpeg 8.0 (essentials)";
             vm.FfmpegOk = true;
             vm.UpdateText = L.T("Aktuell.", "Up to date.");
             window.Height = 1000;   // etwas höher als der Standard, damit die MusicBrainz-Treffer mit aufs Bild passen
 
-            foreach (var (theme, suffix) in new[] { (Wpf.Ui.Appearance.ApplicationTheme.Dark, ""), (Wpf.Ui.Appearance.ApplicationTheme.Light, "-hell") })
+            foreach (var (theme, suffix) in new[] { (Wpf.Ui.Appearance.ApplicationTheme.Light, "-hell"), (Wpf.Ui.Appearance.ApplicationTheme.Dark, "") })
             {
                 ThemeHelper.Apply(theme);
                 await Settle();

@@ -47,3 +47,94 @@ public sealed class AutoTagTests
         Assert.True(AutoTag.Sure(untitled, AlbumMatch.Match(untitled, Rel("Morgenlicht", "Nachtzug"))));
     }
 }
+
+public sealed class LookupTests
+{
+    [Theory]
+    [InlineData(@"C:\m\01 - Klangkarussell - Sonnentanz.mp3", "Klangkarussell", "Sonnentanz")]
+    [InlineData(@"C:\m\DJSchulle - All In Tonight.mp3", "DJSchulle", "All In Tonight")]
+    [InlineData(@"C:\m\07. Nachtzug.flac", "", "Nachtzug")]
+    public void Guess_reads_artist_and_title_from_the_file_name(string path, string artist, string title)
+    {
+        Assert.Equal((artist, title), AutoTag.Guess(new TrackInfo(path)));
+        Assert.Equal(("Tag", "Lied"), AutoTag.Guess(new TrackInfo(path) { Artist = "Tag", Title = "Lied" }));
+    }
+
+    [Fact]
+    public void Same_ignores_case_punctuation_and_featured_artists()
+    {
+        Assert.Equal(1, Match.Same("Mike Posner", "Mike Posner feat. Seeb"));
+        Assert.Equal(1, Match.Same("Wer? Was!", "wer was"));
+        Assert.True(Match.Same("Sonnentanz", "Ganz anders") < 0.5);
+        Assert.Equal(0, Match.Same("", "x"));
+    }
+
+    [Fact]
+    public void Complete_needs_tags_and_cover()
+    {
+        var full = new TrackInfo("a") { Title = "T", Artist = "A", Album = "B", Year = 2020, Track = 1, Covers = 1 };
+        Assert.True(AutoTag.Complete(full));
+        Assert.False(AutoTag.Complete(full with { Covers = 0 }));
+    }
+
+    [Fact]
+    public void Fill_missing_keeps_existing_values()
+    {
+        var r = new Release("dz:1", "Single", "Band", "", "2019-05-01", "", "Dance", [], 1);
+        var e = AutoTag.FillMissing(new TrackInfo("a") { Title = "Eigen", Artist = "" }, r, new ReleaseTrack(1, 1, "Fremd", "Band", TimeSpan.Zero, "dz:2"));
+        Assert.Null(e.Title);
+        Assert.Equal("Band", e.Artist);
+        Assert.Equal(2019u, e.Year);
+        Assert.Equal("Dance", e.Genre);
+    }
+
+    [Fact]
+    public void Deezer_album_parses_positions_discs_and_never_writes_musicbrainz_ids()
+    {
+        using var album = System.Text.Json.JsonDocument.Parse("""
+            {"id":302127,"title":"Discovery","release_date":"2001-03-07","cover_xl":"https://x/images/cover/ab/1000x1000-000000-80-0-0.jpg",
+             "artist":{"name":"Daft Punk"},"genres":{"data":[{"name":"Electro"}]}}
+            """);
+        using var tracks = System.Text.Json.JsonDocument.Parse("""
+            {"data":[{"id":3135553,"title":"One More Time","duration":320,"track_position":1,"disk_number":1,"artist":{"name":"Daft Punk"}},
+                     {"id":3135554,"title":"Aerodynamic","duration":212,"track_position":2,"disk_number":1,"artist":{"name":"Daft Punk"}}]}
+            """);
+        var r = Deezer.ParseAlbum(album.RootElement, tracks.RootElement);
+        Assert.Equal("dz:302127", r.Id);
+        Assert.Equal(2001u, r.Year);
+        Assert.Equal("Electro", r.Genre);
+        Assert.Equal(2, r.Tracks[1].Number);
+        var edit = AlbumMatch.Edit(r, r.Tracks[0]);
+        Assert.Null(edit.ReleaseId);
+        Assert.Null(edit.RecordingId);
+        Assert.Equal("https://x/images/cover/ab/1200x1200-000000-80-0-0.jpg", Deezer.CoverUrl(r.Cover, 1200));
+    }
+
+    [Fact]
+    public void Deezer_album_hits_get_a_similarity_score()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            {"data":[{"id":1,"title":"Discovery","nb_tracks":14,"artist":{"name":"Daft Punk"}},{"id":2,"title":"Homework","nb_tracks":16,"artist":{"name":"Daft Punk"}}]}
+            """);
+        var hits = Deezer.ParseAlbumHits(doc.RootElement, "Daft Punk", "Discovery");
+        Assert.Equal(100, hits[0].Score);
+        Assert.True(hits[1].Score < AutoTag.MinScore);
+        Assert.Equal("dz:1", AutoTag.Pick(hits, "Discovery", 14)?.Id);
+    }
+
+    /// <summary>Echte Abfrage bei MusicBrainz und Deezer; nur mit GIMBO_NET_TESTS=1 (nicht in der CI).</summary>
+    [SkippableFact]
+    public async Task Live_lookup_finds_a_well_known_single()
+    {
+        Skip.IfNot(Environment.GetEnvironmentVariable("GIMBO_NET_TESTS") == "1");
+        using var http = MusicBrainz.CreateClient("test");
+        var hit = await AutoTag.FindTrackAsync(http, new TrackInfo(@"C:\m\Daft Punk - One More Time.mp3"), CancellationToken.None);
+        Assert.NotNull(hit);
+        Assert.Equal(1, Match.Same("One More Time", hit.Value.Track.Title));
+        var dz = await new Deezer(http).SearchTracksAsync("Daft Punk", "One More Time");
+        Assert.NotEmpty(dz);
+        var album = await new Deezer(http).GetAlbumAsync(dz[0].AlbumId.ToString());
+        Assert.Contains(album.Tracks, t => t.RecordingId == Deezer.Prefix + dz[0].Id && t.Number > 0);
+        Assert.NotNull(await Lookup.DownloadAsync(http, album.Cover, 500));
+    }
+}

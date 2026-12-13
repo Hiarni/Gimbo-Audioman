@@ -66,3 +66,7 @@ die folgende Software anderer Hersteller, jeweils unter deren eigener Lizenz.
   Internet Archive). The images are uploaded by users and may be protected by copyright; they are embedded only into the
   user's own files. Cover kommen auf Anfrage vom Cover Art Archive; die Bilder können urheberrechtlich geschützt sein und
   werden nur in die eigenen Dateien des Benutzers eingebettet.
+- **Deezer:** when MusicBrainz has no match, track and album data and covers are fetched on request from the public
+  [Deezer API](https://developers.deezer.com/api) (no account, no key). Covers may be protected by copyright and are embedded
+  only into the user's own files. Fehlt ein Treffer bei MusicBrainz, kommen Titel-, Albumdaten und Cover auf Anfrage von der
+  öffentlichen Deezer-Schnittstelle (ohne Konto und Schlüssel); Cover werden nur in die eigenen Dateien eingebettet.

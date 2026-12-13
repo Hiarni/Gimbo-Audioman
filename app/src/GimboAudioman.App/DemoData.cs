@@ -49,6 +49,14 @@ public sealed class DemoData
                 Title = c[i], Artist = "Duo C", AlbumArtist = "Duo C", Album = "Live im Saal", Year = 2023,
                 Track = (uint)(i + 1), Disc = 1, DiscCount = 2, Genre = "Folk", Codec = Codec.Aac, Bitrate = 256, SampleRate = 48000,
             });
+        // Sampler: Albuminterpret „Various Artists“, darum bleibt der Interpret im Dateinamen ({Titelinterpret})
+        (string Artist, string Title)[] d = [("Gruppe D", "Sommerwind"), ("Künstlerin E", "Nachtlicht")];
+        for (var i = 0; i < d.Length; i++)
+            Tracks.Add(new TrackInfo($@"{Root}\Sommer Mix\{d[i].Artist} - {d[i].Title}.mp3")
+            {
+                Title = d[i].Title, Artist = d[i].Artist, AlbumArtist = "Various Artists", Album = "Sommer Mix 2024", Year = 2024,
+                Track = (uint)(i + 1), Genre = "House", Codec = Codec.Mp3, Bitrate = 256, SampleRate = 44100,
+            });
     }
 
     /// <summary>Gemaltes Cover je Album (Verlauf mit Kreisen), damit die Bilder nicht leer wirken.</summary>

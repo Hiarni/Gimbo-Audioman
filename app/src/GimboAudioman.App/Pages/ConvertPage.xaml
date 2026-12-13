@@ -6,6 +6,7 @@
     xmlns:c="clr-namespace:GimboAudioman.App.Controls"
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
     AllowDrop="True"
     Drop="OnDrop">
     <Page.InputBindings>
@@ -42,45 +43,78 @@
                 </WrapPanel>
                 <TextBlock Margin="0,4,0,0" Text="{Binding TargetHint}" TextWrapping="Wrap" />
                 <TextBlock Margin="0,4,0,0" Style="{StaticResource Faint}" Text="{Binding OutputText}" />
-                <TextBlock Margin="0,4,0,0" Style="{StaticResource Faint}" Text="{l:T 'Verlustbehaftete Quellen (MP3, AAC …) werden nicht noch einmal komprimiert, das kostet nur Qualität. Tags und Cover kommen mit. Qualität und Ziel unter Einstellungen → Konvertieren.', 'Lossy sources (MP3, AAC …) are not compressed again, that only costs quality. Tags and covers come along. Quality and target in Settings → Convert.'}" />
+                <ui:ToggleSwitch Margin="0,10,0,0" Content="{l:T 'Auch verlustbehaftete Quellen umwandeln (MP3, AAC …)', 'Also convert lossy sources (MP3, AAC …)'}" IsChecked="{Binding ConvertLossy}" />
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource Faint}" TextWrapping="Wrap" Text="{l:T 'Für Geräte, die nur ein bestimmtes Format abspielen. Jede weitere Komprimierung kostet etwas Qualität, und WAV oder FLAC aus MP3 wird nur größer, nicht besser. Tags und Cover kommen mit; Qualität und Ziel unter Einstellungen → Konvertieren.', 'For devices that only play one format. Every extra compression costs some quality, and WAV or FLAC from MP3 only gets bigger, not better. Tags and covers come along; quality and target in Settings → Convert.'}" />
             </StackPanel>
         </Border>
 
         <Border Grid.Row="4" Padding="4" Style="{StaticResource Card}">
-            <ui:ListView BorderThickness="0" ItemsSource="{Binding ConvertRows}" VirtualizingPanel.ScrollUnit="Pixel">
-                <ui:ListView.Resources>
-                    <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
-                        <Setter Property="b:Wheel.ScrollPage" Value="True" />
-                    </Style>
-                </ui:ListView.Resources>
-                <ui:ListView.View>
-                    <ui:GridView>
-                        <ui:GridViewColumn Width="560" Header="{l:T 'Datei', 'File'}">
-                            <ui:GridViewColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Plan.Target}" />
-                                </DataTemplate>
-                            </ui:GridViewColumn.CellTemplate>
-                        </ui:GridViewColumn>
-                        <ui:GridViewColumn Width="190" Header="{l:T 'Quelle', 'Source'}">
-                            <ui:GridViewColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Source}" />
-                                </DataTemplate>
-                            </ui:GridViewColumn.CellTemplate>
-                        </ui:GridViewColumn>
-                        <ui:GridViewColumn Width="330" Header="{l:T 'Zustand', 'State'}">
-                            <ui:GridViewColumn.CellTemplate>
-                                <DataTemplate>
-                                    <Border Style="{StaticResource Chip}" Tag="{Binding Tone}">
-                                        <TextBlock Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
-                                    </Border>
-                                </DataTemplate>
-                            </ui:GridViewColumn.CellTemplate>
-                        </ui:GridViewColumn>
-                    </ui:GridView>
-                </ui:ListView.View>
-            </ui:ListView>
+            <DockPanel>
+                <!-- Markieren: alle/keine, Zahl, und automatisch taggen nur für die markierten Dateien -->
+                <DockPanel Margin="12,8,8,6" DockPanel.Dock="Top" LastChildFill="False">
+                    <CheckBox Margin="0,0,10,0" AutomationProperties.Name="{l:T 'Alle markieren', 'Mark all'}" IsChecked="{Binding ConvertSource.AllChecked}" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle markieren oder keine', 'Mark all or none'}" />
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding ConvertSource.CheckedText}" />
+                    <ui:Button DockPanel.Dock="Right" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Icon="{ui:SymbolIcon Dismiss24}" Visibility="{Binding AutoRunning, Converter={StaticResource Vis}}" />
+                    <ui:Button DockPanel.Dock="Right" Command="{Binding AutoTagSourceCommand}" CommandParameter="{Binding ConvertSource}" Content="{l:T 'Markierte automatisch taggen', 'Tag marked automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" ToolTip="{l:T 'Tags und Cover der markierten Dateien bei MusicBrainz und Deezer suchen, nur eindeutige Treffer übernehmen; danach plant die Seite neu', 'Look up tags and covers of the marked files on MusicBrainz and Deezer, apply only clear matches; then the page plans again'}" Visibility="{Binding AutoRunning, Converter={StaticResource NotVis}}" />
+                </DockPanel>
+                <ui:ListView BorderThickness="0" ItemsSource="{Binding ConvertRows}" VirtualizingPanel.ScrollUnit="Pixel">
+                    <ui:ListView.Resources>
+                        <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                            <Setter Property="b:Wheel.ScrollPage" Value="True" />
+                        </Style>
+                    </ui:ListView.Resources>
+                    <ui:ListView.ItemContainerStyle>
+                        <Style TargetType="ui:ListViewItem" BasedOn="{StaticResource {x:Type ui:ListViewItem}}">
+                            <Style.Triggers>
+                                <!-- nicht markiert: blass, bleibt beim Ausführen liegen -->
+                                <DataTrigger Binding="{Binding Track.IsChecked}" Value="False">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ui:ListView.ItemContainerStyle>
+                    <ui:ListView.View>
+                        <ui:GridView>
+                            <ui:GridViewColumn Width="44">
+                                <ui:GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox AutomationProperties.Name="{l:T 'Markiert', 'Marked'}" IsChecked="{Binding Track.IsChecked}" Style="{StaticResource RowCheck}" />
+                                    </DataTemplate>
+                                </ui:GridViewColumn.CellTemplate>
+                            </ui:GridViewColumn>
+                            <ui:GridViewColumn Width="560" Header="{l:T 'Datei', 'File'}">
+                                <ui:GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Plan.Target}" />
+                                    </DataTemplate>
+                                </ui:GridViewColumn.CellTemplate>
+                            </ui:GridViewColumn>
+                            <ui:GridViewColumn Width="190" Header="{l:T 'Quelle', 'Source'}">
+                                <ui:GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Source}" />
+                                    </DataTemplate>
+                                </ui:GridViewColumn.CellTemplate>
+                            </ui:GridViewColumn>
+                            <ui:GridViewColumn Width="330" Header="{l:T 'Zustand', 'State'}">
+                                <ui:GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="B" Style="{StaticResource Chip}" Tag="{Binding Tone}">
+                                            <TextBlock x:Name="S" Text="{Binding State}" TextTrimming="CharacterEllipsis" ToolTip="{Binding State}" />
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Track.IsChecked}" Value="False">
+                                                <Setter TargetName="B" Property="Tag" Value="Neutral" />
+                                                <Setter TargetName="S" Property="Text" Value="{l:T 'nicht markiert', 'not marked'}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ui:GridViewColumn.CellTemplate>
+                            </ui:GridViewColumn>
+                        </ui:GridView>
+                    </ui:ListView.View>
+                </ui:ListView>
+            </DockPanel>
         </Border>
 
         <Grid Grid.Row="5" Margin="0,12,0,0">

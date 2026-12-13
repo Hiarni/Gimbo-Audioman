@@ -91,9 +91,9 @@ public sealed partial class MainViewModel
         foreach (var f in Fields) f.Load(infos);
         SelectionText = Selected.Count switch
         {
-            0 => L.T("Nichts gewählt", "Nothing selected"),
+            0 => L.T("Nichts markiert", "Nothing marked"),
             1 => Selected[0].FileName,
-            var n => L.T($"{n} Titel gewählt", $"{n} tracks selected"),
+            var n => L.T($"{n} Titel markiert", $"{n} tracks marked"),
         };
         Hits.Clear();
         HitsText = "";
@@ -218,32 +218,36 @@ public sealed partial class MainViewModel
         await WriteAsync(r => r.Info.Covers > 0 ? () => TagIo.RemoveCovers(r.Info.Path) : null, L.T("Cover entfernt.", "Cover removed."));
     }
 
-    /// <summary>Cover aus dem Cover Art Archive, über die MusicBrainz-Album-Kennung in den Tags.</summary>
+    /// <summary>Cover aus dem Cover Art Archive (über die MusicBrainz-Album-Kennung); ohne Kennung bei Deezer nach Album oder Titel.</summary>
     [RelayCommand]
     private async Task FetchCover()
     {
-        var groups = Selected.Where(r => r.Info.ReleaseId.Length > 0).GroupBy(r => r.Info.ReleaseId).ToList();
-        if (groups.Count == 0)
-        {
-            Show(L.T("Ohne Album aus MusicBrainz kein Cover: erst „Album suchen“ und übernehmen.", "No cover without a MusicBrainz album: first use “Find album” and apply it."), InfoBarSeverity.Warning);
-            return;
-        }
+        if (Selected.Count == 0) return;
+        // Je Album einmal suchen: MusicBrainz-Kennung, sonst Albuminterpret + Album, ohne Album je Titel
+        static string Key(TrackInfo f) => f.ReleaseId.Length > 0 ? f.ReleaseId
+            : f.Album.Length > 0 ? (f.AlbumArtist.Length > 0 ? f.AlbumArtist : f.Artist) + "|" + f.Album : f.Path;
         Online = true;
         try
         {
             var images = new Dictionary<string, byte[]>();
-            foreach (var g in groups)
-                if (await CoverArt.FrontAsync(Web, g.Key, null, Settings.CoverSize) is { } img) images[g.Key] = img;
+            foreach (var g in Selected.GroupBy(r => Key(r.Info)))
+            {
+                var f = g.First().Info;
+                var img = f.ReleaseId.Length > 0 ? await CoverArt.FrontAsync(Web, f.ReleaseId, null, Settings.CoverSize) : null;
+                img ??= await Lookup.FindCoverAsync(Web, f, Settings.CoverSize);
+                if (img is not null) images[g.Key] = img;
+            }
             if (images.Count == 0)
             {
-                Show(L.T("Das Cover Art Archive hat für dieses Album kein Titelbild.", "The Cover Art Archive has no front cover for this album."), InfoBarSeverity.Warning);
+                Show(L.T("Kein Cover gefunden (Cover Art Archive und Deezer). Album und Interpret prüfen oder ein Bild wählen.", "No cover found (Cover Art Archive and Deezer). Check album and artist or choose an image."), InfoBarSeverity.Warning);
                 return;
             }
-            await WriteAsync(r => images.TryGetValue(r.Info.ReleaseId, out var b) ? () => TagIo.SetCover(r.Info.Path, b) : null, L.T("Cover geholt und eingebettet.", "Cover fetched and embedded."));
+            await WriteAsync(r => images.TryGetValue(Key(r.Info), out var b) ? () => TagIo.SetCover(r.Info.Path, b) : null,
+                L.T($"Cover geholt und eingebettet ({images.Count} von {Selected.GroupBy(r => Key(r.Info)).Count()}).", $"Cover fetched and embedded ({images.Count} of {Selected.GroupBy(r => Key(r.Info)).Count()})."));
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            Show(L.T("Cover Art Archive nicht erreichbar: ", "Cover Art Archive not reachable: ") + ex.Message, InfoBarSeverity.Error);
+            Show(L.T("Cover-Suche nicht erreichbar: ", "Cover lookup not reachable: ") + ex.Message, InfoBarSeverity.Error);
         }
         finally
         {
@@ -255,11 +259,27 @@ public sealed partial class MainViewModel
     private async Task FindAlbum()
     {
         if (Selected.Count == 0) return;
-        var artist = FAlbumArtist.Text.Length > 0 ? FAlbumArtist.Text : FArtist.Text;
+        var guess = Core.Online.AutoTag.Guess(Selected[0].Info);
+        var artist = FAlbumArtist.Text.Length > 0 ? FAlbumArtist.Text : FArtist.Text.Length > 0 ? FArtist.Text : guess.Artist;
         var album = FAlbum.Text;
+        var title = FTitle.Text.Length > 0 ? FTitle.Text : guess.Title;
+        // Erst MusicBrainz, dahinter Deezer (kennt viele Singles und Sampler, die MusicBrainz fehlen)
         await SearchAsync(album.Length > 0
-            ? ct => new MusicBrainz(Web).SearchReleasesAsync(artist, album, Selected.Count, ct)
-            : ct => new MusicBrainz(Web).SearchRecordingsAsync(artist, FTitle.Text.Length > 0 ? FTitle.Text : Path.GetFileNameWithoutExtension(Selected[0].Info.Path), ct));
+            ? async ct => [.. await MbOrNothing(new MusicBrainz(Web).SearchReleasesAsync(artist, album, Selected.Count, ct)), .. await new Deezer(Web).SearchAlbumsAsync(artist, album, ct)]
+            : async ct => [.. await MbOrNothing(new MusicBrainz(Web).SearchRecordingsAsync(artist, title, ct)),
+                           .. (await new Deezer(Web).SearchTracksAsync(artist, title, ct)).DistinctBy(t => t.AlbumId)
+                               .Select(t => new ReleaseHit(Deezer.Prefix + t.AlbumId, t.Album, t.Artist, "", "", 0, "Deezer", 0) { Cover = t.Cover })]);
+    }
+
+    /// <summary>MusicBrainz ausgelastet (503) oder weg: ohne seine Treffer weiter, Deezer sucht trotzdem.</summary>
+    private async Task<List<ReleaseHit>> MbOrNothing(Task<List<ReleaseHit>> mb)
+    {
+        try { return await mb; }
+        catch (HttpRequestException)
+        {
+            Show(L.T("MusicBrainz ist gerade ausgelastet, gezeigt werden nur Treffer von Deezer.", "MusicBrainz is busy right now, only Deezer results are shown."), InfoBarSeverity.Warning);
+            return [];
+        }
     }
 
     private async Task SearchAsync(Func<CancellationToken, Task<List<ReleaseHit>>> search)
@@ -278,7 +298,7 @@ public sealed partial class MainViewModel
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             HitsText = "";
-            Show(L.T("MusicBrainz nicht erreichbar: ", "MusicBrainz not reachable: ") + ex.Message, InfoBarSeverity.Error);
+            Show(L.T("Online-Suche nicht erreichbar: ", "Online lookup not reachable: ") + ex.Message, InfoBarSeverity.Error);
         }
         finally
         {
@@ -294,7 +314,7 @@ public sealed partial class MainViewModel
         Online = true;
         try
         {
-            var release = await new MusicBrainz(Web).GetReleaseAsync(SelectedHit.Hit.Id);
+            var release = await Lookup.GetReleaseAsync(Web, SelectedHit.Hit.Id);
             var match = AlbumMatch.Match(Selected.Select(r => r.Info).ToList(), release);
             if (match.Count == 0)
             {
@@ -304,7 +324,7 @@ public sealed partial class MainViewModel
             byte[]? cover = null;
             if (EmbedCover)
             {
-                try { cover = await CoverArt.FrontAsync(Web, release.Id, release.ReleaseGroupId, Settings.CoverSize); }
+                try { cover = await Lookup.CoverAsync(Web, release, Settings.CoverSize); }
                 catch (HttpRequestException) { }
             }
             var missing = Selected.Count - match.Count;
@@ -313,12 +333,12 @@ public sealed partial class MainViewModel
                 TagIo.Write(r.Info.Path, AlbumMatch.Edit(release, t));
                 if (cover is not null) TagIo.SetCover(r.Info.Path, cover);
             } : null, L.T($"„{release.Title}“ übernommen: {match.Count} Titel", $"“{release.Title}” applied: {match.Count} tracks")
-                     + (cover is not null ? L.T(" mit Cover", " with cover") : EmbedCover ? L.T(", kein Cover im Archiv", ", no cover in the archive") : "")
+                     + (cover is not null ? L.T(" mit Cover", " with cover") : EmbedCover ? L.T(", kein Cover gefunden", ", no cover found") : "")
                      + (missing > 0 ? L.T($", {missing} ohne passenden Titel.", $", {missing} without a matching track.") : "."));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            Show(L.T("MusicBrainz nicht erreichbar: ", "MusicBrainz not reachable: ") + ex.Message, InfoBarSeverity.Error);
+            Show(L.T("Online-Suche nicht erreichbar: ", "Online lookup not reachable: ") + ex.Message, InfoBarSeverity.Error);
         }
         finally
         {

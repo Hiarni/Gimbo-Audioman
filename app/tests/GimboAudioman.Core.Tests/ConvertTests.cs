@@ -34,10 +34,12 @@ public sealed class ConvertTests : IDisposable
     }
 
     [Fact]
-    public void Lossy_to_lossy_is_allowed_when_switched_on()
+    public void Lossy_sources_convert_to_any_format_when_switched_on()
     {
-        var p = Converter.Plan(T(@"C:\m\a.mp3", Codec.Mp3), ConvertTarget.Opus, new AppSettings { AllowLossyToLossy = true }, null, _ => false);
-        Assert.Equal(ConvertAction.Encode, p.Action);
+        var s = new AppSettings { ConvertLossy = true };
+        Assert.Equal(ConvertAction.Encode, Converter.Plan(T(@"C:\m\a.mp3", Codec.Mp3), ConvertTarget.Opus, s, null, _ => false).Action);
+        Assert.Equal(ConvertAction.Encode, Converter.Plan(T(@"C:\m\a.mp3", Codec.Mp3), ConvertTarget.Wav, s, null, _ => false).Action);
+        Assert.Equal(ConvertAction.Encode, Converter.Plan(T(@"C:\m\a.m4a", Codec.Aac), ConvertTarget.Flac, s, null, _ => false).Action);
     }
 
     [Fact]

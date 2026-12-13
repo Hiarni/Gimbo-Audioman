@@ -59,10 +59,12 @@ public sealed partial class MainViewModel : ObservableObject
             _noticeTimer.Stop();
             NoticeOpen = false;
         };
-        RenameSource = new FileSource(this);
-        ConvertSource = new FileSource(this);
+        RenameSource = new FileSource(this, p => Settings.RenamePaths = p);
+        ConvertSource = new FileSource(this, p => Settings.ConvertPaths = p);
         RenameSource.Changed += RefreshRename;
         ConvertSource.Changed += RefreshConvert;
+        RenameSource.CheckedChanged += UpdateRenameSummary;
+        ConvertSource.CheckedChanged += UpdateConvertSummary;
         _target = settings.Target;
         _renamePattern = settings.RenamePattern;
         CanUndoRename = Core.Rename.Renamer.LoadJournal(store.RenameJournal) is not null;
@@ -78,12 +80,14 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSearchChanged(string value) => TracksView.Refresh();
 
     /// <summary>Hinweisleiste: schließt sich nach 10 s, Fehler nach 20 s (wie Gimbo Bench).</summary>
-    public void Show(string text, InfoBarSeverity severity = InfoBarSeverity.Informational)
+    /// <param name="sticky">Bleibt stehen, bis die nächste Meldung kommt (Fortschritt).</param>
+    public void Show(string text, InfoBarSeverity severity = InfoBarSeverity.Informational, bool sticky = false)
     {
         Notice = text;
         NoticeSeverity = severity;
         NoticeOpen = true;
         _noticeTimer.Stop();
+        if (sticky) return;
         _noticeTimer.Interval = TimeSpan.FromSeconds(severity == InfoBarSeverity.Error ? 20 : 10);
         _noticeTimer.Start();
     }
@@ -124,7 +128,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Lädt Ordner (mit Unterordnern) und Dateien. Ein einzelner Ordner wird zur Grundlage fürs Umbenennen.</summary>
-    public async Task LoadAsync(IReadOnlyList<string> paths, bool replace)
+    public async Task LoadAsync(IReadOnlyList<string> paths, bool replace, bool restoring = false)
     {
         if (Busy) return;
         Busy = true;
@@ -135,6 +139,8 @@ public sealed partial class MainViewModel : ObservableObject
             if (replace) Tracks.Clear();
             var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
+            Settings.LibraryPaths = replace ? [.. paths] : [.. Settings.LibraryPaths.Union(paths, StringComparer.OrdinalIgnoreCase)];
+            SaveSettings();
             if (folders.Count == 1 && (replace || Root.Length == 0))
             {
                 Root = folders[0];
@@ -146,7 +152,7 @@ public sealed partial class MainViewModel : ObservableObject
                 Root = Tracks.Count > 0 ? CommonFolder(Tracks.Select(t => t.Info.Path)) : "";
             }
             ReportRead(rows.Length, unreadable);
-            if (rows.Length > 0 && Settings.AutoTagOnLoad && App.Demo is null) _ = AutoTagAsync(rows);
+            if (rows.Length > 0 && Settings.AutoTagOnLoad && !restoring && App.Demo is null) _ = AutoTagAsync(rows);
         }
         finally
         {
@@ -195,10 +201,16 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Nach Änderungen an Dateien: die Zeile neu einlesen (Pfad ggf. neu).</summary>
+    /// <summary>Datei neu lesen; dieselbe Datei in Bibliothek, Umbenennen und Konvertieren gleich mit, damit alle Listen stimmen.</summary>
     private void Refresh(TrackRow row, string? newPath = null)
     {
-        var info = TagIo.TryRead(newPath ?? row.Info.Path, out var err);
-        row.Info = info;
-        row.Error = err;
+        var old = row.Info.Path;
+        var info = TagIo.TryRead(newPath ?? old, out var err);
+        foreach (var r in Tracks.Concat(RenameSource.Rows).Concat(ConvertSource.Rows).Append(row)
+                     .Where(r => string.Equals(r.Info.Path, old, StringComparison.OrdinalIgnoreCase)))
+        {
+            r.Info = info;
+            r.Error = err;
+        }
     }
 }

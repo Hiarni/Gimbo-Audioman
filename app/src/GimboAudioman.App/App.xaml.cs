@@ -116,7 +116,15 @@ public partial class App : Application
             Vm.Show(L.T("Eingebautes ffmpeg ließ sich nicht entpacken: ", "Built-in ffmpeg could not be unpacked: ") + ex.Message, Wpf.Ui.Controls.InfoBarSeverity.Error);
         }
         await Vm.RefreshFfmpegAsync();
-        if (Directory.Exists(settings.LastFolder)) await Vm.LoadAsync([settings.LastFolder], replace: true);
+        if (settings.RestoreLast)
+        {
+            // Was zuletzt offen war, wieder laden; verschwundene Ordner und Dateien (abgesteckte Laufwerke) fallen still weg.
+            static List<string> Still(List<string> p) => p.Where(x => Directory.Exists(x) || File.Exists(x)).ToList();
+            var lib = Still(settings.LibraryPaths.Count > 0 ? settings.LibraryPaths : [settings.LastFolder]);
+            if (lib.Count > 0) await Vm.LoadAsync(lib, replace: true, restoring: true);
+            if (Still(settings.RenamePaths) is { Count: > 0 } rp) await Vm.RenameSource.LoadAsync(rp, add: false, restoring: true);
+            if (Still(settings.ConvertPaths) is { Count: > 0 } cp) await Vm.ConvertSource.LoadAsync(cp, add: false, restoring: true);
+        }
         await Vm.CheckUpdateAutoAsync();
     }
 

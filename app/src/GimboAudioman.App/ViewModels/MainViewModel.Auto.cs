@@ -9,106 +9,180 @@ using Wpf.Ui.Controls;
 namespace GimboAudioman.App.ViewModels;
 
 /// <summary>
-/// Automatisch taggen: je Album bei MusicBrainz suchen und nur eindeutige Treffer übernehmen (Regeln in <see cref="Core.Online.AutoTag"/>),
-/// auf Wunsch mit Cover; Alben mit MusicBrainz-Kennung, aber ohne Cover bekommen nur das Cover.
+/// Automatisch taggen (Regeln in <see cref="Core.Online.AutoTag"/>): Alben als Ganzes, Titel ohne Album einzeln,
+/// erst MusicBrainz, dann Deezer. Nur eindeutige Treffer werden geschrieben; vollständige Dateien bleiben unberührt.
 /// </summary>
 public sealed partial class MainViewModel
 {
     [ObservableProperty]
-    private string _autoText = "";
+    private bool _autoRunning;
 
     private CancellationTokenSource? _autoCts;
 
-    /// <summary>Knopf „Automatisch“: für die Auswahl, ohne Auswahl für die ganze Bibliothek.</summary>
+    /// <summary>Bibliothek: die markierten Titel, ohne Markierung alle.</summary>
     [RelayCommand]
     private Task AutoTag() => AutoTagAsync(Selected.Count > 0 ? Selected : Tracks.ToList());
 
+    /// <summary>Umbenennen und Konvertieren: die markierten Dateien der Seite; danach plant die Seite mit den neuen Tags neu.</summary>
+    [RelayCommand]
+    private Task AutoTagSource(FileSource source) => AutoTagAsync(source.Rows.Where(r => r.IsChecked).ToList());
+
     [RelayCommand]
     private void CancelAutoTag() => _autoCts?.Cancel();
+
+    private sealed class Tally
+    {
+        public int Albums, Singles, Filled, Covers, NotFound, Failed;
+        public List<string> Missing { get; } = [];
+    }
 
     public async Task AutoTagAsync(IEnumerable<TrackRow> rows)
     {
         if (Online || App.Demo is not null) return;
         var list = rows.Where(r => r.Error is null).ToList();
-        var rowOf = list.GroupBy(r => r.Info.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        var albums = Core.Online.AutoTag.Albums(list.Select(r => r.Info));
-        var noAlbum = list.Count(r => r.Info.Album.Length == 0);
-        if (albums.Count == 0)
+        if (list.Count == 0)
         {
-            Show(L.T("Kein Titel hat einen Album-Tag; ohne Album geht es nur von Hand („Album suchen“ mit dem Titel).", "No track has an album tag; without an album only by hand (“Find album” by title)."), InfoBarSeverity.Warning);
+            Show(L.T("Nichts markiert.", "Nothing marked."), InfoBarSeverity.Warning);
             return;
         }
+        var rowOf = list.GroupBy(r => r.Info.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var todo = list.Select(r => r.Info).Where(f => !Core.Online.AutoTag.Complete(f)).ToList();
+        if (todo.Count == 0)
+        {
+            Show(L.T("Alles schon vollständig getaggt, mit Cover.", "Everything is already fully tagged, with covers."), InfoBarSeverity.Success);
+            return;
+        }
+        // Alben als Ganzes (auch ihre schon vollständigen Titel, damit die Titelzahl stimmt), Titel ohne Album einzeln.
+        var albums = Core.Online.AutoTag.Albums(list.Select(r => r.Info)).Where(a => a.Any(f => todo.Contains(f))).ToList();
+        var singles = todo.Where(f => f.Album.Length == 0).ToList();
+        var steps = albums.Count + singles.Count;
+
         _autoCts = new CancellationTokenSource();
         var ct = _autoCts.Token;
-        Online = true;
-        int tagged = 0, covers = 0, unsure = 0, failed = 0;
-        var unsureNames = new List<string>();
+        Online = AutoRunning = true;
+        var n = new Tally();
+        var step = 0;
+        void Progress(string what) => Show(L.T($"Automatisch ({++step} von {steps}): ", $"Automatic ({step} of {steps}): ") + what, InfoBarSeverity.Informational, sticky: true);
         try
         {
-            var mb = new MusicBrainz(Web);
-            for (var i = 0; i < albums.Count; i++)
+            foreach (var album in albums)
             {
-                var album = albums[i];
-                AutoText = L.T($"Album {i + 1} von {albums.Count}: {album[0].Album}", $"Album {i + 1} of {albums.Count}: {album[0].Album}");
-                if (Core.Online.AutoTag.Tagged(album))
-                {
-                    if (!Settings.AutoCover || album.Any(f => f.Covers > 0)) continue;
-                    if (await CoverArt.FrontAsync(Web, album[0].ReleaseId, null, Settings.CoverSize, ct) is not { } img) continue;
-                    failed += await WriteAlbumAsync(album, rowOf, f => TagIo.SetCover(f.Path, img));
-                    covers++;
-                    continue;
-                }
-                var artist = album[0].AlbumArtist.Length > 0 ? album[0].AlbumArtist : album[0].Artist;
-                var hit = Core.Online.AutoTag.Pick(await mb.SearchReleasesAsync(artist, album[0].Album, album.Count, ct), album[0].Album, album.Count);
-                var release = hit is null ? null : await mb.GetReleaseAsync(hit.Id, ct);
-                var match = release is null ? null : AlbumMatch.Match(album, release);
-                if (release is null || match is null || !Core.Online.AutoTag.Sure(album, match))
-                {
-                    unsure++;
-                    unsureNames.Add(album[0].Album);
-                    continue;
-                }
-                byte[]? cover = null;
-                if (Settings.AutoCover)
-                {
-                    try { cover = await CoverArt.FrontAsync(Web, release.Id, release.ReleaseGroupId, Settings.CoverSize, ct); }
-                    catch (HttpRequestException) { }
-                }
-                failed += await WriteAlbumAsync(album, rowOf, f =>
-                {
-                    TagIo.Write(f.Path, AlbumMatch.Edit(release, match[f]));
-                    if (cover is not null) TagIo.SetCover(f.Path, cover);
-                });
-                tagged++;
-                if (cover is not null) covers++;
+                Progress(album[0].Album);
+                await AutoAlbumAsync(album, rowOf, n, ct);
             }
-            Show(L.T($"Automatisch: {tagged} Alben getaggt, {covers} Cover", $"Automatic: {tagged} albums tagged, {covers} covers")
-                 + (unsure > 0 ? L.T($", {unsure} nicht eindeutig (von Hand: {string.Join(", ", unsureNames.Take(3))}{(unsure > 3 ? " …" : "")})", $", {unsure} not certain (by hand: {string.Join(", ", unsureNames.Take(3))}{(unsure > 3 ? " …" : "")})") : "")
-                 + (noAlbum > 0 ? L.T($", {noAlbum} Titel ohne Album-Tag", $", {noAlbum} tracks without an album tag") : "")
-                 + (failed > 0 ? L.T($", {failed} Dateien nicht schreibbar", $", {failed} files not writable") : "") + ".",
-                failed > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+            foreach (var f in singles)
+            {
+                Progress(Path.GetFileNameWithoutExtension(f.Path));
+                await AutoSingleAsync(f, rowOf, n, ct);
+            }
+            Show(Report(n), n.Failed > 0 || n.NotFound > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
         }
         catch (OperationCanceledException)
         {
-            Show(L.T($"Automatisch abgebrochen: {tagged} Alben getaggt.", $"Automatic run cancelled: {tagged} albums tagged."), InfoBarSeverity.Warning);
+            Show(L.T("Abgebrochen. ", "Cancelled. ") + Report(n), InfoBarSeverity.Warning);
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException)
         {
-            Show(L.T("MusicBrainz nicht erreichbar: ", "MusicBrainz not reachable: ") + ex.Message, InfoBarSeverity.Error);
+            Show(L.T("Online-Suche nicht erreichbar: ", "Online lookup not reachable: ") + ex.Message + " " + Report(n), InfoBarSeverity.Error);
         }
         finally
         {
-            Online = false;
-            AutoText = "";
+            Online = AutoRunning = false;
             SetSelection(Selected);
             OnPropertyChanged(nameof(Summary));
+            RefreshRename();
+            RefreshConvert();
         }
     }
 
-    /// <summary>Schreibt in alle Dateien eines Albums und liest die Zeilen neu; gibt die Zahl der Fehler zurück.</summary>
-    private async Task<int> WriteAlbumAsync(List<TrackInfo> album, Dictionary<string, TrackRow> rowOf, Action<TrackInfo> write)
+    private async Task AutoAlbumAsync(List<TrackInfo> album, Dictionary<string, TrackRow> rowOf, Tally n, CancellationToken ct)
     {
-        var failed = await Task.Run(() => album.Count(f =>
+        if (Core.Online.AutoTag.Tagged(album))
+        {
+            // Album schon aus MusicBrainz: höchstens das Cover fehlt
+            if (!Settings.AutoCover || album.All(f => f.Covers > 0)) return;
+            if (await CoverArt.FrontAsync(Web, album[0].ReleaseId, null, Settings.CoverSize, ct) is not { } img) return;
+            n.Failed += await WriteAllAsync(album.Where(f => f.Covers == 0).ToList(), rowOf, f => TagIo.SetCover(f.Path, img));
+            n.Covers++;
+            return;
+        }
+        if (await Core.Online.AutoTag.FindAlbumAsync(Web, album, ct) is { } found)
+        {
+            var cover = Settings.AutoCover ? await TryCoverAsync(found.Release, ct) : null;
+            n.Failed += await WriteAllAsync(album, rowOf, f =>
+            {
+                TagIo.Write(f.Path, AlbumMatch.Edit(found.Release, found.Match[f]));
+                if (cover is not null) TagIo.SetCover(f.Path, cover);
+            });
+            n.Albums++;
+            if (cover is not null) n.Covers++;
+            return;
+        }
+        // Album selbst nicht eindeutig (z. B. ein eigener Sampler): je Titel nur Leeres füllen, Album und Nummern bleiben.
+        var any = false;
+        foreach (var f in album.Where(f => !Core.Online.AutoTag.Complete(f)))
+        {
+            if (await Core.Online.AutoTag.FindTrackAsync(Web, f, ct) is not { } hit) continue;
+            var edit = Core.Online.AutoTag.FillMissing(f, hit.Release, hit.Track);
+            var cover = Settings.AutoCover && f.Covers == 0 ? await TryCoverAsync(hit.Release, ct) : null;
+            if (edit.IsEmpty && cover is null) continue;
+            n.Failed += await WriteAllAsync([f], rowOf, x =>
+            {
+                if (!edit.IsEmpty) TagIo.Write(x.Path, edit);
+                if (cover is not null) TagIo.SetCover(x.Path, cover);
+            });
+            n.Filled++;
+            if (cover is not null) n.Covers++;
+            any = true;
+        }
+        if (!any)
+        {
+            n.NotFound++;
+            n.Missing.Add(album[0].Album);
+        }
+    }
+
+    private async Task AutoSingleAsync(TrackInfo f, Dictionary<string, TrackRow> rowOf, Tally n, CancellationToken ct)
+    {
+        if (await Core.Online.AutoTag.FindTrackAsync(Web, f, ct) is not { } hit)
+        {
+            n.NotFound++;
+            n.Missing.Add(Path.GetFileNameWithoutExtension(f.Path));
+            return;
+        }
+        var cover = Settings.AutoCover && f.Covers == 0 ? await TryCoverAsync(hit.Release, ct) : null;
+        n.Failed += await WriteAllAsync([f], rowOf, x =>
+        {
+            TagIo.Write(x.Path, AlbumMatch.Edit(hit.Release, hit.Track));
+            if (cover is not null) TagIo.SetCover(x.Path, cover);
+        });
+        n.Singles++;
+        if (cover is not null) n.Covers++;
+    }
+
+    private async Task<byte[]?> TryCoverAsync(Release r, CancellationToken ct)
+    {
+        try { return await Lookup.CoverAsync(Web, r, Settings.CoverSize, ct); }
+        catch (HttpRequestException) { return null; }
+    }
+
+    private static string Report(Tally n)
+    {
+        var parts = new List<string>();
+        if (n.Albums > 0) parts.Add(L.T($"{n.Albums} Alben getaggt", $"{n.Albums} albums tagged"));
+        if (n.Singles > 0) parts.Add(L.T($"{n.Singles} einzelne Titel getaggt", $"{n.Singles} single tracks tagged"));
+        if (n.Filled > 0) parts.Add(L.T($"{n.Filled} Titel ergänzt (Album blieb)", $"{n.Filled} tracks completed (album kept)"));
+        if (n.Covers > 0) parts.Add(L.T($"{n.Covers} Cover", $"{n.Covers} covers"));
+        if (n.NotFound > 0) parts.Add(L.T($"{n.NotFound} nicht eindeutig gefunden (von Hand: {string.Join(", ", n.Missing.Take(3))}{(n.NotFound > 3 ? " …" : "")})",
+            $"{n.NotFound} not found clearly (by hand: {string.Join(", ", n.Missing.Take(3))}{(n.NotFound > 3 ? " …" : "")})"));
+        if (n.Failed > 0) parts.Add(L.T($"{n.Failed} Dateien nicht schreibbar", $"{n.Failed} files not writable"));
+        return (parts.Count == 0 ? L.T("Nichts geändert", "Nothing changed") : string.Join(", ", parts)) + ".";
+    }
+
+    /// <summary>Schreibt in die Dateien und liest die Zeilen neu; gibt die Zahl der Fehler zurück.</summary>
+    private async Task<int> WriteAllAsync(List<TrackInfo> files, Dictionary<string, TrackRow> rowOf, Action<TrackInfo> write)
+    {
+        var failed = await Task.Run(() => files.Count(f =>
         {
             try
             {
@@ -120,7 +194,7 @@ public sealed partial class MainViewModel
                 return true;
             }
         }));
-        foreach (var f in album)
+        foreach (var f in files)
             if (rowOf.TryGetValue(f.Path, out var r)) Refresh(r);
         return failed;
     }

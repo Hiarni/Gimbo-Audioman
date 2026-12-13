@@ -99,8 +99,9 @@ public static class Converter
     }
 
     /// <summary>
-    /// Was mit einer Datei geschieht. Verlustbehaftet → verlustbehaftet verliert jedes Mal Qualität und spart wenig: übersprungen,
-    /// außer es ist in den Einstellungen erlaubt. Verlustbehaftet → verlustfrei macht die Datei nur größer, ohne Gewinn.
+    /// Was mit einer Datei geschieht. Verlustbehaftet → verlustbehaftet verliert jedes Mal Qualität, verlustbehaftet → verlustfrei
+    /// macht die Datei nur größer: beides übersprungen, außer „Auch verlustbehaftete Quellen umwandeln“ ist an (etwa für ein Gerät,
+    /// das nur ein Format abspielt).
     /// </summary>
     public static ConvertPlan Plan(TrackInfo src, ConvertTarget target, AppSettings s, string? root, Func<string, bool>? exists = null)
     {
@@ -113,10 +114,8 @@ public static class Converter
             plan = string.Equals(Path.GetExtension(src.Path), Extension(target), StringComparison.OrdinalIgnoreCase)
                 ? new(src, dest, ConvertAction.Skip, SkipReason.SameFormat)
                 : new(src, dest, ConvertAction.Remux);
-        else if (!src.Lossless && IsLossless(target))
-            plan = new(src, dest, ConvertAction.Skip, SkipReason.LossyToLossless);
-        else if (!src.Lossless && !s.AllowLossyToLossy)
-            plan = new(src, dest, ConvertAction.Skip, SkipReason.LossyToLossy);
+        else if (!src.Lossless && !s.ConvertLossy)
+            plan = new(src, dest, ConvertAction.Skip, IsLossless(target) ? SkipReason.LossyToLossless : SkipReason.LossyToLossy);
         else
             plan = new(src, dest, ConvertAction.Encode);
 
@@ -128,8 +127,8 @@ public static class Converter
     public static string ReasonText(SkipReason r) => r switch
     {
         SkipReason.SameFormat => L.T("schon im Zielformat", "already in the target format"),
-        SkipReason.LossyToLossy => L.T("schon verlustbehaftet", "already lossy"),
-        SkipReason.LossyToLossless => L.T("verlustbehaftet, verlustfrei bringt nichts", "lossy, lossless gains nothing"),
+        SkipReason.LossyToLossy => L.T("schon verlustbehaftet (Schalter oben)", "already lossy (switch above)"),
+        SkipReason.LossyToLossless => L.T("verlustbehaftet, wird nur größer (Schalter oben)", "lossy, only gets bigger (switch above)"),
         SkipReason.Unknown => L.T("Format unbekannt", "unknown format"),
         SkipReason.TargetExists => L.T("Ziel vorhanden", "target exists"),
         _ => "",

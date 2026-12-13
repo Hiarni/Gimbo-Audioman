@@ -19,8 +19,16 @@ public partial class LibraryPage : Page
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        var n = List.SelectedItems.Count;
+        AllBox.IsChecked = n == 0 ? false : n == List.Items.Count ? true : null;
         if (!IsLoaded) return;
         App.Vm.SetSelection(List.SelectedItems.Cast<TrackRow>());
+    }
+
+    private void OnAllClick(object sender, RoutedEventArgs e)
+    {
+        if (List.SelectedItems.Count == List.Items.Count) List.UnselectAll();
+        else List.SelectAll();
     }
 
     private async void OnDrop(object sender, DragEventArgs e)

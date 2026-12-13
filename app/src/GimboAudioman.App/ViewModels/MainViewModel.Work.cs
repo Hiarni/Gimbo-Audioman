@@ -40,7 +40,7 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private bool _canUndoRename;
 
-    public bool CanRename => RenameRows.Any(r => r.Item.State == RenameState.Ok);
+    public bool CanRename => RenameRows.Any(r => r.Track.IsChecked && r.Item.State == RenameState.Ok);
 
     partial void OnRenamePatternChanged(string value)
     {
@@ -48,6 +48,24 @@ public sealed partial class MainViewModel
         SaveSettings();
         RefreshRename();
     }
+
+    public bool RenameFolders
+    {
+        get => Settings.RenameFolders;
+        set
+        {
+            Settings.RenameFolders = value;
+            SaveSettings();
+            OnPropertyChanged();
+            RefreshRename();
+        }
+    }
+
+    public string RenameModeText => Settings.RenameFolders
+        ? L.T($"Ordner nach dem Muster entstehen unter {(RenameSource.Root.Length > 0 ? RenameSource.Root : "dem gewählten Ordner")}.",
+              $"Folders from the pattern are created below {(RenameSource.Root.Length > 0 ? RenameSource.Root : "the chosen folder")}.")
+        : L.T("Nur die Dateinamen ändern sich (der Teil nach dem letzten /), jede Datei bleibt in ihrem Ordner.",
+              "Only the file names change (the part after the last /), every file stays in its folder.");
 
     [RelayCommand]
     private void InsertToken(string token) => RenamePattern += token == "/" ? "/" : "{" + token + "}";
@@ -59,6 +77,7 @@ public sealed partial class MainViewModel
     {
         RenameRows.Clear();
         PatternError = "";
+        OnPropertyChanged(nameof(RenameModeText));
         var root = RenameSource.Root;
         if (root.Length == 0 || RenameSource.IsEmpty)
         {
@@ -68,16 +87,25 @@ public sealed partial class MainViewModel
         }
         try
         {
-            foreach (var item in Renamer.Plan(RenameSource.Rows.Select(r => r.Info), root, RenamePattern, App.Demo is null ? null : _ => false))
-                RenameRows.Add(new RenameRow(item, root));
+            var rowOf = RenameSource.Rows.ToDictionary(r => r.Info.Path, StringComparer.OrdinalIgnoreCase);
+            foreach (var item in Renamer.Plan(rowOf.Values.Select(r => r.Info), root, RenamePattern, App.Demo is null ? null : _ => false, Settings.RenameFolders))
+                RenameRows.Add(new RenameRow(item, root, rowOf[item.Old]));
         }
         catch (FormatException ex)
         {
             PatternError = ex.Message;
         }
-        int ok = RenameRows.Count(r => r.Item.State == RenameState.Ok), conflict = RenameRows.Count(r => r.Item.State == RenameState.Conflict);
-        RenameSummary = L.T($"{ok} Änderungen · {conflict} Konflikte · {RenameRows.Count - ok - conflict} unverändert",
-                            $"{ok} changes · {conflict} conflicts · {RenameRows.Count - ok - conflict} unchanged");
+        UpdateRenameSummary();
+    }
+
+    /// <summary>Zahlen unten, nach jedem Haken neu (ohne die Liste neu aufzubauen, damit sie nicht nach oben springt).</summary>
+    private void UpdateRenameSummary()
+    {
+        if (RenameSource.IsEmpty) return;
+        var on = RenameRows.Where(r => r.Track.IsChecked).ToList();
+        int ok = on.Count(r => r.Item.State == RenameState.Ok), conflict = on.Count(r => r.Item.State == RenameState.Conflict), off = RenameRows.Count - on.Count;
+        RenameSummary = L.T($"{ok} Änderungen · {conflict} Konflikte · {on.Count - ok - conflict} unverändert", $"{ok} changes · {conflict} conflicts · {on.Count - ok - conflict} unchanged")
+                        + (off > 0 ? L.T($" · {off} nicht markiert", $" · {off} not marked") : "");
         OnPropertyChanged(nameof(CanRename));
     }
 
@@ -86,7 +114,7 @@ public sealed partial class MainViewModel
     {
         if (!CanRename || App.Demo is not null) return;
         var errors = new List<string>();
-        var items = RenameRows.Select(r => r.Item).ToList();
+        var items = RenameRows.Where(r => r.Track.IsChecked).Select(r => r.Item).ToList();
         var root = RenameSource.Root;
         var moves = await Task.Run(() => Renamer.Apply(items, root, errors));
         Moved(moves, back: false);
@@ -166,22 +194,29 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(OutputText));
         var root = ConvertSource.Root;
         foreach (var r in ConvertSource.Rows)
-            ConvertRows.Add(new ConvertRow(Converter.Plan(r.Info, Target, Settings, root.Length > 0 ? root : null, App.Demo is null ? null : _ => false)));
-        var work = ConvertRows.Count(r => r.Plan.Action != ConvertAction.Skip);
-        ConvertSummary = ConvertSource.IsEmpty ? L.T("Erst oben Ordner oder Dateien wählen.", "Choose folders or files above first.")
-            : L.T($"{work} werden umgewandelt · {ConvertRows.Count - work} übersprungen", $"{work} will be converted · {ConvertRows.Count - work} skipped");
+            ConvertRows.Add(new ConvertRow(Converter.Plan(r.Info, Target, Settings, root.Length > 0 ? root : null, App.Demo is null ? null : _ => false), r));
         Progress = 0;
         ProgressText = "";
+        UpdateConvertSummary();
+    }
+
+    private void UpdateConvertSummary()
+    {
+        var on = ConvertRows.Where(r => r.Track.IsChecked).ToList();
+        int work = on.Count(r => r.Plan.Action != ConvertAction.Skip), off = ConvertRows.Count - on.Count;
+        ConvertSummary = ConvertSource.IsEmpty ? L.T("Erst oben Ordner oder Dateien wählen.", "Choose folders or files above first.")
+            : L.T($"{work} werden umgewandelt · {on.Count - work} übersprungen", $"{work} will be converted · {on.Count - work} skipped")
+              + (off > 0 ? L.T($" · {off} nicht markiert", $" · {off} not marked") : "");
         StartConvertCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanStartConvert() => !Converting && ConvertRows.Any(r => r.Plan.Action != ConvertAction.Skip);
+    private bool CanStartConvert() => !Converting && ConvertRows.Any(r => r.Track.IsChecked && r.Plan.Action != ConvertAction.Skip);
 
     [RelayCommand(CanExecute = nameof(CanStartConvert))]
     private async Task StartConvert()
     {
         if (App.Demo is not null) return;
-        var jobs = ConvertRows.Where(r => r.Plan.Action != ConvertAction.Skip).ToList();
+        var jobs = ConvertRows.Where(r => r.Track.IsChecked && r.Plan.Action != ConvertAction.Skip).ToList();
         _convertCts = new CancellationTokenSource();
         var ct = _convertCts.Token;
         Converting = true;
