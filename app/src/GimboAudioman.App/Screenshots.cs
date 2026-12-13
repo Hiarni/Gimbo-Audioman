@@ -18,6 +18,8 @@ public static class Screenshots
             var demo = App.Demo!;
             vm.Root = DemoData.Root;
             foreach (var t in demo.Tracks) vm.Tracks.Add(new TrackRow(t));
+            vm.RenameSource.Set(vm.Tracks, DemoData.Root);
+            vm.ConvertSource.Set(vm.Tracks, DemoData.Root);
             vm.FfmpegText = "ffmpeg 8.0 (essentials)";
             vm.FfmpegOk = true;
             vm.UpdateText = L.T("Aktuell.", "Up to date.");

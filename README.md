@@ -34,12 +34,14 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von MusicBrainz, k
 | **Bibliothek** | Liest einen Ordner samt Unterordnern ein, zeigt Titel, Interpret, Album, Nummer, Format und Qualität (verlustfrei grün, verlustbehaftet gelb), Suche über alle Felder, Ordner und Dateien per Ziehen und Ablegen |
 | **Tags** | Titel, Interpret, Albuminterpret, Album, Jahr, Nummer, CD und Genre für eine oder viele Dateien auf einmal; abweichende Werte bleiben unangetastet, solange das Feld leer bleibt |
 | **MusicBrainz** | Sucht das Album zu Album und Interpret (ohne Album: zum Titel), ordnet die Titel nach Nummer, Reihenfolge oder Namen zu und schreibt alle Tags samt MusicBrainz-IDs |
+| **Automatisch taggen** | Auf Knopfdruck oder nach jedem Laden: sucht jedes Album und übernimmt nur eindeutige Treffer (gleiche Titelzahl, passende Titel) samt Cover; unsichere Alben bleiben für die Suche von Hand |
 | **Cover** | Holt das Cover vom Cover Art Archive in 500, 1200 oder Originalgröße, eigenes Bild einsetzen oder Cover entfernen |
-| **Umbenennen** | Muster wie `{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}` mit Vorschau, Konflikten und Rückgängig (auch nach einem Neustart); `cover.jpg` und andere Bilder ziehen mit um, leere Ordner verschwinden |
-| **Konvertieren** | Nach Opus, AAC (.m4a), MP3, FLAC oder WAV, mehrere Dateien gleichzeitig; Tags und Cover kommen mit, die Quelle bleibt erhalten |
+| **Umbenennen** | Eigene Ordner- und Dateiwahl (oder aus der Bibliothek), Aktualisieren mit F5; Muster wie `{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}` mit Vorschau, Konflikten und Rückgängig (auch nach einem Neustart); `cover.jpg` und andere Bilder ziehen mit um, leere Ordner verschwinden |
+| **Konvertieren** | Eigene Ordner- und Dateiwahl wie beim Umbenennen; nach Opus, AAC (.m4a), MP3, FLAC oder WAV, mehrere Dateien gleichzeitig; Tags und Cover kommen mit, die Quelle bleibt erhalten |
 | **Qualität schützen** | Verlustbehaftete Dateien werden nicht noch einmal komprimiert und nicht zu FLAC oder WAV aufgebläht; nur ein Containerwechsel kopiert den Ton unverändert |
 | **Einstellungen** | Qualität je Format, Ziel (Unterordner, daneben oder eigener Ordner), Covergröße, helles und dunkles Design; alle Einstellungen lassen sich in einer Datei sichern und wiederherstellen |
-| **Updates** | Sucht beim Start auf GitHub nach einer neuen Version und installiert sie auf Knopfdruck (mit Prüfsumme) |
+| **Start und Infobereich** | Mit Windows starten (auf Wunsch nur im Infobereich), Symbol neben der Uhr mit Zustand und Menü, Minimieren und Schließen in den Infobereich |
+| **Updates** | Sucht beim Start und alle 6 Stunden auf GitHub nach einer neuen Version: nur per Knopf, mit Hinweis oder automatisch installieren, sobald nichts umgewandelt wird (mit Prüfsumme) |
 
 ## Darauf ist Verlass
 
@@ -67,7 +69,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von MusicBrainz, k
 
 - **Lizenz:** Gimbo Audioman steht unter der [MIT-Lizenz](LICENSE). Nutzen, ändern und weitergeben ist erlaubt, solange der Copyright-Hinweis erhalten bleibt. Die Software wird ohne Gewähr bereitgestellt.
 - **Drittanbieter:** Der Download enthält unveränderte FFmpeg-Programmdateien (GPL-3.0) und TagLib# (LGPL-2.1). Lizenztexte und alle weiteren Komponenten stehen in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-- **Datenschutz:** Keine Telemetrie, kein Konto. Das Programm verbindet sich nur mit GitHub (Update-Prüfung), und auf Knopfdruck mit MusicBrainz und dem Cover Art Archive.
+- **Datenschutz:** Keine Telemetrie, kein Konto. Das Programm verbindet sich nur mit GitHub (Update-Prüfung), und auf Knopfdruck (oder beim automatischen Taggen) mit MusicBrainz und dem Cover Art Archive.
 - **Nutzung:** Verwende Gimbo Audioman nur für Musik, die du rechtmäßig besitzt. Cover können urheberrechtlich geschützt sein.
 
 ## Bauen

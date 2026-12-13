@@ -100,7 +100,6 @@ public sealed partial class MainViewModel
         LoadCover();
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SingleSelection));
-        OnPropertyChanged(nameof(ScopeText));
     }
 
     private void LoadCover()

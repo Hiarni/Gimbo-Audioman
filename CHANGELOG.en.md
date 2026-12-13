@@ -15,7 +15,8 @@
 ## 0.1.0
 
 - First version: library for MP3, AAC/M4A, FLAC, WAV, Opus, OGG and more, with quality display and search
-- Edit tags for one or many files, search an album on MusicBrainz and apply it, covers from the Cover Art Archive (free, no account)
-- Rename by pattern with preview and undo, images move along
+- Edit tags for one or many files, search an album on MusicBrainz and apply it, covers from the Cover Art Archive (free, no account); automatically if wanted, only for clear matches
+- Rename by pattern with preview and undo, images move along; Rename and Convert with their own folder and file selection
 - Convert to Opus, AAC, MP3, FLAC and WAV with tags and covers; lossy sources are not compressed again
-- Settings in tabs, light and dark theme, back up and restore settings, updates from GitHub
+- Settings in tabs, light and dark theme, back up and restore settings, updates from GitHub (manual, notify or automatic)
+- Start with Windows, notification area icon, minimize and close to the notification area

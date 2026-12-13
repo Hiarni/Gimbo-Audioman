@@ -11,6 +11,12 @@ public partial class MainWindow : FluentWindow
 {
     private const double DefaultWidth = 1320, DefaultHeight = 860;
     private bool _closeConfirmed;
+    private bool _reallyClose;
+
+    /// <summary>Fenster in den Infobereich versteckt (für den einmaligen Hinweis).</summary>
+    public event Action? HiddenToTray;
+
+    private bool TrayOn => App.Demo is null && App.Vm.Settings.ShowTrayIcon;
 
     public MainWindow()
     {
@@ -33,12 +39,38 @@ public partial class MainWindow : FluentWindow
         // Startseite nicht speichern: immer die Bibliothek (Gimbo-Oberflaeche.md).
         Loaded += (_, _) => RootNavigation.Navigate(typeof(LibraryPage));
         Closing += OnClosing;
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized && TrayOn && App.Vm.Settings.MinimizeToTray) ToTray();
+        };
     }
 
-    private void OnExitClick(object sender, RoutedEventArgs e) => Close();
+    private void OnExitClick(object sender, RoutedEventArgs e) => Exit();
+
+    /// <summary>Wirklich beenden (Knopf „Beenden“, Menü im Infobereich), nicht nur in den Infobereich.</summary>
+    public void Exit()
+    {
+        _reallyClose = true;
+        if (!IsVisible) Show();
+        Close();
+    }
+
+    private void ToTray()
+    {
+        Hide();
+        HiddenToTray?.Invoke();
+    }
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (!_reallyClose && TrayOn && App.Vm.Settings.CloseToTray)
+        {
+            e.Cancel = true;
+            App.Vm.Settings.Window = CurrentPlace();
+            App.Vm.SaveSettings();
+            ToTray();
+            return;
+        }
         if (!_closeConfirmed && App.Vm.Converting)
         {
             e.Cancel = true;
@@ -49,7 +81,11 @@ public partial class MainWindow : FluentWindow
                 PrimaryButtonText = L.T("Beenden", "Exit"),
                 CloseButtonText = L.T("Weiter umwandeln", "Keep converting"),
             }.ShowDialogAsync();
-            if (answer != Wpf.Ui.Controls.MessageBoxResult.Primary) return;
+            if (answer != Wpf.Ui.Controls.MessageBoxResult.Primary)
+            {
+                _reallyClose = false;
+                return;
+            }
             App.Vm.CancelConvertCommand.Execute(null);
             _closeConfirmed = true;
             Close();

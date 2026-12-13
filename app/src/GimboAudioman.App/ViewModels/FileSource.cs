@@ -1,0 +1,153 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Util;
+
+namespace GimboAudioman.App.ViewModels;
+
+/// <summary>
+/// Eigene Auswahl von Ordnern und Dateien für Umbenennen und Konvertieren (wie im Gimbo Converter):
+/// Ordner …, Dateien …, Aktualisieren (F5), aus der Bibliothek übernehmen, leeren.
+/// </summary>
+public sealed partial class FileSource(MainViewModel vm) : ObservableObject
+{
+    private readonly List<string> _paths = [];
+    private bool _filledOnce;
+
+    public ObservableCollection<TrackRow> Rows { get; } = [];
+
+    /// <summary>Grundlage für Umbenennen und die Ordnerstruktur beim Konvertieren: der gewählte Ordner oder der gemeinsame Ordner der Dateien.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(Details))]
+    private string _root = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    private bool _busy;
+
+    /// <summary>Nach jedem Einlesen: die Seite plant neu.</summary>
+    public event Action? Changed;
+
+    public bool IsEmpty => Rows.Count == 0;
+
+    public string Title => Busy ? L.T("Liest ein …", "Reading …")
+        : Rows.Count == 0 ? L.T("Ordner oder Dateien wählen, hierher ziehen oder aus der Bibliothek übernehmen", "Choose or drop folders or files, or take them from the library")
+        : L.T($"{Rows.Count} Titel", $"{Rows.Count} tracks");
+
+    public string Details => _paths.Count == 0 ? L.T("Nichts gewählt.", "Nothing chosen.")
+        : string.Join(" · ", _paths.Take(4)) + (_paths.Count > 4 ? L.T($" und {_paths.Count - 4} weitere", $" and {_paths.Count - 4} more") : "");
+
+    [RelayCommand]
+    private async Task AddFolder()
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = L.T("Ordner mit Musik wählen", "Choose a music folder"),
+            Multiselect = true,
+            InitialDirectory = Directory.Exists(Root) ? Root : Directory.Exists(vm.Settings.LastFolder) ? vm.Settings.LastFolder : "",
+        };
+        if (dlg.ShowDialog() == true) await LoadAsync(dlg.FolderNames, add: false);
+    }
+
+    [RelayCommand]
+    private async Task AddFiles()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = L.T("Musikdateien hinzufügen", "Add music files"),
+            Multiselect = true,
+            Filter = L.T("Musik", "Music") + "|" + string.Join(";", Codecs.Extensions.Select(e => "*" + e)),
+        };
+        if (dlg.ShowDialog() == true) await LoadAsync(dlg.FileNames, add: true);
+    }
+
+    [RelayCommand]
+    public async Task Refresh()
+    {
+        if (_paths.Count > 0) await LoadAsync(_paths.ToList(), add: false);
+    }
+
+    [RelayCommand]
+    private void Clear()
+    {
+        _paths.Clear();
+        Rows.Clear();
+        Root = "";
+        Done();
+    }
+
+    /// <summary>Die Auswahl der Bibliothek übernehmen, ohne Auswahl den ganzen geladenen Ordner.</summary>
+    [RelayCommand]
+    public async Task FromLibrary()
+    {
+        if (vm.Selected.Count > 0) await LoadAsync(vm.Selected.Select(r => r.Info.Path).ToList(), add: false);
+        else if (vm.Root.Length > 0) await LoadAsync([vm.Root], add: false);
+        else if (vm.Tracks.Count > 0) await LoadAsync(vm.Tracks.Select(r => r.Info.Path).ToList(), add: false);
+    }
+
+    /// <summary>Beim ersten Öffnen der Seite: leer, aber die Bibliothek hat etwas, dann das nehmen.</summary>
+    public async Task FillOnceAsync()
+    {
+        if (_filledOnce || !IsEmpty) return;
+        _filledOnce = true;
+        if (vm.Tracks.Count > 0) await FromLibrary();
+    }
+
+    /// <summary>Demodaten (Bildschirmfotos): Zeilen direkt setzen.</summary>
+    public void Set(IEnumerable<TrackRow> rows, string root)
+    {
+        _filledOnce = true;
+        Rows.Clear();
+        foreach (var r in rows) Rows.Add(r);
+        _paths.Clear();
+        _paths.Add(root);
+        Root = root;
+        Done();
+    }
+
+    public async Task LoadAsync(IReadOnlyList<string> paths, bool add)
+    {
+        if (Busy || paths.Count == 0) return;
+        _filledOnce = true;
+        Busy = true;
+        try
+        {
+            var (rows, unreadable) = await MainViewModel.ReadAsync(paths);
+            if (!add)
+            {
+                _paths.Clear();
+                Rows.Clear();
+            }
+            _paths.AddRange(paths.Where(p => !_paths.Contains(p, StringComparer.OrdinalIgnoreCase)));
+            var known = Rows.Select(r => r.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in rows.Where(r => r.Error is null && known.Add(r.Info.Path))) Rows.Add(r);
+            var folders = _paths.Where(Directory.Exists).ToList();
+            Root = folders.Count == 1 && _paths.Count == 1 ? folders[0] : Rows.Count > 0 ? MainViewModel.CommonFolder(Rows.Select(r => r.Info.Path)) : "";
+            vm.ReportRead(rows.Length, unreadable);
+        }
+        finally
+        {
+            Busy = false;
+            Done();
+        }
+    }
+
+    /// <summary>Nach Umbenennen oder Rückgängig: Pfade nachziehen, ausgewählte Pfade ebenso.</summary>
+    public void Moved(IReadOnlyDictionary<string, string> map)
+    {
+        foreach (var r in Rows)
+            if (map.TryGetValue(r.Info.Path, out var to)) r.Info = r.Info with { Path = to };
+        for (var i = 0; i < _paths.Count; i++)
+            if (map.TryGetValue(_paths[i], out var to)) _paths[i] = to;
+        OnPropertyChanged(nameof(Details));
+    }
+
+    private void Done()
+    {
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Details));
+        Changed?.Invoke();
+    }
+}

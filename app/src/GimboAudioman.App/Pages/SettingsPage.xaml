@@ -42,10 +42,28 @@
                                 <ui:Button Command="{Binding ResetWindowCommand}" Content="{l:T 'Zurücksetzen', 'Reset'}" Icon="{ui:SymbolIcon ArrowReset24}" />
                             </c:SettingCard>
                         </c:SettingGroup>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Start und Infobereich', 'Startup and notification area'}" />
+                        <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Mit Windows starten', 'Start with Windows'}" Description="{l:T 'Startet nach der Anmeldung, für dieses Benutzerkonto.', 'Starts after sign-in, for this user account.'}" Icon="Power24">
+                                <ui:ToggleSwitch IsChecked="{Binding StartWithWindows}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Nur im Infobereich starten', 'Start in the notification area only'}" Description="{l:T 'Ohne Fenster, nur mit dem Symbol neben der Uhr.', 'Without a window, only the icon next to the clock.'}" Icon="ArrowMinimize24" IsEnabled="{Binding StartWithWindows}">
+                                <ui:ToggleSwitch IsChecked="{Binding StartMinimized}" IsEnabled="{Binding ShowTrayIcon}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Symbol im Infobereich', 'Notification area icon'}" Description="{l:T 'Klick öffnet das Fenster, Rechtsklick zeigt den Zustand und ein Menü.', 'Click opens the window, right-click shows the status and a menu.'}" Icon="Pin24">
+                                <ui:ToggleSwitch IsChecked="{Binding ShowTrayIcon}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Minimieren in den Infobereich', 'Minimize to the notification area'}" Description="{l:T 'Statt in die Taskleiste.', 'Instead of the taskbar.'}" Icon="ArrowMinimize24" IsEnabled="{Binding ShowTrayIcon}">
+                                <ui:ToggleSwitch IsChecked="{Binding MinimizeToTray}" />
+                            </c:SettingCard>
+                            <c:SettingCard Sub="True" Header="{l:T 'Schließen in den Infobereich', 'Close to the notification area'}" Description="{l:T 'Das X versteckt nur das Fenster; „Beenden“ beendet wirklich.', 'The X only hides the window; “Exit” really quits.'}" Icon="Dismiss24" IsEnabled="{Binding ShowTrayIcon}">
+                                <ui:ToggleSwitch IsChecked="{Binding CloseToTray}" />
+                            </c:SettingCard>
+                        </c:SettingGroup>
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Updates', 'Updates'}" />
                         <c:SettingGroup>
-                            <c:SettingCard Header="{l:T 'Beim Start nach Updates suchen', 'Check for updates at startup'}" Description="{l:T 'Fragt nur GitHub nach der neuesten Version, sonst nichts.', 'Only asks GitHub for the latest version, nothing else.'}" Icon="ArrowSync24">
-                                <ui:ToggleSwitch IsChecked="{Binding CheckUpdates}" />
+                            <c:SettingCard Header="{l:T 'Updates', 'Updates'}" Description="{l:T 'Fragt nur GitHub nach der neuesten Version, beim Start und alle 6 Stunden. Automatisch spielt das Update ein, sobald nichts umgewandelt wird, und startet neu.', 'Only asks GitHub for the latest version, at startup and every 6 hours. Automatic installs the update as soon as nothing is converting, and restarts.'}" Icon="ArrowSync24">
+                                <ComboBox ItemsSource="{Binding UpdateChoices}" SelectedValue="{Binding UpdateValue}" />
                             </c:SettingCard>
                         </c:SettingGroup>
                     </StackPanel>
@@ -94,6 +112,12 @@
                     <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="0,4,12,24">
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Tags und Cover', 'Tags and covers'}" />
                         <c:SettingGroup>
+                            <c:SettingCard Header="{l:T 'Nach dem Laden automatisch taggen', 'Tag automatically after loading'}" Description="{l:T 'Sucht jedes Album bei MusicBrainz und übernimmt nur eindeutige Treffer (gleiche Titelzahl, passende Titel). Unsichere bleiben für „Album suchen“.', 'Looks up every album on MusicBrainz and applies only clear matches (same track count, matching titles). Uncertain ones are left for “Find album”.'}" Icon="Wand24">
+                                <ui:ToggleSwitch IsChecked="{Binding AutoTagOnLoad}" />
+                            </c:SettingCard>
+                            <c:SettingCard Header="{l:T 'Cover automatisch einbetten', 'Embed covers automatically'}" Description="{l:T 'Beim automatischen Taggen das Titelbild mitnehmen; Alben aus MusicBrainz ohne Cover bekommen es nachgeholt.', 'Take the front cover along when tagging automatically; MusicBrainz albums without a cover get it fetched.'}" Icon="ImageAdd24">
+                                <ui:ToggleSwitch IsChecked="{Binding AutoCover}" />
+                            </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Covergröße', 'Cover size'}" Description="{l:T 'Wird so in die Dateien eingebettet. 1200 × 1200 ist scharf und bleibt klein.', 'Embedded like this in the files. 1200 × 1200 is sharp and stays small.'}" Icon="Image24">
                                 <ComboBox ItemsSource="{Binding CoverChoices}" SelectedValue="{Binding CoverValue}" />
                             </c:SettingCard>

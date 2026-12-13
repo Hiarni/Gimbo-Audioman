@@ -95,13 +95,30 @@ public sealed partial class MainViewModel
     }
 
     public bool AllowLossyToLossy { get => Settings.AllowLossyToLossy; set => Set(() => Settings.AllowLossyToLossy = value); }
-    public bool CheckUpdates { get => Settings.CheckUpdates; set => Set(() => Settings.CheckUpdates = value); }
+    public static List<Choice> UpdateChoices { get; } =
+        [new(L.T("Nur per Knopf", "Only on request"), (int)UpdateMode.Manual),
+         new(L.T("Suchen und Bescheid geben", "Check and notify"), (int)UpdateMode.Notify),
+         new(L.T("Automatisch installieren", "Install automatically"), (int)UpdateMode.Automatic)];
+
+    public int UpdateValue { get => (int)Settings.Updates; set => Set(() => Settings.Updates = (UpdateMode)value); }
+
+    public bool StartWithWindows { get => Settings.StartWithWindows; set => Set(() => Settings.StartWithWindows = value, nameof(StartWithWindows)); }
+    public bool StartMinimized { get => Settings.StartMinimized; set => Set(() => Settings.StartMinimized = value); }
+    public bool ShowTrayIcon { get => Settings.ShowTrayIcon; set => Set(() => Settings.ShowTrayIcon = value, nameof(ShowTrayIcon)); }
+    public bool MinimizeToTray { get => Settings.MinimizeToTray; set => Set(() => Settings.MinimizeToTray = value); }
+    public bool CloseToTray { get => Settings.CloseToTray; set => Set(() => Settings.CloseToTray = value); }
+    public bool AutoTagOnLoad { get => Settings.AutoTagOnLoad; set => Set(() => Settings.AutoTagOnLoad = value); }
+    public bool AutoCover { get => Settings.AutoCover; set => Set(() => Settings.AutoCover = value); }
+
+    /// <summary>Infobereich und Autostart wirken lassen (App hört darauf).</summary>
+    public event Action? ShellSettingsChanged;
 
     private void Set(Action change, params string[] also)
     {
         change();
         SaveSettings();
         foreach (var p in also) OnPropertyChanged(p);
+        ShellSettingsChanged?.Invoke();
         OnPropertyChanged(nameof(TargetHint));
         OnPropertyChanged(nameof(OutputText));
         if (!Converting && ConvertRows.Count > 0) RefreshConvert();
@@ -200,9 +217,27 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private bool _updateReady;
 
+    /// <summary>Im Hintergrund: beim Start und alle 6 Stunden, je nach Einstellung.</summary>
+    public async Task CheckUpdateAutoAsync()
+    {
+        if (App.Demo is not null || Settings.Updates == UpdateMode.Manual || DateTime.Now - Settings.LastUpdateCheck < TimeSpan.FromHours(6)) return;
+        await CheckUpdate();
+        InstallIfAutomatic();
+    }
+
+    /// <summary>Automatisch: einspielen, sobald nichts umgewandelt wird (sonst nach dem Umwandeln).</summary>
+    public void InstallIfAutomatic()
+    {
+        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && !Converting && !_installing) _ = InstallUpdate();
+    }
+
+    private bool _installing;
+
     [RelayCommand]
     public async Task CheckUpdate()
     {
+        Settings.LastUpdateCheck = DateTime.Now;
+        SaveSettings();
         UpdateText = L.T("Suche nach Updates …", "Checking for updates …");
         try
         {
@@ -211,7 +246,7 @@ public sealed partial class MainViewModel
             _release = r is not null && r.Version > AppUpdate.Norm(App.Version) ? r : null;
             UpdateReady = _release is not null;
             UpdateText = _release is null ? L.T("Aktuell.", "Up to date.") : L.T($"Version {_release.VersionText} ist da.", $"Version {_release.VersionText} is available.");
-            if (_release is not null) Show(UpdateText + L.T(" Einstellungen → Daten und Info → Aktualisieren.", " Settings → Data and info → Update."));
+            if (_release is not null && Settings.Updates != UpdateMode.Automatic) Show(UpdateText + L.T(" Einstellungen → Daten und Info → Aktualisieren.", " Settings → Data and info → Update."));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)
         {
@@ -222,19 +257,24 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task InstallUpdate()
     {
-        if (_release is null || Environment.ProcessPath is not { } exe) return;
+        if (_release is null || Environment.ProcessPath is not { } exe || _installing) return;
+        _installing = true;
         try
         {
             UpdateText = L.T("Lädt …", "Downloading …");
             using var http = AppUpdate.CreateClient();
             var fresh = await AppUpdate.PrepareAsync(http, _release, exe, new Progress<double>(p => UpdateText = L.T($"Lädt … {p:P0}", $"Downloading … {p:P0}")));
             AppUpdate.Swap(exe, fresh);
-            App.Restart(saveSettings: true);
+            App.Restart(saveSettings: true, afterUpdate: true);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             UpdateText = ex.Message;
             Show(L.T("Update gescheitert: ", "Update failed: ") + ex.Message, InfoBarSeverity.Error);
+        }
+        finally
+        {
+            _installing = false;
         }
     }
 }

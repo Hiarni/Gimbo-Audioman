@@ -83,6 +83,10 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
+[Registry]
+; legt nichts an (ValueType none), entfernt aber beim Deinstallieren den Autostart-Eintrag „Mit Windows starten“
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Gimbo Audioman"; Flags: uninsdeletevalue
+
 [UninstallDelete]
 ; Reste eines Updates aus dem Programm heraus (AppUpdate.cs: .exe.old/.exe.new, Download im Programmordner)
 Type: files; Name: "{app}\{#AppExe}.old"

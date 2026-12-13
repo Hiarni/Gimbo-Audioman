@@ -13,6 +13,16 @@ public enum ThemeMode
     Dark,
 }
 
+public enum UpdateMode
+{
+    /// <summary>Nur per Knopf suchen.</summary>
+    Manual,
+    /// <summary>Beim Start und alle 6 Stunden suchen und Bescheid geben.</summary>
+    Notify,
+    /// <summary>Suchen und einspielen, sobald gerade nichts umgewandelt wird.</summary>
+    Automatic,
+}
+
 public sealed class WindowPlace
 {
     public double Left { get; set; }
@@ -29,7 +39,20 @@ public sealed class AppSettings
 
     public UiLanguage Language { get; set; } = UiLanguage.Auto;
     public ThemeMode Theme { get; set; } = ThemeMode.System;
-    public bool CheckUpdates { get; set; } = true;
+    public UpdateMode Updates { get; set; } = UpdateMode.Notify;
+    public DateTime LastUpdateCheck { get; set; }
+
+    public bool StartWithWindows { get; set; }
+    /// <summary>Beim Windows-Start nur im Infobereich (braucht das Symbol im Infobereich).</summary>
+    public bool StartMinimized { get; set; } = true;
+    public bool ShowTrayIcon { get; set; } = true;
+    public bool MinimizeToTray { get; set; }
+    public bool CloseToTray { get; set; }
+
+    /// <summary>Nach dem Laden eines Ordners Tags und Cover von selbst suchen und eindeutige Treffer übernehmen.</summary>
+    public bool AutoTagOnLoad { get; set; }
+    /// <summary>Beim automatischen Taggen auch das Cover einbetten (und fehlende Cover zu bekannten Alben holen).</summary>
+    public bool AutoCover { get; set; } = true;
 
     public ConvertTarget Target { get; set; } = ConvertTarget.Opus;
     public int OpusKbps { get; set; } = 160;
@@ -62,6 +85,7 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(RenamePattern)) RenamePattern = Renamer.DefaultPattern;
         if (!Enum.IsDefined(Target)) Target = ConvertTarget.Opus;
         if (!Enum.IsDefined(OutputMode)) OutputMode = OutputMode.SubFolder;
+        if (!Enum.IsDefined(Updates)) Updates = UpdateMode.Notify;
     }
 }
 

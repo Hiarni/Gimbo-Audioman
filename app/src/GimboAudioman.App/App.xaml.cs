@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
+using GimboAudioman.App.Services;
 using GimboAudioman.App.ViewModels;
 using GimboAudioman.Core.Media;
 using GimboAudioman.Core.Settings;
@@ -23,6 +24,10 @@ public partial class App : Application
     public static string VersionText => Version.ToString(3);
 
     private bool _skipSave;
+    private SingleInstance? _single;
+    private Tray? _tray;
+    private bool _trayHintShown;
+    private readonly System.Windows.Threading.DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(1) };
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -34,6 +39,21 @@ public partial class App : Application
 
         SettingsStore store;
         AppSettings settings;
+        bool trayStart = args.Contains("--tray");
+        if (ScreenshotFolder is null)
+        {
+            // Nur ein Gimbo Audioman: ein zweiter Start holt das laufende Fenster nach vorn. Nach einem Update kurz auf die alte Fassung warten.
+            _single = new SingleInstance(args.Contains("--nach-update") ? TimeSpan.FromSeconds(15) : default);
+            if (!_single.IsFirst)
+            {
+                _single.SignalFirst();
+                _skipSave = true;
+                Shutdown();
+                return;
+            }
+            _single.OnShow(() => Dispatcher.Invoke(ShowMainWindow));
+        }
+
         if (ScreenshotFolder is not null)
         {
             Directory.CreateDirectory(ScreenshotFolder);
@@ -56,7 +76,21 @@ public partial class App : Application
         MainWindow = window;
         ThemeHelper.Apply(settings.Theme);
         window.Loaded += (_, _) => ThemeHelper.Apply(Vm.Settings.Theme);
-        window.Show();
+        window.HiddenToTray += () =>
+        {
+            if (_trayHintShown) return;
+            _trayHintShown = true;
+            _tray?.Balloon("Gimbo Audioman", L.T("Läuft im Infobereich weiter.", "Keeps running in the notification area."));
+        };
+
+        if (Demo is null)
+        {
+            _tray = new Tray(Vm, ShowMainWindow, page => { ShowMainWindow(); window.NavigateTo(page); }, () => window.Exit());
+            ApplyShellSettings();
+            Vm.ShellSettingsChanged += ApplyShellSettings;
+        }
+        // Autostart mit „nur im Infobereich“: kein Fenster, nur das Symbol (ohne Symbol wäre das Programm unerreichbar)
+        if (!(trayStart && settings.ShowTrayIcon)) window.Show();
 
         if (Demo is not null)
         {
@@ -65,6 +99,9 @@ public partial class App : Application
             return;
         }
         _ = StartBackgroundAsync(settings);
+        // Läuft das Programm länger (Infobereich), alle 6 Stunden nach Updates sehen (die Prüfung selbst achtet auf den Abstand)
+        _updateTimer.Tick += async (_, _) => await Vm.CheckUpdateAutoAsync();
+        _updateTimer.Start();
     }
 
     private static async Task StartBackgroundAsync(AppSettings settings)
@@ -80,21 +117,46 @@ public partial class App : Application
         }
         await Vm.RefreshFfmpegAsync();
         if (Directory.Exists(settings.LastFolder)) await Vm.LoadAsync([settings.LastFolder], replace: true);
-        if (settings.CheckUpdates) await Vm.CheckUpdate();
+        await Vm.CheckUpdateAutoAsync();
+    }
+
+    /// <summary>Fenster zeigen und nach vorn holen (Infobereich, zweiter Start).</summary>
+    public void ShowMainWindow()
+    {
+        if (MainWindow is not { } w) return;
+        if (!w.IsVisible) w.Show();
+        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+        w.Activate();
+        w.Topmost = true;
+        w.Topmost = false;
+        w.Focus();
+    }
+
+    /// <summary>Infobereich und Autostart nach den Einstellungen.</summary>
+    private void ApplyShellSettings()
+    {
+        var s = Vm.Settings;
+        if (_tray is not null) _tray.Visible = s.ShowTrayIcon;
+        if (Autostart.IsOn != s.StartWithWindows || s.StartWithWindows) Autostart.Set(s.StartWithWindows, s.StartMinimized && s.ShowTrayIcon);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        if (!_skipSave && Demo is null) Vm.SaveSettings();
+        _updateTimer.Stop();
+        _tray?.Dispose();
+        _single?.Dispose();
+        if (!_skipSave && Demo is null && Vm is not null) Vm.SaveSettings();
         base.OnExit(e);
     }
 
     /// <summary>Neu starten (Wiederherstellen, Update). Ohne Speichern, damit eine bereitgelegte Sicherung nicht überschrieben wird.</summary>
-    public static void Restart(bool saveSettings)
+    public static void Restart(bool saveSettings, bool afterUpdate = false)
     {
         if (Current is App app) app._skipSave = !saveSettings;
         if (saveSettings) Vm.SaveSettings();
-        if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
+        // Neue Fassung wartet auf das Ende dieser (Einzelinstanz); lief das Fenster nicht sichtbar, startet sie wieder im Infobereich.
+        var args = afterUpdate ? "--nach-update" + (Current.MainWindow is { IsVisible: true } ? "" : " --tray") : "--nach-update";
+        if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false });
         Current.Shutdown();
     }
 }

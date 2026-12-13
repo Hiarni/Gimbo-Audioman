@@ -8,14 +8,21 @@ using Wpf.Ui.Controls;
 
 namespace GimboAudioman.App.ViewModels;
 
-/// <summary>Umbenennen und Konvertieren: gelten für die gewählten Titel, ohne Auswahl für alle.</summary>
+/// <summary>Umbenennen und Konvertieren: jede Seite mit eigener Auswahl von Ordnern und Dateien (<see cref="FileSource"/>).</summary>
 public sealed partial class MainViewModel
 {
-    private List<TrackRow> Scope => Selected.Count > 0 ? Selected : Tracks.ToList();
+    public FileSource RenameSource { get; }
+    public FileSource ConvertSource { get; }
 
-    public string ScopeText => Selected.Count > 0
-        ? L.T($"Gilt für die {Selected.Count} gewählten Titel.", $"Applies to the {Selected.Count} selected tracks.")
-        : L.T($"Gilt für alle {Tracks.Count} Titel (in der Bibliothek wählen, um nur einige zu nehmen).", $"Applies to all {Tracks.Count} tracks (select some in the library to limit it).");
+    /// <summary>Nach Umbenennen oder Rückgängig: Pfade überall nachziehen (Bibliothek, beide Seiten).</summary>
+    private void Moved(IReadOnlyCollection<RenameMove> moves, bool back)
+    {
+        var map = moves.ToDictionary(m => back ? m.To : m.From, m => back ? m.From : m.To, StringComparer.OrdinalIgnoreCase);
+        foreach (var row in Tracks)
+            if (map.TryGetValue(row.Info.Path, out var to)) row.Info = row.Info with { Path = to };
+        RenameSource.Moved(map);
+        ConvertSource.Moved(map);
+    }
 
     // ---------- Umbenennen ----------
 
@@ -52,17 +59,17 @@ public sealed partial class MainViewModel
     {
         RenameRows.Clear();
         PatternError = "";
-        OnPropertyChanged(nameof(ScopeText));
-        if (Root.Length == 0 || Tracks.Count == 0)
+        var root = RenameSource.Root;
+        if (root.Length == 0 || RenameSource.IsEmpty)
         {
-            RenameSummary = L.T("Erst in der Bibliothek einen Ordner laden.", "Load a folder in the library first.");
+            RenameSummary = L.T("Erst oben Ordner oder Dateien wählen.", "Choose folders or files above first.");
             OnPropertyChanged(nameof(CanRename));
             return;
         }
         try
         {
-            foreach (var item in Renamer.Plan(Scope.Select(r => r.Info), Root, RenamePattern, App.Demo is null ? null : _ => false))
-                RenameRows.Add(new RenameRow(item, Root));
+            foreach (var item in Renamer.Plan(RenameSource.Rows.Select(r => r.Info), root, RenamePattern, App.Demo is null ? null : _ => false))
+                RenameRows.Add(new RenameRow(item, root));
         }
         catch (FormatException ex)
         {
@@ -80,11 +87,9 @@ public sealed partial class MainViewModel
         if (!CanRename || App.Demo is not null) return;
         var errors = new List<string>();
         var items = RenameRows.Select(r => r.Item).ToList();
-        var root = Root;
+        var root = RenameSource.Root;
         var moves = await Task.Run(() => Renamer.Apply(items, root, errors));
-        var byOld = moves.ToDictionary(m => m.From, m => m.To, StringComparer.OrdinalIgnoreCase);
-        foreach (var row in Tracks)
-            if (byOld.TryGetValue(row.Info.Path, out var to)) row.Info = row.Info with { Path = to };
+        Moved(moves, back: false);
         Renamer.SaveJournal(Store.RenameJournal, root, moves);
         CanUndoRename = moves.Count > 0;
         RefreshRename();
@@ -100,9 +105,7 @@ public sealed partial class MainViewModel
         if (Renamer.LoadJournal(Store.RenameJournal) is not { } j) return;
         var errors = new List<string>();
         var n = await Task.Run(() => Renamer.Undo(j.Moves, j.Root, errors));
-        var byNew = j.Moves.ToDictionary(m => m.To, m => m.From, StringComparer.OrdinalIgnoreCase);
-        foreach (var row in Tracks)
-            if (byNew.TryGetValue(row.Info.Path, out var from)) row.Info = row.Info with { Path = from };
+        Moved(j.Moves, back: true);
         try { File.Delete(Store.RenameJournal); } catch (IOException) { }
         CanUndoRename = false;
         RefreshRename();
@@ -159,13 +162,13 @@ public sealed partial class MainViewModel
     {
         if (Converting) return;
         ConvertRows.Clear();
-        OnPropertyChanged(nameof(ScopeText));
         OnPropertyChanged(nameof(TargetHint));
         OnPropertyChanged(nameof(OutputText));
-        foreach (var r in Scope.Where(r => r.Error is null))
-            ConvertRows.Add(new ConvertRow(Converter.Plan(r.Info, Target, Settings, Root.Length > 0 ? Root : null, App.Demo is null ? null : _ => false)));
+        var root = ConvertSource.Root;
+        foreach (var r in ConvertSource.Rows)
+            ConvertRows.Add(new ConvertRow(Converter.Plan(r.Info, Target, Settings, root.Length > 0 ? root : null, App.Demo is null ? null : _ => false)));
         var work = ConvertRows.Count(r => r.Plan.Action != ConvertAction.Skip);
-        ConvertSummary = Tracks.Count == 0 ? L.T("Erst in der Bibliothek Titel laden.", "Load tracks in the library first.")
+        ConvertSummary = ConvertSource.IsEmpty ? L.T("Erst oben Ordner oder Dateien wählen.", "Choose folders or files above first.")
             : L.T($"{work} werden umgewandelt · {ConvertRows.Count - work} übersprungen", $"{work} will be converted · {ConvertRows.Count - work} skipped");
         Progress = 0;
         ProgressText = "";
@@ -237,6 +240,7 @@ public sealed partial class MainViewModel
         {
             Converting = false;
             StartConvertCommand.NotifyCanExecuteChanged();
+            InstallIfAutomatic();
         }
     }
 

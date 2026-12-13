@@ -197,7 +197,12 @@
                                     <ui:ProgressRing Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Top" IsIndeterminate="True" Visibility="{Binding Online, Converter={StaticResource Vis}}" />
                                 </Grid>
                                 <TextBlock Style="{StaticResource Faint}" Text="{l:T 'Freie Musikdatenbank, ohne Konto. Sucht mit Album und Interpret aus den Feldern oben (ohne Album: den Titel).', 'Free music database, no account. Searches with album and artist from the fields above (without album: the title).'}" />
-                                <ui:Button Margin="0,10,0,0" Command="{Binding FindAlbumCommand}" Content="{l:T 'Album suchen', 'Find album'}" Icon="{ui:SymbolIcon Search24}" />
+                                <WrapPanel Margin="0,10,0,0">
+                                    <ui:Button Margin="0,0,8,4" Command="{Binding FindAlbumCommand}" Content="{l:T 'Album suchen', 'Find album'}" Icon="{ui:SymbolIcon Search24}" />
+                                    <ui:Button Margin="0,0,8,4" Command="{Binding AutoTagCommand}" Content="{l:T 'Automatisch', 'Automatic'}" Icon="{ui:SymbolIcon Wand24}" ToolTip="{l:T 'Alle Alben der Auswahl (ohne Auswahl: der ganzen Bibliothek) suchen und eindeutige Treffer samt Cover übernehmen', 'Look up all albums of the selection (without one: the whole library) and apply clear matches with covers'}" />
+                                    <ui:Button Margin="0,0,0,4" Command="{Binding CancelAutoTagCommand}" Content="{l:T 'Abbrechen', 'Cancel'}" Visibility="{Binding AutoText, Converter={StaticResource TextVis}}" />
+                                </WrapPanel>
+                                <TextBlock Margin="0,6,0,0" FontSize="12" Style="{StaticResource Muted}" Text="{Binding AutoText}" TextWrapping="Wrap" Visibility="{Binding AutoText, Converter={StaticResource TextVis}}" />
                                 <TextBlock Margin="0,10,0,6" Style="{StaticResource Muted}" FontSize="12" Text="{Binding HitsText}" Visibility="{Binding HitsText, Converter={StaticResource TextVis}}" />
                                 <ListBox MaxHeight="230" ItemsSource="{Binding Hits}" SelectedItem="{Binding SelectedHit}" Visibility="{Binding Hits.Count, Converter={StaticResource Vis}}">
                                     <ListBox.ItemTemplate>

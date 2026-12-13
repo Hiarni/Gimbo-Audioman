@@ -59,6 +59,10 @@ public sealed partial class MainViewModel : ObservableObject
             _noticeTimer.Stop();
             NoticeOpen = false;
         };
+        RenameSource = new FileSource(this);
+        ConvertSource = new FileSource(this);
+        RenameSource.Changed += RefreshRename;
+        ConvertSource.Changed += RefreshConvert;
         _target = settings.Target;
         _renamePattern = settings.RenamePattern;
         CanUndoRename = Core.Rename.Renamer.LoadJournal(store.RenameJournal) is not null;
@@ -127,21 +131,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var folders = paths.Where(Directory.Exists).ToList();
-            var (rows, unreadable) = await Task.Run(() =>
-            {
-                var files = paths.Where(File.Exists).Where(Codecs.IsAudio)
-                    .Concat(folders.SelectMany(d => SafeEnumerate(d)))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
-                    .ToList();
-                var list = new TrackRow[files.Count];
-                Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
-                {
-                    var info = TagIo.TryRead(files[i], out var err);
-                    list[i] = new TrackRow(info, err);
-                });
-                return (list, list.Count(r => r.Error is not null));
-            });
+            var (rows, unreadable) = await ReadAsync(paths);
             if (replace) Tracks.Clear();
             var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
@@ -155,8 +145,8 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 Root = Tracks.Count > 0 ? CommonFolder(Tracks.Select(t => t.Info.Path)) : "";
             }
-            if (rows.Length == 0) Show(L.T("Keine Musikdateien gefunden.", "No music files found."), InfoBarSeverity.Warning);
-            else if (unreadable > 0) Show(L.T($"{unreadable} Dateien ließen sich nicht lesen (beschädigt oder unbekanntes Format).", $"{unreadable} files could not be read (damaged or unknown format)."), InfoBarSeverity.Warning);
+            ReportRead(rows.Length, unreadable);
+            if (rows.Length > 0 && Settings.AutoTagOnLoad && App.Demo is null) _ = AutoTagAsync(rows);
         }
         finally
         {
@@ -165,13 +155,36 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Ordner (mit Unterordnern) und Dateien einlesen, sortiert nach Pfad; Zahl der unlesbaren Dateien dazu.</summary>
+    public static Task<(TrackRow[] Rows, int Unreadable)> ReadAsync(IReadOnlyList<string> paths) => Task.Run(() =>
+    {
+        var files = paths.Where(File.Exists).Where(Codecs.IsAudio)
+            .Concat(paths.Where(Directory.Exists).SelectMany(SafeEnumerate))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        var list = new TrackRow[files.Count];
+        Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        {
+            var info = TagIo.TryRead(files[i], out var err);
+            list[i] = new TrackRow(info, err);
+        });
+        return (list, list.Count(r => r.Error is not null));
+    });
+
+    public void ReportRead(int rows, int unreadable)
+    {
+        if (rows == 0) Show(L.T("Keine Musikdateien gefunden.", "No music files found."), InfoBarSeverity.Warning);
+        else if (unreadable > 0) Show(L.T($"{unreadable} Dateien ließen sich nicht lesen (beschädigt oder unbekanntes Format).", $"{unreadable} files could not be read (damaged or unknown format)."), InfoBarSeverity.Warning);
+    }
+
     private static IEnumerable<string> SafeEnumerate(string dir)
     {
         var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
         return Directory.EnumerateFiles(dir, "*", opts).Where(Codecs.IsAudio).Where(f => !f.Contains(".gimbo-tmp", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static string CommonFolder(IEnumerable<string> files)
+    public static string CommonFolder(IEnumerable<string> files)
     {
         var dirs = files.Select(f => Path.GetDirectoryName(f) ?? "").ToList();
         var common = dirs[0];
