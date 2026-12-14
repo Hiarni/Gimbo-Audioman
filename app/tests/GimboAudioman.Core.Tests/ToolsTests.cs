@@ -148,6 +148,19 @@ public sealed class ToolsTests : IDisposable
     }
 
     [SkippableFact]
+    public async Task Silent_track_is_measured_as_silent()
+    {
+        var exe = Ffmpeg.Find();
+        Skip.If(exe is null, "ffmpeg nicht gefunden (FFMPEG_DIR setzen)");
+        var file = Path.Combine(_dir, "still.flac");
+        var r0 = await Ffmpeg.RunAsync(exe!, ["-hide_banner", "-nostdin", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "3", file]);
+        Assert.True(r0.ExitCode == 0, r0.StdErr);
+        var r = await Loudness.MeasureAsync(exe!, file, default);
+        Assert.NotNull(r);
+        Assert.True(r.Silent);
+    }
+
+    [SkippableFact]
     public async Task Replay_gain_refuses_wav()
     {
         var wav = await MakeAsync("wav");

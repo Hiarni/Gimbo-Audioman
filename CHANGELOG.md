@@ -12,6 +12,35 @@
 
 </div>
 
+## 1.1.1
+
+- Unter Windows → „Apps“ steht nach einem Update aus dem Programm die richtige Version (wichtig für winget)
+- Tiefenprüfung des ganzen Programms: 14 Fehler behoben, darunter das automatische Update und „Quelle ersetzen“ auf USB-Sticks
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-14.svg" alt="14 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | „Quelle ersetzen“ auf USB-Stick oder Netzlaufwerk: dort gibt es keinen Papierkorb, die Rückfrage sagt jetzt deutlich „endgültig löschen“ |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Wiedergabeliste „für ältere Geräte“ (.m3u) in der alten Windows-Kodierung, damit Namen mit Umlauten gefunden werden |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Halb fertige Dateien vom Umwandeln erschienen beim Neuladen in der Bibliothek; Reste nach einem Absturz werden weggeräumt |
+| <picture><img src="https://img.shields.io/badge/Werkzeuge-14B8A6?style=flat-square" alt="Werkzeuge"></picture> | Stille Titel: kein ReplayGain von +52 dB mehr, sie bleiben ohne und werden genannt |
+| <picture><img src="https://img.shields.io/badge/Werkzeuge-14B8A6?style=flat-square" alt="Werkzeuge"></picture> | Liedtexte: eine Instrumentalfassung gleicher Länge beendet die Suche nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Automatisches Update scheiterte nach jedem Vorgang mit einer Fehlermeldung; es wartet jetzt auch, solange ein Dialog offen ist |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | „Einstellungen wiederherstellen“ wartet auf laufendes Speichern oder Umbenennen, statt es durch den Neustart abzubrechen |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | Automatisch taggen: eine Zeitüberschreitung beim Cover verwarf das schon gefundene Album |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Nach dem Speichern vieler Dateien hing die Oberfläche; neu gelesen wird jetzt im Hintergrund |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Zuletzt Geöffnetes: ein beim Start abgestecktes Laufwerk verschwand dauerhaft aus der Liste |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Vorschaubilder je Album statt je Datei: große Bibliotheken brauchen hunderte MB weniger Speicher |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Laden aus der Bibliothek und automatisches Taggen bei sehr vielen Titeln deutlich schneller |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Einstellungen wurden nicht gespeichert, wenn Windows herunterfuhr, bevor das Fenster je offen war (Start im Infobereich) |
+| <picture><img src="https://img.shields.io/badge/Suchfenster-F59E0B?style=flat-square" alt="Suchfenster"></picture> | Der Ladekreis verschwand, während das erste Album noch lud |
+
+</details>
+
 ## 1.1.0
 
 - Bibliothek: Cover in jeder Zeile, Jahr und Genre als Spalten zuschaltbar, Sortieren per Klick auf den Spaltenkopf

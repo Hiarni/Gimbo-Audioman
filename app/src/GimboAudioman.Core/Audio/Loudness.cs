@@ -6,7 +6,12 @@ using TagLib;
 
 namespace GimboAudioman.Core.Audio;
 
-public sealed record LoudnessResult(double Lufs, double PeakDb);
+/// <summary>Messergebnis; <see cref="Silent"/> bei einem stillen Titel: ffmpeg meldet dann −70 LUFS (die Messgrenze) und Spitze „-inf“.
+/// Anzugleichen gibt es dort nichts, ReplayGain hätte sonst +52 dB.</summary>
+public sealed record LoudnessResult(double Lufs, double PeakDb)
+{
+    public bool Silent => Lufs <= -70 || double.IsNegativeInfinity(PeakDb);
+}
 
 /// <summary>Lautheit nach EBU R128 (ffmpeg-Filter ebur128) und ReplayGain 2.0 in die Tags.</summary>
 public static partial class Loudness
@@ -27,10 +32,12 @@ public static partial class Loudness
             var i = IntegratedLine().Matches(r.StdErr).LastOrDefault();
             var p = PeakLine().Matches(r.StdErr).LastOrDefault();
             if (i is null || p is null) return null;
-            var inv = CultureInfo.InvariantCulture;
-            return double.TryParse(i.Groups[1].Value, NumberStyles.Float, inv, out var lufs) && double.TryParse(p.Groups[1].Value, NumberStyles.Float, inv, out var peak)
-                ? new LoudnessResult(lufs, peak)
-                : null;
+            static bool Num(string s, out double v)
+            {
+                if (s == "-inf") { v = double.NegativeInfinity; return true; }
+                return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+            }
+            return Num(i.Groups[1].Value, out var lufs) && Num(p.Groups[1].Value, out var peak) ? new LoudnessResult(lufs, peak) : null;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {

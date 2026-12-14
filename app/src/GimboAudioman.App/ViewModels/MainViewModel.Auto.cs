@@ -27,9 +27,6 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private Task AutoTagSource(FileSource source) => AutoTagAsync(source.Rows.Where(r => r.IsChecked).ToList());
 
-    [RelayCommand]
-    private void CancelAutoTag() => _autoCts?.Cancel();
-
     private sealed class Tally
     {
         public int Albums, Singles, Filled, Covers, NotFound;
@@ -55,7 +52,8 @@ public sealed partial class MainViewModel
             return;
         }
         // Alben als Ganzes (auch ihre schon vollständigen Titel, damit die Titelzahl stimmt), Titel ohne Album einzeln.
-        var albums = Core.Online.AutoTag.Albums(list.Select(r => r.Info)).Where(a => a.Any(f => todo.Contains(f))).ToList();
+        var open = todo.ToHashSet(ReferenceEqualityComparer.Instance);
+        var albums = Core.Online.AutoTag.Albums(list.Select(r => r.Info)).Where(a => a.Any(open.Contains)).ToList();
         var singles = todo.Where(f => f.Album.Length == 0).ToList();
         var steps = albums.Count + singles.Count;
 
@@ -165,7 +163,8 @@ public sealed partial class MainViewModel
     private async Task<byte[]?> TryCoverAsync(Release r, CancellationToken ct)
     {
         try { return await Lookup.CoverAsync(Web, r, Settings.CoverSize, ct); }
-        catch (HttpRequestException) { return null; }
+        // auch die Zeitüberschreitung (TaskCanceledException ohne Abbruch): ohne Cover weiter, das Album bleibt gefunden
+        catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException && !ct.IsCancellationRequested) { return null; }
     }
 
     private static string Report(Tally n)

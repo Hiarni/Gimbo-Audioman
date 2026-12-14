@@ -12,6 +12,35 @@
 
 </div>
 
+## 1.1.1
+
+- Windows → “Apps” shows the right version after an update from within the program (important for winget)
+- Deep review of the whole program: 14 bugs fixed, including the automatic update and “Replace source” on USB sticks
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-14.svg" alt="14 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | “Replace source” on a USB stick or network drive: there is no recycle bin there, the question now clearly says “delete permanently” |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Playlist “for older devices” (.m3u) in the old Windows encoding, so names with umlauts are found |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Half-finished files from converting showed up in the library on reload; leftovers after a crash are cleaned up |
+| <picture><img src="https://img.shields.io/badge/Tools-14B8A6?style=flat-square" alt="Tools"></picture> | Silent tracks: no more ReplayGain of +52 dB, they are left out and named |
+| <picture><img src="https://img.shields.io/badge/Tools-14B8A6?style=flat-square" alt="Tools"></picture> | Lyrics: an instrumental version of the same length no longer ends the search |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | Automatic update failed with an error after every job; it now also waits while a dialog is open |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | “Restore settings” waits for running saves or renames instead of cutting them off with the restart |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | Automatic tagging: a timeout while fetching the cover discarded the album already found |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | After saving many files the interface hung; files are now re-read in the background |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | Reopen last: a drive unplugged at startup disappeared from the list for good |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Thumbnails per album instead of per file: large libraries need hundreds of MB less memory |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Loading from the library and automatic tagging much faster with very many tracks |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | Settings were not saved when Windows shut down before the window was ever opened (start in the notification area) |
+| <picture><img src="https://img.shields.io/badge/Search_window-F59E0B?style=flat-square" alt="Search window"></picture> | The loading circle disappeared while the first album was still loading |
+
+</details>
+
 ## 1.1.0
 
 - Library: cover in every row, year and genre as optional columns, sort by clicking a column header

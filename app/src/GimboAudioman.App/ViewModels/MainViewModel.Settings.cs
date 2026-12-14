@@ -172,6 +172,8 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task RestoreSettings()
     {
+        // der Neustart danach bräche laufendes Speichern oder Umbenennen mittendrin ab
+        if (Waiting()) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Einstellungen wiederherstellen", "Restore settings"), Filter = "JSON|*.json" };
         if (dlg.ShowDialog() != true) return;
         try
@@ -215,18 +217,22 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private bool _updateReady;
 
-    /// <summary>Im Hintergrund: beim Start und alle 6 Stunden, je nach Einstellung.</summary>
+    /// <summary>Im Hintergrund, beim Start und stündlich: alle 6 Stunden suchen, je nach Einstellung.</summary>
     public async Task CheckUpdateAutoAsync()
     {
-        if (App.Demo is not null || Settings.Updates == UpdateMode.Manual || DateTime.Now - Settings.LastUpdateCheck < TimeSpan.FromHours(6)) return;
-        await CheckUpdate();
+        if (App.Demo is not null || Settings.Updates == UpdateMode.Manual) return;
+        if (DateTime.Now - Settings.LastUpdateCheck >= TimeSpan.FromHours(6)) await CheckUpdate();
+        // stündlich: ein gefundenes Update, das wegen eines Vorgangs oder Dialogs warten musste, jetzt einspielen
         InstallIfAutomatic();
     }
 
     /// <summary>Automatisch: einspielen, sobald nichts umgewandelt wird (sonst nach dem Umwandeln).</summary>
     public void InstallIfAutomatic()
     {
-        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && Jobs.Count == 0 && !Online && !_installing) _ = InstallUpdate();
+        // nicht, solange ein Dialog offen ist (Prüffenster, Rückfrage, Suche): der Neustart verwürfe, was dort wartet
+        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && Jobs.Count == 0 && !Online && !_installing
+            && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible))
+            _ = InstallUpdate();
     }
 
     private bool _installing;

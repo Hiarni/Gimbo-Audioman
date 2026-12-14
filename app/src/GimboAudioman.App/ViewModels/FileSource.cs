@@ -160,14 +160,16 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
                 _paths.Clear();
                 Rows.Clear();
             }
-            _paths.AddRange(paths.Where(p => !_paths.Contains(p, StringComparer.OrdinalIgnoreCase)));
+            var seen = _paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _paths.AddRange(paths.Where(seen.Add));
             var known = Rows.Select(r => r.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             added = [.. rows.Where(r => r.Error is null && known.Add(r.Info.Path))];
             foreach (var r in added) Add(r);
             var folders = _paths.Where(Directory.Exists).ToList();
             Root = folders.Count == 1 && _paths.Count == 1 ? folders[0] : Rows.Count > 0 ? MainViewModel.CommonFolder(Rows.Select(r => r.Info.Path)) : "";
             vm.ReportRead(rows.Length, unreadable);
-            if (App.Demo is null)
+            // beim Wiederherstellen nicht merken: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
+            if (App.Demo is null && !restoring)
             {
                 remember([.. _paths]);
                 vm.SaveSettings();

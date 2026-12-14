@@ -106,7 +106,8 @@ public partial class MainWindow : FluentWindow
             Close();
             return;
         }
-        if (App.Demo is null) App.Vm.Settings.Window = CurrentPlace();
+        // nie gezeigt (Start im Infobereich): Left/Top sind NaN, das ließe sich nicht als JSON speichern
+        if (App.Demo is null && IsLoaded) App.Vm.Settings.Window = CurrentPlace();
     }
 
     public void NavigateTo(Type page) => RootNavigation.Navigate(page);

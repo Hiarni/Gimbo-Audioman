@@ -253,7 +253,7 @@ public sealed partial class MainViewModel
         {
             job.End();
         }
-        foreach (var a in list) Refresh(a.Row);
+        await RefreshAsync([.. list.Select(a => a.Row)]);
         SetSelection(Selected);
         OnPropertyChanged(nameof(Summary));
         RefreshRename();

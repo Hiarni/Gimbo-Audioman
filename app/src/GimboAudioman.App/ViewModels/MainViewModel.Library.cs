@@ -131,7 +131,9 @@ public sealed partial class MainViewModel
         if (dlg.ShowDialog() != true) return;
         try
         {
-            File.WriteAllText(dlg.FileName, Playlist.M3u(rows.Select(r => r.Info), dlg.FileName), new UTF8Encoding(false));
+            // .m3u lesen ältere Geräte in der alten Windows-Kodierung (Latin-1), sonst fänden sie Namen mit Umlauten nicht
+            var latin = Path.GetExtension(dlg.FileName).Equals(".m3u", StringComparison.OrdinalIgnoreCase);
+            File.WriteAllText(dlg.FileName, Playlist.M3u(rows.Select(r => r.Info), dlg.FileName), latin ? Encoding.Latin1 : new UTF8Encoding(false));
             Show(L.T($"Wiedergabeliste mit {rows.Count} Titeln gespeichert: {dlg.FileName}", $"Playlist with {rows.Count} tracks saved: {dlg.FileName}"), InfoBarSeverity.Success);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
