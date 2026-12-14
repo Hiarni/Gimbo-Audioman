@@ -92,7 +92,6 @@ public sealed partial class MainViewModel : ObservableObject
                 j.PropertyChanged += (_, p) => { if (p.PropertyName == nameof(Job.Value)) OnPropertyChanged(nameof(TaskbarValue)); };
             OnPropertyChanged(nameof(TaskbarState));
             OnPropertyChanged(nameof(TaskbarValue));
-            if (Jobs.Count == 0) InstallIfAutomatic();
         };
         Tracks.CollectionChanged += (_, _) =>
         {
@@ -186,8 +185,12 @@ public sealed partial class MainViewModel : ObservableObject
             if (replace) Tracks.Clear();
             var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
-            Settings.LibraryPaths = replace ? [.. paths] : [.. Settings.LibraryPaths.Union(paths, StringComparer.OrdinalIgnoreCase)];
-            SaveSettings();
+            // beim Wiederherstellen nicht speichern: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
+            if (!restoring)
+            {
+                Settings.LibraryPaths = replace ? [.. paths] : [.. Settings.LibraryPaths.Union(paths, StringComparer.OrdinalIgnoreCase)];
+                SaveSettings();
+            }
             if (folders.Count == 1 && (replace || Root.Length == 0))
             {
                 Root = folders[0];
@@ -235,8 +238,24 @@ public sealed partial class MainViewModel : ObservableObject
     private static IEnumerable<string> SafeEnumerate(string dir)
     {
         var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System };
-        return Directory.EnumerateFiles(dir, "*", opts).Where(Codecs.IsAudio).Where(f => !f.Contains(".gimbo-tmp", StringComparison.OrdinalIgnoreCase));
+        foreach (var f in Directory.EnumerateFiles(dir, "*", opts))
+        {
+            if (!IsGimboTemp(f))
+            {
+                if (Codecs.IsAudio(f)) yield return f;
+                continue;
+            }
+            // Zwischendatei vom Speichern (Lied.mp3.gimbo-xxxxxxxx.tmp) oder Umwandeln (Lied.gimbo-xxxxxxxx.opus): nie laden.
+            // Ist sie älter als eine Stunde, blieb sie nach einem Absturz liegen und wird weggeräumt; jüngere schreibt gerade jemand.
+            try { if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddHours(-1)) File.Delete(f); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
     }
+
+    internal static bool IsGimboTemp(string path) => GimboTemp().IsMatch(Path.GetFileName(path));
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\.gimbo-[0-9a-f]{8}\.[A-Za-z0-9]+$")]
+    private static partial System.Text.RegularExpressions.Regex GimboTemp();
 
     public static string CommonFolder(IEnumerable<string> files)
     {
@@ -248,7 +267,6 @@ public sealed partial class MainViewModel : ObservableObject
         return common;
     }
 
-    /// <summary>Nach Änderungen an Dateien: die Zeile neu einlesen (Pfad ggf. neu).</summary>
     /// <summary>Datei neu lesen; dieselbe Datei in Bibliothek, Umbenennen und Konvertieren gleich mit, damit alle Listen stimmen.</summary>
     private void Refresh(TrackRow row, string? newPath = null)
     {
@@ -260,6 +278,21 @@ public sealed partial class MainViewModel : ObservableObject
             r.Info = info;
             r.Error = err;
         }
+        CountsLater();
+    }
+
+    /// <summary>Viele Dateien nach dem Schreiben neu lesen: im Hintergrund lesen, dann alle Listen in einem Durchgang abgleichen
+    /// (Zeile für Zeile über <see cref="Refresh"/> hinge die Oberfläche bei tausenden Dateien).</summary>
+    private async Task RefreshAsync(IReadOnlyCollection<TrackRow> rows)
+    {
+        var paths = rows.Select(r => r.Info.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var read = await Task.Run(() => paths.ToDictionary(p => p, p => (Info: TagIo.TryRead(p, out var e), Err: e), StringComparer.OrdinalIgnoreCase));
+        foreach (var r in Tracks.Concat(RenameSource.Rows).Concat(ConvertSource.Rows).Concat(rows))
+            if (read.TryGetValue(r.Info.Path, out var x))
+            {
+                r.Info = x.Info;
+                r.Error = x.Err;
+            }
         CountsLater();
     }
 }

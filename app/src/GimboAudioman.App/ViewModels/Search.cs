@@ -161,6 +161,7 @@ public sealed partial class SearchViewModel : ObservableObject
             return;
         }
         Busy = true;
+        var load = _load;
         Hits.Clear();
         Clear();
         Say(L.T($"Suche bei {string.Join(" und ", names)} …", $"Searching {string.Join(" and ", names)} …"), "Info");
@@ -180,7 +181,8 @@ public sealed partial class SearchViewModel : ObservableObject
         }
         finally
         {
-            Busy = false;
+            // ShowHits lädt schon das erste Album und zeigt dafür den Ladekreis: den nicht ausschalten
+            if (_load == load) Busy = false;
         }
     }
 

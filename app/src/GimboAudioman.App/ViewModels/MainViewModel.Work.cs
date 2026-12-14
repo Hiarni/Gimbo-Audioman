@@ -383,8 +383,8 @@ public sealed partial class MainViewModel
     public string OutputText => Settings.OutputMode switch
     {
         OutputMode.SameFolder => L.T("Neben der Quelle, die Quelle bleibt erhalten.", "Next to the source, the source is kept."),
-        OutputMode.Replace => L.T("Neben der Quelle; ist eine Datei fertig, wandert die alte in den Papierkorb (bei Fehlern bleibt sie).",
-                                  "Next to the source; once a file is done, the old one goes to the recycle bin (on errors it stays)."),
+        OutputMode.Replace => L.T("Neben der Quelle; ist eine Datei fertig, wandert die alte in den Papierkorb (bei Fehlern bleibt sie). Auf USB-Sticks und Netzlaufwerken gibt es keinen Papierkorb: dort wird sie endgültig gelöscht.",
+                                  "Next to the source; once a file is done, the old one goes to the recycle bin (on errors it stays). USB sticks and network drives have no recycle bin: there it is deleted permanently."),
         OutputMode.Folder when Settings.OutputFolder.Length > 0 => L.T($"In {Settings.OutputFolder}, mit denselben Unterordnern wie die Quelle. Die Quelle bleibt erhalten.",
                                                                         $"Into {Settings.OutputFolder}, with the same subfolders as the source. The source is kept."),
         OutputMode.Folder => L.T("Noch kein Zielordner gewählt.", "No target folder chosen yet."),
@@ -443,9 +443,14 @@ public sealed partial class MainViewModel
             Show(L.T("Erst einen Zielordner wählen.", "Choose a target folder first."), InfoBarSeverity.Warning);
             return;
         }
+        // USB-Sticks und Netzlaufwerke haben keinen Papierkorb: Windows löscht dort endgültig, das muss vorher klar sein
+        var noBin = replace ? jobs.Count(r => !HasRecycleBin(r.Plan.Source.Path)) : 0;
         if (!await Ask.YesAsync(L.T($"{jobs.Count} Dateien umwandeln?", $"Convert {jobs.Count} files?"),
-                TargetHint + "\n" + L.T("Ziel: ", "Target: ") + OutputText + L.T("\nEine schon vorhandene Zieldatei wird nicht überschrieben.", "\nAn existing target file is not overwritten."),
-                replace ? L.T("Umwandeln und ersetzen", "Convert and replace") : L.T("Umwandeln", "Convert"))) return;
+                TargetHint + "\n" + L.T("Ziel: ", "Target: ") + OutputText + L.T("\nEine schon vorhandene Zieldatei wird nicht überschrieben.", "\nAn existing target file is not overwritten.")
+                + (noBin > 0 ? L.T($"\n\nAchtung: {noBin} Quellen liegen auf einem Laufwerk ohne Papierkorb (USB-Stick, Netzlaufwerk). Sie werden nach dem Umwandeln ENDGÜLTIG gelöscht.",
+                                   $"\n\nCaution: {noBin} sources are on a drive without a recycle bin (USB stick, network drive). They are deleted PERMANENTLY after converting.") : ""),
+                noBin > 0 ? L.T("Umwandeln und endgültig löschen", "Convert and delete permanently")
+                : replace ? L.T("Umwandeln und ersetzen", "Convert and replace") : L.T("Umwandeln", "Convert"))) return;
         _convertCts = new CancellationTokenSource();
         var ct = _convertCts.Token;
         Converting = true;
@@ -515,7 +520,7 @@ public sealed partial class MainViewModel
                  + (before > 0 ? $", {Fmt(before)} → {Fmt(after)}" : "")
                  + (before > after && after > 0 ? L.T($" ({Fmt(before - after)} gespart)", $" ({Fmt(before - after)} saved)") : "")
                  + L.T($" in {Eta.Clock(DateTime.Now - eta.Start)}", $" in {Eta.Clock(DateTime.Now - eta.Start)}")
-                 + (replace ? L.T($". {gone} alte Dateien im Papierkorb.", $". {gone} old files in the recycle bin.") : "."),
+                 + (replace ? L.T($". {gone} alte Dateien entfernt", $". {gone} old files removed") + (noBin > 0 ? L.T($" ({noBin} davon endgültig).", $" ({noBin} of them permanently).") : L.T(" (Papierkorb).", " (recycle bin).")) : "."),
                 failed > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
         }
         catch (OperationCanceledException)
@@ -526,7 +531,7 @@ public sealed partial class MainViewModel
                 row.Tone = "Neutral";
             }
             var gone = Replace(replaced);
-            Show(L.T($"Abgebrochen nach {done} Dateien.", $"Cancelled after {done} files.") + (replace ? L.T($" {gone} alte Dateien im Papierkorb.", $" {gone} old files in the recycle bin.") : ""), InfoBarSeverity.Warning);
+            Show(L.T($"Abgebrochen nach {done} Dateien.", $"Cancelled after {done} files.") + (replace ? L.T($" {gone} alte Dateien entfernt.", $" {gone} old files removed.") : ""), InfoBarSeverity.Warning);
         }
         finally
         {
@@ -540,6 +545,13 @@ public sealed partial class MainViewModel
 
     [RelayCommand]
     private void CancelConvert() => _convertCts?.Cancel();
+
+    /// <summary>Nur feste Laufwerke haben einen Papierkorb; Wechseldatenträger, Netzlaufwerke und UNC-Pfade nicht.</summary>
+    internal static bool HasRecycleBin(string path)
+    {
+        try { return Path.GetPathRoot(Path.GetFullPath(path)) is { Length: > 0 } root && !root.StartsWith(@"\\") && new DriveInfo(root).DriveType == DriveType.Fixed; }
+        catch (Exception ex) when (ex is ArgumentException or IOException) { return false; }
+    }
 
     /// <summary>„Quelle ersetzen“: alte Dateien in den Papierkorb, überall die neue Datei zeigen. Gibt zurück, wie viele weg sind.</summary>
     private int Replace(IEnumerable<(ConvertRow Row, string Old, string New)> replaced)

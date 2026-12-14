@@ -15,6 +15,7 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
     partial void OnInfoChanged(TrackInfo value)
     {
         // Cover kann sich geändert haben: Vorschaubild beim nächsten Anzeigen neu laden
+        ThumbCache.Remove(ThumbKey);
         _thumbLoaded = false;
         _thumb = null;
         OnPropertyChanged(nameof(Thumb));
@@ -27,6 +28,12 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
     private System.Windows.Media.ImageSource? _thumb;
     private bool _thumbLoaded;
     private static readonly SemaphoreSlim ThumbGate = new(2);
+
+    // shortcut: ein Bild je Ordner und Album statt je Datei (20 000 Titel kosteten sonst über 300 MB); ein Titel mit eigenem
+    // Cover im selben Album zeigt in der Liste das des Albums. Je Datei laden, falls das stört.
+    private static readonly Dictionary<string, Task<System.Windows.Media.ImageSource?>> ThumbCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private string ThumbKey => Info.Album.Length > 0 ? Path.GetDirectoryName(Info.Path) + "|" + Info.Album : Info.Path;
 
     /// <summary>Kleines Cover für die Liste; wird erst geladen, wenn die Zeile sichtbar wird (Liste virtualisiert).</summary>
     public System.Windows.Media.ImageSource? Thumb
@@ -44,18 +51,19 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
 
     private async Task LoadThumbAsync(string path)
     {
+        // nur auf dem UI-Thread (Getter von Thumb): das Wörterbuch braucht keine Sperre
+        if (!ThumbCache.TryGetValue(ThumbKey, out var load)) ThumbCache[ThumbKey] = load = ReadThumbAsync(path);
+        var img = await load;
+        if (path != Info.Path) return;
+        _thumb = img;
+        OnPropertyChanged(nameof(Thumb));
+    }
+
+    private static async Task<System.Windows.Media.ImageSource?> ReadThumbAsync(string path)
+    {
         await ThumbGate.WaitAsync();
-        try
-        {
-            var img = await Task.Run(() => TagIo.ReadCover(path) is { } bytes ? Small(bytes) : null);
-            if (path != Info.Path) return;
-            _thumb = img;
-            OnPropertyChanged(nameof(Thumb));
-        }
-        finally
-        {
-            ThumbGate.Release();
-        }
+        try { return await Task.Run(() => TagIo.ReadCover(path) is { } bytes ? Small(bytes) : null); }
+        finally { ThumbGate.Release(); }
     }
 
     private static System.Windows.Media.Imaging.BitmapImage? Small(byte[] bytes)

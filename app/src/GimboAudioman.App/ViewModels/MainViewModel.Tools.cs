@@ -211,16 +211,20 @@ public sealed partial class MainViewModel
             return;
         }
         job.End();
-        var ok = results.Where(x => x.R is not null).ToList();
+        // stille Titel (Pausen, Hidden Tracks): messbar, aber nichts anzugleichen
+        var silent = results.Count(x => x.R is { Silent: true });
+        var ok = results.Where(x => x.R is { Silent: false }).ToList();
         if (ok.Count == 0)
         {
-            Show(L.T("Lautheit ließ sich nicht messen.", "Loudness could not be measured."), InfoBarSeverity.Warning);
+            Show(silent == results.Length ? L.T("Alle Titel sind still, es gibt nichts anzugleichen.", "All tracks are silent, nothing to even out.")
+                                          : L.T("Lautheit ließ sich nicht messen.", "Loudness could not be measured."), InfoBarSeverity.Warning);
             return;
         }
         var gains = ok.Select(x => Loudness.Gain(x.R!.Lufs)).ToList();
         var text = L.T($"Gemessen: {ok.Count} Titel, Lautheit {ok.Min(x => x.R!.Lufs):0.0} bis {ok.Max(x => x.R!.Lufs):0.0} LUFS.\n\nReplayGain-Tags mit {gains.Min():+0.0;-0.0} bis {gains.Max():+0.0;-0.0} dB schreiben? Player mit ReplayGain (z. B. foobar2000, Poweramp, VLC) spielen dann alles gleich laut. Der Klang in der Datei bleibt unverändert; für Geräte ohne ReplayGain gibt es beim Konvertieren „Lautstärke angleichen“.",
                        $"Measured: {ok.Count} tracks, loudness {ok.Min(x => x.R!.Lufs):0.0} to {ok.Max(x => x.R!.Lufs):0.0} LUFS.\n\nWrite ReplayGain tags from {gains.Min():+0.0;-0.0} to {gains.Max():+0.0;-0.0} dB? Players with ReplayGain (e.g. foobar2000, Poweramp, VLC) then play everything equally loud. The audio in the file stays untouched; for devices without ReplayGain use “Even out volume” when converting.");
-        if (results.Length > ok.Count) text += L.T($"\n\n{results.Length - ok.Count} Titel ließen sich nicht messen.", $"\n\n{results.Length - ok.Count} tracks could not be measured.");
+        if (silent > 0) text += L.T($"\n\n{silent} Titel sind still und bleiben ohne ReplayGain.", $"\n\n{silent} tracks are silent and get no ReplayGain.");
+        if (results.Length > ok.Count + silent) text += L.T($"\n\n{results.Length - ok.Count - silent} Titel ließen sich nicht messen.", $"\n\n{results.Length - ok.Count - silent} tracks could not be measured.");
         if (!await Ask.YesAsync(L.T("Lautstärke angleichen", "Even out volume"), text, L.T("Schreiben", "Write"))) return;
 
         var errors = new List<string>();
@@ -242,7 +246,7 @@ public sealed partial class MainViewModel
         {
             wjob.End();
         }
-        foreach (var (row, _) in ok) Refresh(row);
+        await RefreshAsync([.. ok.Select(x => x.Row)]);
         Show(errors.Count == 0
                 ? L.T($"ReplayGain in {ok.Count} Dateien geschrieben.", $"ReplayGain written to {ok.Count} files.")
                 : L.T($"{ok.Count - errors.Count} geschrieben, {errors.Count} Fehler: ", $"{ok.Count - errors.Count} written, {errors.Count} errors: ") + string.Join("; ", errors.Take(3)),

@@ -73,7 +73,11 @@ public partial class App : Application
         {
             store = new SettingsStore();
             settings = store.Load();
-            if (Environment.ProcessPath is { } exe) AppUpdate.CleanupOld(exe);
+            if (Environment.ProcessPath is { } exe)
+            {
+                AppUpdate.CleanupOld(exe);
+                Services.InstallInfo.RefreshVersion(exe, VersionText);
+            }
         }
         L.Set(settings.Language);
         Thread.CurrentThread.CurrentCulture = L.Culture;

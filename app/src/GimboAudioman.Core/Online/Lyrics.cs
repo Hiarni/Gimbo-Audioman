@@ -36,7 +36,8 @@ public static class Lyrics
         foreach (var h in hits.RootElement.EnumerateArray())
         {
             var d = h.TryGetProperty("duration", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
-            if (sec == 0 || Math.Abs(d - sec) <= 3) return From(h);
+            // eine Instrumentalfassung gleicher Länge beendet die Suche nicht
+            if ((sec == 0 || Math.Abs(d - sec) <= 3) && From(h) is { } r) return r;
         }
         return null;
     }
