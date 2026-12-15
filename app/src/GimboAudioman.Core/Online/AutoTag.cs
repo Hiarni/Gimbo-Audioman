@@ -9,12 +9,14 @@ public static class Match
 {
     public static string Norm(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
 
-    /// <summary>0 bis 1. Steckt der eine Name ganz im anderen („Mike Posner“ in „Mike Posner feat. X“), zählt das als gleich.</summary>
+    /// <summary>0 bis 1. Steckt der eine Name ganz im anderen („Mike Posner“ in „Mike Posner feat. X“), zählt das fast als gleich (0,95):
+    /// so steht „Greatest Hits“ vor „Greatest Hits II“.</summary>
     public static double Same(string a, string b)
     {
         var (x, y) = (Norm(a), Norm(b));
         if (x.Length == 0 || y.Length == 0) return 0;
-        if (x == y || (Math.Min(x.Length, y.Length) >= 4 && (x.Contains(y) || y.Contains(x)))) return 1;
+        if (x == y) return 1;
+        if (Math.Min(x.Length, y.Length) >= 4 && (x.Contains(y) || y.Contains(x))) return 0.95;
         return AlbumMatch.Similar(x, y);
     }
 }

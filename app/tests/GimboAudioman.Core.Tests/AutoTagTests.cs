@@ -56,7 +56,8 @@ public sealed class LookupTests
     [Fact]
     public void Same_ignores_case_punctuation_and_featured_artists()
     {
-        Assert.Equal(1, Match.Same("Mike Posner", "Mike Posner feat. Seeb"));
+        Assert.Equal(0.95, Match.Same("Mike Posner", "Mike Posner feat. Seeb"));
+        Assert.True(Match.Same("Greatest Hits", "Greatest Hits") > Match.Same("Greatest Hits", "Greatest Hits II"));
         Assert.Equal(1, Match.Same("Wer? Was!", "wer was"));
         Assert.True(Match.Same("Sonnentanz", "Ganz anders") < 0.5);
         Assert.Equal(0, Match.Same("", "x"));
@@ -121,7 +122,7 @@ public sealed class LookupTests
         using var http = Lookup.CreateClient("test");
         var hit = await AutoTag.FindTrackAsync(http, new TrackInfo(@"C:\m\Daft Punk - One More Time.mp3"), CancellationToken.None);
         Assert.NotNull(hit);
-        Assert.Equal(1, Match.Same("One More Time", hit.Value.Track.Title));
+        Assert.True(Match.Same("One More Time", hit.Value.Track.Title) >= 0.95);
         var dz = await new Deezer(http).SearchTracksAsync("Daft Punk", "One More Time");
         Assert.NotEmpty(dz);
         var album = await new Deezer(http).GetAlbumAsync(dz[0].AlbumId);
@@ -136,7 +137,7 @@ public sealed class LookupTests
         Assert.True(it.Count > 0 && it[0].Score >= 90, string.Join(", ", it.Select(h => $"{h.Title} {h.Score}")));
         var itAlbum = await Lookup.GetReleaseAsync(http, it[0].Id);
         Assert.Equal("iTunes", itAlbum.Source);
-        Assert.Contains(itAlbum.Tracks, t => t.Number == 1 && Match.Same("One More Time", t.Title) == 1);
+        Assert.Contains(itAlbum.Tracks, t => t.Number == 1 && Match.Same("One More Time", t.Title) >= 0.95);
         Assert.NotNull(await Lookup.DownloadAsync(http, itAlbum.Cover, 1200));
         // „Cover holen“: Album und Einzeltitel, als Standard-JPEG in der gewünschten Größe
         var front = await Lookup.FindCoverAsync(http, new TrackInfo(@"C:\m\x.mp3") { Album = "Discovery", AlbumArtist = "Daft Punk" }, 600);

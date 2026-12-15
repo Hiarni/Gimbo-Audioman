@@ -126,7 +126,7 @@ public sealed class AppSettings
         Parallel = Math.Clamp(Parallel, 1, 16);
         TagPaneWidth = double.IsFinite(TagPaneWidth) ? Math.Clamp(TagPaneWidth, 380, 760) : 440;
         if (!Audio.CoverImage.Sizes.Contains(CoverSize)) CoverSize = Audio.CoverImage.SafeSize;
-        if (string.IsNullOrWhiteSpace(RenamePattern) || RenamePattern == Renamer.OldDefaultPattern) RenamePattern = Renamer.DefaultPattern;
+        if (string.IsNullOrWhiteSpace(RenamePattern)) RenamePattern = Renamer.DefaultPattern;
         if (!Enum.IsDefined(Target)) Target = ConvertTarget.Opus;
         if (!Enum.IsDefined(OutputMode)) OutputMode = OutputMode.SubFolder;
         if (!Enum.IsDefined(RenameMode)) RenameMode = RenameMode.InPlace;

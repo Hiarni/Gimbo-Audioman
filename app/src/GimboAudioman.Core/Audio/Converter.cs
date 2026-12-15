@@ -186,7 +186,8 @@ public static class Converter
             {
                 TagIo.CopyAll(plan.Source.Path, temp, s.CoverSize);
             }
-            catch (Exception ex) when (ex is TagLib.CorruptFileException or TagLib.UnsupportedFormatException or IOException)
+            // wie TagIo.TryRead: TagLib wirft bei kaputten Tags alles Mögliche, eine Datei darf nie den ganzen Lauf abbrechen
+            catch (Exception ex)
             {
                 // Ton ist fertig, nur die Tags fehlen: trotzdem behalten, aber melden.
                 File.Move(temp, plan.Target);

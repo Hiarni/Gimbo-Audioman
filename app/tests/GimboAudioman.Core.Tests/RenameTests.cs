@@ -123,7 +123,7 @@ public sealed class RenameTests : IDisposable
         Assert.True(File.Exists(Path.Combine(album, "cover.jpg")));
         Assert.False(Directory.Exists(old));
 
-        Assert.Equal(3, Renamer.Undo(moves, _dir, errors));
+        Assert.Empty(Renamer.Undo(moves, _dir, errors));
         Assert.Empty(errors);
         Assert.Equal("a", File.ReadAllText(a));
         Assert.True(File.Exists(Path.Combine(old, "cover.jpg")));
@@ -150,10 +150,33 @@ public sealed class RenameTests : IDisposable
         Assert.Empty(errors);
         Assert.True(File.Exists(a));
         Assert.True(File.Exists(Path.Combine(dst, "Band", "Platte", "cover.jpg")));
-        Assert.Equal(2, Renamer.Undo(moves, dst, errors, copy: true));
+        Assert.Empty(Renamer.Undo(moves, dst, errors, copy: true));
         Assert.Empty(errors);
         Assert.True(File.Exists(a) && File.Exists(Path.Combine(src, "cover.jpg")));
         Assert.False(Directory.Exists(Path.Combine(dst, "Band")));
+    }
+
+    [Fact]
+    public void Undo_keeps_moves_that_could_not_go_back()
+    {
+        var a = Path.Combine(_dir, "a.flac");
+        var b = Path.Combine(_dir, "b.flac");
+        File.WriteAllText(a, "a");
+        File.WriteAllText(b, "b");
+        var errors = new List<string>();
+        var moves = Renamer.Apply(Renamer.Plan([T(a, "Eins", "Band", "Platte", 1), T(b, "Zwei", "Band", "Platte", 2)], _dir, Renamer.DefaultPattern), _dir, errors);
+        Assert.Equal(2, moves.Count);
+
+        // eine Datei ist gerade offen (z. B. im Player): sie bleibt für ein zweites Rückgängig gemerkt
+        List<RenameMove> left;
+        using (File.Open(moves[1].To, FileMode.Open, FileAccess.Read, FileShare.None))
+            left = Renamer.Undo(moves, _dir, errors);
+        Assert.Equal([moves[1]], left);
+        Assert.Single(errors);
+        Assert.True(File.Exists(a));
+
+        Assert.Empty(Renamer.Undo(left, _dir, errors));
+        Assert.Equal("b", File.ReadAllText(b));
     }
 
     [Fact]

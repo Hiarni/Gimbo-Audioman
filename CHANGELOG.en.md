@@ -12,6 +12,29 @@
 
 </div>
 
+## 1.1.2
+
+- Undo after renaming catches up on files that did not go back the first time (for example because a player had them open)
+- More reviews of the whole program: 8 bugs fixed, including “Replace source” when converting and input in number fields
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-8.svg" alt="8 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | A file with broken tags stopped converting; with “Replace source” all old files then stayed |
+| <picture><img src="https://img.shields.io/badge/Rename-EC4899?style=flat-square" alt="Rename"></picture> | Undo forgot files that did not go back (e.g. open in a player); they are now remembered |
+| <picture><img src="https://img.shields.io/badge/Rename-EC4899?style=flat-square" alt="Rename"></picture> | A run that renamed nothing wiped the undo of the run before |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | An exact album match comes before similar ones (“Greatest Hits” before “Greatest Hits II”), also when fetching covers |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Text in year, track or disc (such as “2024-05-01” or “3/12”) cleared the field; now a hint appears |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Reloading while saving could make a file report “not saved” |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Playlist .m3u: a warning when names have characters older devices cannot read (such as “Dvořák”) |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Playlist: the suggested file name is always valid, also for albums like “Live: Tokyo” |
+
+</details>
+
 ## 1.1.1
 
 - Windows → “Apps” shows the right version after an update from within the program (important for winget)

@@ -12,6 +12,29 @@
 
 </div>
 
+## 1.1.2
+
+- Rückgängig beim Umbenennen holt Dateien nach, die beim ersten Mal nicht zurückgingen (etwa weil sie im Player offen waren)
+- Weitere Prüfungen des ganzen Programms: 8 Fehler behoben, darunter „Quelle ersetzen“ beim Umwandeln und Eingaben in Zahlenfeldern
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-8.svg" alt="8 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | Eine Datei mit kaputten Tags brach das Umwandeln ab; bei „Quelle ersetzen“ blieben dann alle alten Dateien liegen |
+| <picture><img src="https://img.shields.io/badge/Umbenennen-EC4899?style=flat-square" alt="Umbenennen"></picture> | Rückgängig vergaß Dateien, die nicht zurückgingen (z. B. im Player offen); sie bleiben jetzt gemerkt |
+| <picture><img src="https://img.shields.io/badge/Umbenennen-EC4899?style=flat-square" alt="Umbenennen"></picture> | Ein Lauf ganz ohne Erfolg löschte das Rückgängig des vorigen |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | Ein genau passendes Album steht vor ähnlichen („Greatest Hits“ vor „Greatest Hits II“), auch beim Cover holen |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Text in Jahr, Titel-Nr oder CD (etwa „2024-05-01“ oder „3/12“) leerte das Feld; jetzt kommt ein Hinweis |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Neu laden während des Speicherns konnte eine Datei „nicht gespeichert“ melden lassen |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Wiedergabeliste .m3u: Warnung, wenn Namen Zeichen haben, die ältere Geräte nicht lesen (etwa „Dvořák“) |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Wiedergabeliste: der vorgeschlagene Dateiname ist immer gültig, auch bei Alben wie „Live: Tokyo“ |
+
+</details>
+
 ## 1.1.1
 
 - Unter Windows → „Apps“ steht nach einem Update aus dem Programm die richtige Version (wichtig für winget)

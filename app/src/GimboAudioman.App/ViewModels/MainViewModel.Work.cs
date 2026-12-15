@@ -319,8 +319,12 @@ public sealed partial class MainViewModel
         try { moves = await Task.Run(() => Renamer.Apply(items, root, errors, copy, JobProgress(job))); }
         finally { job.End(); }
         if (!copy) Moved(moves, back: false);
-        Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, moves, target ?? "", copy));
-        CanUndoRename = moves.Count > 0;
+        // ein Lauf ganz ohne Erfolg lässt das Rückgängig des vorigen stehen
+        if (moves.Count > 0)
+        {
+            Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, moves, target ?? "", copy));
+            CanUndoRename = true;
+        }
         RefreshRename();
         var n = moves.Count(m => Codecs.IsAudio(m.To));
         Show(errors.Count == 0
@@ -344,12 +348,15 @@ public sealed partial class MainViewModel
                 L.T("Rückgängig machen", "Undo"))) return;
         var errors = new List<string>();
         var job = StartJob(L.T("Mache das Umbenennen rückgängig", "Undoing the rename"), SymbolRegular.ArrowUndo24);
-        int n;
-        try { n = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, JobProgress(job))); }
+        List<RenameMove> left;
+        try { left = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, JobProgress(job))); }
         finally { job.End(); }
-        if (!j.Copy) Moved(j.Moves, back: true);
-        try { File.Delete(Store.RenameJournal); } catch (IOException) { }
-        CanUndoRename = false;
+        var n = j.Moves.Count(m => Codecs.IsAudio(m.To)) - left.Count(m => Codecs.IsAudio(m.To));
+        if (!j.Copy) Moved([.. j.Moves.Except(left)], back: true);
+        // was nicht zurückging (z. B. im Player offen), bleibt gemerkt und lässt sich nochmal rückgängig machen
+        if (left.Count > 0) Renamer.SaveJournal(Store.RenameJournal, j with { Moves = left });
+        else try { File.Delete(Store.RenameJournal); } catch (IOException) { }
+        CanUndoRename = left.Count > 0;
         RefreshRename();
         Show(errors.Count == 0 ? L.T($"Rückgängig: {n} Dateien zurück.", $"Undone: {n} files back.")
                 : L.T($"{n} zurück, nicht alles: ", $"{n} back, not all: ") + string.Join("; ", errors.Take(3)),
