@@ -2,8 +2,8 @@ using Microsoft.Win32;
 
 namespace GimboAudioman.App.Services;
 
-/// <summary>Setup-Installation (auch über winget): nach einem Update aus dem Programm (tauscht nur die EXE) die Version unter
-/// „Apps“ nachziehen, sonst sähen Windows und „winget upgrade“ noch die alte. Das Setup installiert je Benutzer, der Eintrag ist schreibbar.</summary>
+/// <summary>Setup-Installation: nach einem Update aus dem Programm (tauscht nur die EXE) die Version unter
+/// „Apps“ nachziehen, sonst zeigte Windows noch die alte. Das Setup installiert je Benutzer, der Eintrag ist schreibbar.</summary>
 public static class InstallInfo
 {
     // AppId aus installer\GimboAudioman.iss, Inno Setup hängt „_is1“ an

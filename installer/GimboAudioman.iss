@@ -2,7 +2,7 @@
 ; Gebaut im GitHub-Workflow nach "dotnet publish":
 ;   iscc /DAppVersion=0.1.0 /DSourceDir=..\publish installer\GimboAudioman.iss
 ; Ergebnis: setup-out\Gimbo-Audioman-Setup.exe (der Workflow benennt sie mit Version um).
-; Die AppId ist fest (für Updates und ein späteres winget-Manifest).
+; Die AppId ist fest (für Updates und den Eintrag unter „Apps“).
 ;
 ; Installiert für den angemeldeten Benutzer nach "%LOCALAPPDATA%\Programs\Gimbo Audioman", ohne Administratorrechte:
 ; Gimbo tauscht beim Update aus dem Programm seine EXE selbst aus, das ginge unter "Programme" nicht.
