@@ -268,6 +268,14 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private async Task SaveTags()
     {
+        // Text in einem Zahlenfeld („2024-05-01“, „3/12“) würde sonst zu 0, und 0 leert das Feld
+        if (new[] { FYear, FTrack, FTrackCount, FDisc, FDiscCount }.FirstOrDefault(f => f.Value is { Length: > 0 } v && !uint.TryParse(v, out _)) is { } bad)
+        {
+            // „von“ allein sagt nichts: das Feld davor nennen
+            var name = bad == FTrackCount ? FTrack.Label + " " + bad.Label : bad == FDiscCount ? FDisc.Label + " " + bad.Label : bad.Label;
+            Show(L.T($"{name}: bitte nur eine Zahl eingeben (leer = Feld leeren).", $"{name}: please enter a number only (empty = clear the field)."), InfoBarSeverity.Warning);
+            return;
+        }
         var edit = EditFromFields();
         if (edit.IsEmpty || Selected.Count == 0)
         {

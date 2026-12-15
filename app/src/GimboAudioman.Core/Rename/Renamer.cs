@@ -37,9 +37,6 @@ public static class Renamer
 {
     public const string DefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}";
 
-    /// <summary>Muster bis 0.1.0, wird beim Laden der Einstellungen auf das neue gehoben.</summary>
-    public const string OldDefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ]{Titel}";
-
     /// <summary>Muster in der Sprache der Oberfläche: im Englischen {Artist} statt {Interpret} usw. (beide Schreibweisen gelten immer).</summary>
     public static string Localize(string pattern) => L.T(pattern, ToEnglish.Aggregate(pattern, (p, t) => p.Replace(t.De, t.En, StringComparison.OrdinalIgnoreCase)));
 
@@ -227,11 +224,11 @@ public static class Renamer
 
     /// <summary>
     /// Macht Verschiebungen rückwärts rückgängig, Kopien werden gelöscht. Leere Ordner unter <paramref name="root"/> (dem Ziel)
-    /// verschwinden danach. Gibt zurück, wie viele zurückgingen.
+    /// verschwinden danach. Gibt die Verschiebungen zurück, die nicht zurückgingen, aber noch nachzuholen sind (Datei noch da).
     /// </summary>
-    public static int Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
+    public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
-        var n = 0;
+        var left = new List<RenameMove>();
         for (var i = moves.Count - 1; i >= 0; i--)
         {
             var m = moves[i];
@@ -242,21 +239,20 @@ public static class Renamer
                 if (copy)
                 {
                     File.Delete(m.To);
-                    n++;
                     continue;
                 }
                 if (File.Exists(m.From) && !string.Equals(m.From, m.To, StringComparison.OrdinalIgnoreCase))
                     throw new IOException(L.T("Der alte Name ist schon wieder belegt.", "The old name is already taken again."));
                 Move(m.To, m.From);
-                n++;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 errors.Add($"{Path.GetFileName(m.To)}: {ex.Message}");
+                if (File.Exists(m.To)) left.Insert(0, m);
             }
         }
         RemoveEmptyDirs(moves.Select(m => Path.GetDirectoryName(m.To)!), root);
-        return n;
+        return left;
     }
 
     private static void Move(string from, string to)

@@ -247,7 +247,9 @@ public sealed partial class MainViewModel : ObservableObject
             }
             // Zwischendatei vom Speichern (Lied.mp3.gimbo-xxxxxxxx.tmp) oder Umwandeln (Lied.gimbo-xxxxxxxx.opus): nie laden.
             // Ist sie älter als eine Stunde, blieb sie nach einem Absturz liegen und wird weggeräumt; jüngere schreibt gerade jemand.
-            try { if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddHours(-1)) File.Delete(f); }
+            // Beide Zeiten: eine frische Kopie beim Speichern trägt das alte Änderungsdatum des Lieds, aber ein neues Erstelldatum.
+            var old = DateTime.UtcNow.AddHours(-1);
+            try { if (File.GetLastWriteTimeUtc(f) < old && File.GetCreationTimeUtc(f) < old) File.Delete(f); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }

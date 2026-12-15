@@ -125,7 +125,8 @@ public sealed partial class MainViewModel
         {
             Title = L.T("Wiedergabeliste speichern", "Save playlist"),
             Filter = L.T("Wiedergabeliste (UTF-8)", "Playlist (UTF-8)") + "|*.m3u8|" + L.T("Wiedergabeliste für ältere Geräte", "Playlist for older devices") + "|*.m3u",
-            FileName = (rows[0].Album.Length > 0 && rows.All(r => r.Album == rows[0].Album) ? rows[0].Album : L.T("Wiedergabeliste", "Playlist")) + ".m3u8",
+            // Albumnamen wie „Live: Tokyo“ nimmt Windows nicht als Dateinamen
+            FileName = Core.Rename.Renamer.Clean(rows[0].Album.Length > 0 && rows.All(r => r.Album == rows[0].Album) ? rows[0].Album : L.T("Wiedergabeliste", "Playlist")) + ".m3u8",
             InitialDirectory = Root.Length > 0 && Directory.Exists(Root) ? Root : Settings.LastFolder,
         };
         if (dlg.ShowDialog() != true) return;
@@ -134,7 +135,12 @@ public sealed partial class MainViewModel
             // .m3u lesen ältere Geräte in der alten Windows-Kodierung (Latin-1), sonst fänden sie Namen mit Umlauten nicht
             var latin = Path.GetExtension(dlg.FileName).Equals(".m3u", StringComparison.OrdinalIgnoreCase);
             File.WriteAllText(dlg.FileName, Playlist.M3u(rows.Select(r => r.Info), dlg.FileName), latin ? Encoding.Latin1 : new UTF8Encoding(false));
-            Show(L.T($"Wiedergabeliste mit {rows.Count} Titeln gespeichert: {dlg.FileName}", $"Playlist with {rows.Count} tracks saved: {dlg.FileName}"), InfoBarSeverity.Success);
+            // Latin-1 kennt nur westeuropäische Zeichen: aus „Dvořák“ würde „Dvo?ák“, das Gerät fände die Datei nicht
+            var lost = latin ? rows.Count(r => r.Info.Path.Any(c => c > '\u00FF')) : 0;
+            Show(L.T($"Wiedergabeliste mit {rows.Count} Titeln gespeichert: {dlg.FileName}", $"Playlist with {rows.Count} tracks saved: {dlg.FileName}")
+                 + (lost > 0 ? L.T($". Achtung: {lost} Titel haben Zeichen, die .m3u nicht kann; ältere Geräte finden sie nicht. Dafür .m3u8 wählen.",
+                                   $". Caution: {lost} tracks have characters .m3u cannot hold; older devices will not find them. Choose .m3u8 for these.") : ""),
+                lost > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
