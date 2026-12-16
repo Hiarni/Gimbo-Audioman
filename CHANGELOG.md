@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.0
+
+- Updates sind jetzt signiert: Gimbo Audioman installiert ein Update nur, wenn seine Prüfsumme mit dem Gimbo-Schlüssel unterschrieben ist. Ein übernommenes GitHub-Konto allein kann so kein falsches Update mehr verteilen
+
 ## 1.1.2
 
 - Rückgängig beim Umbenennen holt Dateien nach, die beim ersten Mal nicht zurückgingen (etwa weil sie im Player offen waren)

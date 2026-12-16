@@ -43,7 +43,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von iTunes und Dee
 | **Qualität schützen** | Verlustbehaftete Dateien werden von sich aus nicht noch einmal komprimiert und nicht zu FLAC oder WAV aufgebläht (ein Schalter erlaubt es); ein Containerwechsel kopiert den Ton unverändert |
 | **Einstellungen** | Qualität je Format, Ziel (Unterordner, daneben oder eigener Ordner), Covergröße, helles und dunkles Design; welches ffmpeg (automatisch, eingebaut oder eigener Ordner, gefundene Fassungen zur Wahl) und das eingebaute aktualisieren oder zurückstellen; alle Einstellungen lassen sich in einer Datei sichern und wiederherstellen |
 | **Start und Infobereich** | Mit Windows starten (auf Wunsch nur im Infobereich), Symbol neben der Uhr mit Zustand und Menü, Minimieren und Schließen in den Infobereich |
-| **Updates** | Sucht beim Start und alle 6 Stunden auf GitHub nach einer neuen Version: nur per Knopf, mit Hinweis oder automatisch installieren, sobald nichts umgewandelt wird (mit Prüfsumme) |
+| **Updates** | Sucht beim Start und alle 6 Stunden auf GitHub nach einer neuen Version: nur per Knopf, mit Hinweis oder automatisch installieren, sobald nichts umgewandelt wird. Installiert nur, wenn die SHA-256-Prüfsumme stimmt und mit dem Gimbo-Schlüssel signiert ist (seit 1.2.0) |
 
 ## Darauf ist Verlass
 
