@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace GimboAudioman.Core.Util;
 
 /// <summary>Sha256 ist nur gesetzt, wenn sie mit dem Gimbo-Schlüssel signiert ist; sonst SignatureMissing.</summary>
-public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = null, bool SignatureMissing = false)
+public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = null, bool SignatureMissing = false, string[]? Points = null)
 {
     public string VersionText => Version.ToString(3);
 }
@@ -76,7 +76,7 @@ public static partial class AppUpdate
             var sha = digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
             // Die Prüfsumme zählt nur mit Signatur darüber, und nur für ein Paket genau dieser Version.
             if (sha is not null && name.Contains("-" + tagName, StringComparison.OrdinalIgnoreCase) && IsSigned(notes, name, sha, publicKey))
-                return new AppRelease(version, uri, sha);
+                return new AppRelease(version, uri, sha, Points: Changelog.ReleasePoints(notes, L.German));
             return new AppRelease(version, uri, null, SignatureMissing: true);
         }
         return null;
