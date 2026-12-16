@@ -90,16 +90,59 @@ public sealed class OnlineAndSettingsTests : IDisposable
         Assert.Equal(256, store.Load().AacKbps);
     }
 
-    [Fact]
-    public void Update_reads_zip_asset_and_skips_prereleases()
+    private static readonly System.Security.Cryptography.ECDsa TestKey = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+    private static string TestPub => Convert.ToBase64String(TestKey.ExportSubjectPublicKeyInfo());
+    private const string Zip = "Gimbo-Audioman-v0.2.0.zip";
+    private static readonly string Hash = new('a', 64);
+
+    private static string Signed(params (string Name, string Sha)[] packages) =>
+        "Notizen\n\n<!-- gimbo-signature\n" + string.Concat(packages.Select(p => p.Name + " " + Convert.ToBase64String(
+            TestKey.SignData(System.Text.Encoding.UTF8.GetBytes($"{p.Name}\n{p.Sha}"), System.Security.Cryptography.HashAlgorithmName.SHA256)) + "\n")) + "-->";
+
+    private static string Release(string? notes, string zip = Zip) => System.Text.Json.JsonSerializer.Serialize(new
     {
-        var json = """
-            { "tag_name": "v0.2.0", "assets": [ { "name": "Gimbo-Audioman-Setup-v0.2.0.exe", "browser_download_url": "https://x/s.exe" },
-              { "name": "Gimbo-Audioman-v0.2.0.zip", "browser_download_url": "https://x/a.zip", "digest": "sha256:ABC" } ] }
-            """;
-        var r = AppUpdate.Parse(json);
+        tag_name = "v0.2.0",
+        body = notes,
+        assets = new object[]
+        {
+            new { name = "Gimbo-Audioman-Setup-v0.2.0.exe", browser_download_url = "https://x/s.exe" },
+            new { name = zip, browser_download_url = "https://x/a.zip", digest = "sha256:" + Hash.ToUpperInvariant() },
+        },
+    });
+
+    [Fact]
+    public void Update_reads_signed_zip_asset_and_skips_prereleases()
+    {
+        var json = Release(Signed((Zip, Hash)));
+        var r = AppUpdate.Parse(json, TestPub);
         Assert.NotNull(r);
-        Assert.Equal(("0.2.0", "https://x/a.zip", "abc"), (r.VersionText, r.ZipUrl.ToString(), r.Sha256));
-        Assert.Null(AppUpdate.Parse(json.Replace("\"tag_name\"", "\"prerelease\": true, \"tag_name\"")));
+        Assert.Equal(("0.2.0", "https://x/a.zip", Hash, false), (r.VersionText, r.ZipUrl.ToString(), r.Sha256, r.SignatureMissing));
+        Assert.Null(AppUpdate.Parse(json.Replace("\"tag_name\"", "\"prerelease\":true,\"tag_name\""), TestPub));
+    }
+
+    [Fact]
+    public void Update_refuses_a_checksum_without_matching_signature()
+    {
+        foreach (var json in new[]
+                 {
+                     Release(null),                                                  // keine Signatur
+                     Release(Signed((Zip, new string('e', 64)))),                    // über eine andere Prüfsumme
+                     Release(Signed(("Gimbo-Audioman-v0.1.0.zip", Hash))),           // Signatur eines älteren Pakets
+                     Release(Signed(("Gimbo-Audioman-v0.1.0.zip", Hash)), "Gimbo-Audioman-v0.1.0.zip"), // altes Paket unter neuem Tag
+                 })
+        {
+            var r = AppUpdate.Parse(json, TestPub);
+            Assert.True(r is { SignatureMissing: true, Sha256: null });
+        }
+        // mit einem fremden Schlüssel signiert: der eingebaute Gimbo-Schlüssel lehnt ab
+        Assert.True(AppUpdate.Parse(Release(Signed((Zip, Hash)))) is { SignatureMissing: true });
+    }
+
+    [Fact]
+    public void Update_accepts_a_signature_from_the_real_gimbo_key()
+    {
+        // echte Signatur über ein Paket, das es nie gab (gimbo-sign.exe): prüft, dass der eingebaute Schlüssel stimmt
+        var r = AppUpdate.Parse(Release("<!-- gimbo-signature\n" + Zip + " fvt8gfiGZahfF56wC/kIWCMnDq9DCPWoYoX9cqMfyYbUwrpOYpqpfpWQx9U4xGmeUft6+VU0XbuAa/rdGgsArQ==\n-->"));
+        Assert.True(r is { SignatureMissing: false, Sha256.Length: 64 });
     }
 }

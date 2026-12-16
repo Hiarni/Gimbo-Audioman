@@ -7,7 +7,8 @@ using System.Text.RegularExpressions;
 
 namespace GimboAudioman.Core.Util;
 
-public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = null)
+/// <summary>Sha256 ist nur gesetzt, wenn sie mit dem Gimbo-Schlüssel signiert ist; sonst SignatureMissing.</summary>
+public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = null, bool SignatureMissing = false)
 {
     public string VersionText => Version.ToString(3);
 }
@@ -18,6 +19,13 @@ public static partial class AppUpdate
     public const string Repo = "Hiarni/Gimbo-Audioman";
     public const string ExeName = "Gimbo Audioman.exe";
     public static readonly Uri LatestUrl = new($"https://api.github.com/repos/{Repo}/releases/latest");
+
+    // Gemeinsamer Gimbo-Release-Schlüssel (ECDSA P-256), der private liegt nur am PC des Maintainers (GitHub-Tools\release-signing).
+    private const string ReleasePublicKey =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg==";
+
+    public static string NotSignedText => L.T("Dieses Update hat keine gültige Gimbo-Signatur und wird darum nicht installiert. Lade es nur von der Release-Seite, wenn du ihm vertraust.",
+                                              "This update does not carry a valid Gimbo signature, so it will not be installed. Download it from the release page only if you trust it.");
 
     [GeneratedRegex(@"v?(?<v>\d+\.\d+(?:\.\d+)?)", RegexOptions.IgnoreCase)]
     private static partial Regex VersionRx();
@@ -48,13 +56,15 @@ public static partial class AppUpdate
         return Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
     }
 
-    public static AppRelease? Parse(string json)
+    public static AppRelease? Parse(string json, string publicKey = ReleasePublicKey)
     {
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         if (root.TryGetProperty("draft", out var d) && d.ValueKind == JsonValueKind.True) return null;
         if (root.TryGetProperty("prerelease", out var p) && p.ValueKind == JsonValueKind.True) return null;
-        var version = ParseVersion(root.TryGetProperty("tag_name", out var tag) ? tag.GetString() : null);
+        var tagName = root.TryGetProperty("tag_name", out var tag) ? tag.GetString() ?? "" : "";
+        var version = ParseVersion(tagName);
+        var notes = root.TryGetProperty("body", out var b) ? b.GetString() : null;
         if (version is null || !root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) return null;
         foreach (var a in assets.EnumerateArray())
         {
@@ -64,9 +74,32 @@ public static partial class AppUpdate
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) continue;
             var digest = a.TryGetProperty("digest", out var g) ? g.GetString() : null;
             var sha = digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
-            return new AppRelease(version, uri, sha);
+            // Die Prüfsumme zählt nur mit Signatur darüber, und nur für ein Paket genau dieser Version.
+            if (sha is not null && name.Contains("-" + tagName, StringComparison.OrdinalIgnoreCase) && IsSigned(notes, name, sha, publicKey))
+                return new AppRelease(version, uri, sha);
+            return new AppRelease(version, uri, null, SignatureMissing: true);
         }
         return null;
+    }
+
+    /// <summary>Am Ende der Notizen steht je Paket „&lt;Name&gt; &lt;Signatur base64&gt;“ im Block &lt;!-- gimbo-signature … --&gt;,
+    /// signiert über „&lt;Name&gt;\n&lt;sha256 klein&gt;“ (wie Gimbo Wall).</summary>
+    internal static bool IsSigned(string? notes, string assetName, string sha256, string publicKey)
+    {
+        if (string.IsNullOrEmpty(notes)) return false;
+        var m = Regex.Match(notes, $@"^{Regex.Escape(assetName)} ([A-Za-z0-9+/]+={{0,2}})\s*$", RegexOptions.Multiline);
+        if (!m.Success) return false;
+        try
+        {
+            using var key = ECDsa.Create();
+            key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey), out _);
+            return key.VerifyData(System.Text.Encoding.UTF8.GetBytes($"{assetName}\n{sha256.ToLowerInvariant()}"),
+                Convert.FromBase64String(m.Groups[1].Value), HashAlgorithmName.SHA256);
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException)
+        {
+            return false;
+        }
     }
 
     public static Version? ExeVersion(string exe)
@@ -87,6 +120,8 @@ public static partial class AppUpdate
     {
         var dir = Path.GetDirectoryName(exePath)!;
         var newExe = exePath + ".new";
+        if (release.SignatureMissing || release.Sha256 is not { Length: 64 })
+            throw new InvalidOperationException(NotSignedText);
         var download = Path.Combine(dir, $".gimbo-update-{Guid.NewGuid().ToString("N")[..6]}.zip");
         try
         {
@@ -106,10 +141,8 @@ public static partial class AppUpdate
                     if (total > 0) progress?.Report(0.9 * got / total);
                 }
             }
-            // ohne Prüfsumme von GitHub kein Update: lieber gar nicht als eine unbekannte Datei
-            if (release.Sha256 is not { Length: 64 } expected)
-                throw new InvalidOperationException(L.T("GitHub liefert für dieses Update keine Prüfsumme. Es wurde nichts geändert.", "GitHub gives no checksum for this update. Nothing was changed."));
             {
+                var expected = release.Sha256;
                 string actual;
                 await using (var fs = File.OpenRead(download)) actual = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false)).ToLowerInvariant();
                 if (actual != expected)

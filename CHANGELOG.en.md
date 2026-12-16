@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.0
+
+- Updates are now signed: Gimbo Audioman installs an update only when its checksum is signed with the Gimbo key. A hijacked GitHub account alone can no longer ship a fake update
+
 ## 1.1.2
 
 - Undo after renaming catches up on files that did not go back the first time (for example because a player had them open)

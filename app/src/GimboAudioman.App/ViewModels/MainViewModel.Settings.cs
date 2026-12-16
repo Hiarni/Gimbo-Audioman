@@ -247,9 +247,11 @@ public sealed partial class MainViewModel
         {
             using var http = AppUpdate.CreateClient();
             var r = await AppUpdate.CheckAsync(http);
-            _release = r is not null && r.Version > AppUpdate.Norm(App.Version) ? r : null;
+            var newer = r is not null && r.Version > AppUpdate.Norm(App.Version);
+            _release = newer && !r!.SignatureMissing ? r : null;
             UpdateReady = _release is not null;
-            UpdateText = _release is null ? L.T("Aktuell.", "Up to date.") : L.T($"Version {_release.VersionText} ist da.", $"Version {_release.VersionText} is available.");
+            UpdateText = newer && _release is null ? L.T($"Version {r!.VersionText}: ", $"Version {r!.VersionText}: ") + AppUpdate.NotSignedText
+                : _release is null ? L.T("Aktuell.", "Up to date.") : L.T($"Version {_release.VersionText} ist da.", $"Version {_release.VersionText} is available.");
             if (_release is not null && Settings.Updates != UpdateMode.Automatic) Show(UpdateText + L.T(" Einstellungen → Daten und Info → Aktualisieren.", " Settings → Data and info → Update."));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)
