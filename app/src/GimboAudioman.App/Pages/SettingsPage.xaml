@@ -14,6 +14,74 @@
             <Setter Property="DisplayMemberPath" Value="Label" />
             <Setter Property="SelectedValuePath" Value="Value" />
         </Style>
+        <!-- Kopfzeile zum Auf- und Zuklappen (Changelog wie Gimbo Wall): Pfeil, dann der Inhalt -->
+        <Style x:Key="FoldHeader" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Padding="4,6" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <DockPanel>
+                                <Path x:Name="Arrow" Width="10" Height="10" Margin="2,0,10,0" VerticalAlignment="Center" DockPanel.Dock="Left" Data="M 3 1 L 7 5 L 3 9" Stroke="{DynamicResource TextFillColorSecondaryBrush}" StrokeEndLineCap="Round" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeThickness="1.6" />
+                                <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Arrow" Property="Data" Value="M 1 3 L 5 7 L 9 3" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="ChangelogEntry">
+            <StackPanel>
+                <ToggleButton x:Name="Head" AutomationProperties.Name="{Binding Version}" Style="{StaticResource FoldHeader}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" FontWeight="SemiBold" Text="{Binding Version}" />
+                        <!-- Vorschau nur zugeklappt, aufgeklappt stehen die Punkte darunter -->
+                        <TextBlock Margin="10,0,0,0" FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Teaser}" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                </ToggleButton>
+                <StackPanel Margin="26,2,0,8" Visibility="{Binding IsChecked, ElementName=Head, Converter={StaticResource Vis}}">
+                    <ItemsControl Focusable="False" ItemsSource="{Binding Points}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="0,2" FontSize="12.5" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding StringFormat='✓  {0}'}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Margin="0,8,0,2" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding FixTitle}" Visibility="{Binding HasFixes, Converter={StaticResource Vis}}" />
+                    <ItemsControl Focusable="False" ItemsSource="{Binding Fixes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="0,1" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding StringFormat='•  {0}'}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
     </Page.Resources>
     <Grid Margin="24,16,24,12">
         <Grid.RowDefinitions>
@@ -79,6 +147,47 @@
                                 </StackPanel>
                             </c:SettingCard>
                         </c:SettingGroup>
+                        <!-- Neuerungen des gefundenen Updates in einer Akzent-Karte (wie Gimbo Wall) -->
+                        <Border Margin="0,6,0,0" Padding="16,12" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Style="{StaticResource Card}" Visibility="{Binding UpdateReady, Converter={StaticResource Vis}}">
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding UpdateText}" />
+                                <ItemsControl Margin="0,6,0,0" Focusable="False" ItemsSource="{Binding UpdatePoints}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Margin="0,2" FontSize="12.5" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding StringFormat='✓  {0}'}" TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Neuerungen', 'What’s new'}" />
+                        <Border Padding="10,6" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <ContentControl Content="{Binding ChangelogCurrent}" ContentTemplate="{StaticResource ChangelogEntry}" Focusable="False" />
+                                <ToggleButton x:Name="EarlierHead" Style="{StaticResource FoldHeader}" Visibility="{Binding HasChangelogEarlier, Converter={StaticResource Vis}}">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding ChangelogEarlierTitle}" />
+                                </ToggleButton>
+                                <StackPanel Margin="20,0,0,0" Visibility="{Binding IsChecked, ElementName=EarlierHead, Converter={StaticResource Vis}}">
+                                    <ItemsControl Focusable="False" ItemTemplate="{StaticResource ChangelogEntry}" ItemsSource="{Binding ChangelogEarlier}" />
+                                    <ItemsControl Focusable="False" ItemTemplate="{StaticResource ChangelogEntry}" ItemsSource="{Binding ChangelogOlder}" Visibility="{Binding IsChecked, ElementName=OlderHead, Converter={StaticResource Vis}}" />
+                                    <ToggleButton x:Name="OlderHead" Margin="22,2,0,4" HorizontalAlignment="Left" Cursor="Hand" Visibility="{Binding HasChangelogOlder, Converter={StaticResource Vis}}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <TextBlock x:Name="Link" Background="Transparent" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{Binding ChangelogOlderText}" />
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Link" Property="Text" Value="{l:T 'Weniger anzeigen', 'Show less'}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Link" Property="TextDecorations" Value="Underline" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

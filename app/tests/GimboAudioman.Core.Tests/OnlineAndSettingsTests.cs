@@ -139,6 +139,24 @@ public sealed class OnlineAndSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Changelog_reads_versions_points_and_fixes_from_both_changelogs()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".."));
+        foreach (var file in new[] { "CHANGELOG.md", "CHANGELOG.en.md" })
+        {
+            var all = Changelog.Parse(File.ReadAllText(Path.Combine(root, file)));
+            Assert.True(all.Count >= 10);
+            var v112 = all.Single(e => e.Version == "1.1.2");
+            Assert.Equal((2, 8), (v112.Points.Length, v112.Fixes.Length));
+            Assert.All(all.SelectMany(e => e.Points.Concat(e.Fixes)), t => Assert.DoesNotContain("<", t));
+        }
+        // Notizen eines Releases: die Punkte der gewählten Sprache, ohne Markdown
+        const string body = "### DE Deutsch\n\n* Neu **fett**\n\n| <picture>x</picture> | Fix |\n### GB English\n\n* New `code`\n";
+        Assert.Equal(["Neu fett"], Changelog.ReleasePoints(body, german: true));
+        Assert.Equal(["New code"], Changelog.ReleasePoints(body, german: false));
+    }
+
+    [Fact]
     public void Update_accepts_a_signature_from_the_real_gimbo_key()
     {
         // echte Signatur über ein Paket, das es nie gab (gimbo-sign.exe): prüft, dass der eingebaute Schlüssel stimmt

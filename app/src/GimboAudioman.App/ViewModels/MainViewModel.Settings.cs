@@ -217,6 +217,31 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private bool _updateReady;
 
+    /// <summary>Hauptpunkte des gefundenen Updates aus seinen Release-Notizen.</summary>
+    [ObservableProperty]
+    private string[] _updatePoints = [];
+
+    // ---------- Changelog (im Programm, wie Gimbo Wall: neueste Version, darunter „Frühere Versionen“, davon 5 und der Rest auf Wunsch) ----------
+
+    // erst beim ersten Zugriff: die Sprache steht dann fest
+    private static IReadOnlyList<Changelog.Entry>? _changelog;
+    private static IReadOnlyList<Changelog.Entry> ChangelogEntries => _changelog ??= LoadChangelog();
+
+    private static IReadOnlyList<Changelog.Entry> LoadChangelog()
+    {
+        using var s = typeof(MainViewModel).Assembly.GetManifestResourceStream(L.German ? "Changelog.de.md" : "Changelog.en.md");
+        return s is null ? [] : Changelog.Parse(new StreamReader(s).ReadToEnd());
+    }
+
+    public Changelog.Entry? ChangelogCurrent => ChangelogEntries.FirstOrDefault();
+    public IEnumerable<Changelog.Entry> ChangelogEarlier => ChangelogEntries.Skip(1).Take(5);
+    public IEnumerable<Changelog.Entry> ChangelogOlder => ChangelogEntries.Skip(6);
+    public bool HasChangelogEarlier => ChangelogEntries.Count > 1;
+    public bool HasChangelogOlder => ChangelogEntries.Count > 6;
+    public string ChangelogEarlierTitle => L.T("Frühere Versionen", "Earlier versions") + "  ·  " + (ChangelogEntries.Count - 1);
+    public string ChangelogOlderText => ChangelogEntries.Count - 6 == 1 ? L.T("1 ältere Version anzeigen", "Show 1 older version")
+        : L.T($"{ChangelogEntries.Count - 6} ältere Versionen anzeigen", $"Show {ChangelogEntries.Count - 6} older versions");
+
     /// <summary>Im Hintergrund, beim Start und stündlich: alle 6 Stunden suchen, je nach Einstellung.</summary>
     public async Task CheckUpdateAutoAsync()
     {
@@ -250,9 +275,10 @@ public sealed partial class MainViewModel
             var newer = r is not null && r.Version > AppUpdate.Norm(App.Version);
             _release = newer && !r!.SignatureMissing ? r : null;
             UpdateReady = _release is not null;
+            UpdatePoints = _release?.Points ?? [];
             UpdateText = newer && _release is null ? L.T($"Version {r!.VersionText}: ", $"Version {r!.VersionText}: ") + AppUpdate.NotSignedText
                 : _release is null ? L.T("Aktuell.", "Up to date.") : L.T($"Version {_release.VersionText} ist da.", $"Version {_release.VersionText} is available.");
-            if (_release is not null && Settings.Updates != UpdateMode.Automatic) Show(UpdateText + L.T(" Einstellungen → Daten und Info → Aktualisieren.", " Settings → Data and info → Update."));
+            if (_release is not null && Settings.Updates != UpdateMode.Automatic) Show(UpdateText + L.T(" Einstellungen → Allgemein → Updates.", " Settings → General → Updates."));
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)
         {

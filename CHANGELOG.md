@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.3.0
+
+- Changelog im Programm: Einstellungen → Allgemein zeigt unter „Neuerungen“ alle Versionen zum Aufklappen, auch ohne Internet; ein gefundenes Update zeigt seine Neuerungen schon vor dem Aktualisieren
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Der Hinweis auf ein Update verwies auf „Einstellungen → Daten und Info“; das Update steht unter „Allgemein → Updates“ |
+
+</details>
+
 ## 1.2.0
 
 - Updates sind jetzt signiert: Gimbo Audioman installiert ein Update nur, wenn seine Prüfsumme mit dem Gimbo-Schlüssel unterschrieben ist. Ein übernommenes GitHub-Konto allein kann so kein falsches Update mehr verteilen

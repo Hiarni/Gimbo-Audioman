@@ -11,7 +11,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>GimboAudioman</AssemblyName>
     <RootNamespace>GimboAudioman.App</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <InformationalVersion>1.1.1</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Gimbo Audioman</Product>
@@ -36,6 +36,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\..\CHANGELOG.md" LogicalName="Changelog.de.md" />
+    <!-- WithCulture="false": sonst landet er wegen „.en.“ in einer Satelliten-DLL -->
+    <EmbeddedResource Include="..\..\..\CHANGELOG.en.md" LogicalName="Changelog.en.md" WithCulture="false" />
     <EmbeddedResource Include="ffmpeg-bundle.zip" LogicalName="ffmpeg-bundle.zip" Condition="Exists('ffmpeg-bundle.zip')" />
     <Resource Include="Assets\GimboAudioman.ico" />
     <Resource Include="Assets\icon-32.png" />

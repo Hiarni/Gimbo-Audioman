@@ -97,6 +97,29 @@ public static class Screenshots
                     }
                     tabs.SelectedIndex = 0;
                 }
+                // Updates mit gefundenem Update und aufgeklapptem Changelog (nur zum Prüfen)
+                vm.UpdateText = L.T("Version 1.3.0 ist da.", "Version 1.3.0 is available.");
+                vm.UpdatePoints = [L.T("Beispiel: eine Neuerung aus den Release-Notizen des Updates", "Example: a new feature from the update's release notes")];
+                vm.UpdateReady = true;
+                await Settle();
+                var heads = All<System.Windows.Controls.Primitives.ToggleButton>(window).Where(t => t.Name is "Head" or "EarlierHead").Take(3).ToList();
+                foreach (var t in heads) t.IsChecked = true;
+                await Settle();
+                // erst jetzt sind die früheren Versionen erzeugt: die erste davon auch aufklappen (zeigt die Fehlerbehebungen)
+                if (All<System.Windows.Controls.Primitives.ToggleButton>(window).Where(t => t.Name == "Head").Skip(1).FirstOrDefault() is { } first)
+                {
+                    first.IsChecked = true;
+                    heads.Add(first);
+                    await Settle();
+                }
+                heads.LastOrDefault()?.BringIntoView();
+                await Save(window, folder, "einstellungen-update" + suffix);
+                DependencyObject? up = heads.FirstOrDefault();
+                while (up is not null and not System.Windows.Controls.ScrollViewer) up = VisualTreeHelper.GetParent(up);
+                (up as System.Windows.Controls.ScrollViewer)?.ScrollToEnd();
+                await Save(window, folder, "einstellungen-update-2" + suffix);
+                foreach (var t in heads) t.IsChecked = false;
+                vm.UpdateReady = false;
                 await SaveReview(window, folder, "pruefen" + suffix);
             }
         }
@@ -232,6 +255,16 @@ public static class Screenshots
         }
         double la = L(a), lb = L(b);
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    private static IEnumerable<T> All<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var c = VisualTreeHelper.GetChild(root, i);
+            if (c is T t) yield return t;
+            foreach (var x in All<T>(c)) yield return x;
+        }
     }
 
     private static T? FindChild<T>(DependencyObject root) where T : DependencyObject

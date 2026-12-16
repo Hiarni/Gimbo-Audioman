@@ -43,7 +43,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG and more · tags and covers from iTunes and D
 | **Quality guard** | By default lossy files are not compressed again and not bloated to FLAC or WAV (a switch allows it); a container change copies the audio unchanged |
 | **Settings** | Quality per format, target (subfolder, next to the source or own folder), cover size, light and dark theme; which ffmpeg (automatic, built-in or own folder, found versions to choose from) and updating or rolling back the built-in one; all settings can be backed up to a file and restored |
 | **Startup and notification area** | Start with Windows (optionally in the notification area only), icon next to the clock with status and menu, minimize and close to the notification area |
-| **Updates** | Checks GitHub for a new version at startup and every 6 hours: only on request, with a notice, or installs automatically as soon as nothing is converting. Installs only when the SHA-256 checksum matches and is signed with the Gimbo key (since 1.2.0) |
+| **Updates** | Checks GitHub for a new version at startup and every 6 hours: only on request, with a notice, or installs automatically as soon as nothing is converting. Shows what’s new beforehand, and every earlier version can be expanded in the program. Installs only when the SHA-256 checksum matches and is signed with the Gimbo key (since 1.2.0) |
 
 ## You can rely on this
 

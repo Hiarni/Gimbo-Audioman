@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.3.0
+
+- Changelog built in: Settings → General shows every version under “What’s new” to expand, even offline; a found update shows what’s new before updating
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | The update notice pointed to “Settings → Data and info”; the update is under “General → Updates” |
+
+</details>
+
 ## 1.2.0
 
 - Updates are now signed: Gimbo Audioman installs an update only when its checksum is signed with the Gimbo key. A hijacked GitHub account alone can no longer ship a fake update
