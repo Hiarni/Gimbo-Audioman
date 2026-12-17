@@ -120,6 +120,8 @@ public static class Screenshots
                 await Save(window, folder, "einstellungen-update-2" + suffix);
                 foreach (var t in heads) t.IsChecked = false;
                 vm.UpdateReady = false;
+                vm.UpdateText = L.T("Aktuell.", "Up to date.");
+                vm.UpdatePoints = [];
                 await SaveReview(window, folder, "pruefen" + suffix);
             }
         }
