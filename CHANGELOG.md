@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.3.1
+
+- Neues Symbol ohne das kleine G, im Programm, in der Taskleiste, im Setup und in der README
+
 ## 1.3.0
 
 - Changelog im Programm: Einstellungen → Allgemein zeigt unter „Neuerungen“ alle Versionen zum Aufklappen, auch ohne Internet; ein gefundenes Update zeigt seine Neuerungen schon vor dem Aktualisieren

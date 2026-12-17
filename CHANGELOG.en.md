@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.3.1
+
+- New icon without the small G, in the program, the taskbar, the setup and the README
+
 ## 1.3.0
 
 - Changelog built in: Settings → General shows every version under “What’s new” to expand, even offline; a found update shows what’s new before updating
