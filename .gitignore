@@ -1,6 +1,3 @@
-# Arbeitskopien von Claude-Agenten
-.claude/worktrees/
-
 bin/
 obj/
 *.user

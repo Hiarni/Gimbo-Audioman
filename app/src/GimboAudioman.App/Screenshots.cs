@@ -33,6 +33,9 @@ public static class Screenshots
             if (Environment.GetEnvironmentVariable("GIMBO_SHOT_SIZE")?.Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh))
                 (window.Width, window.Height) = (ww, hh);
 
+            // ohne Seitenübergang: bei ausgelastetem Rechner war die neue Seite sonst mitunter noch unsichtbar (leere Bilder)
+            if (FindChild<Wpf.Ui.Controls.NavigationView>(window) is { } nav) nav.Transition = Wpf.Ui.Animations.Transition.None;
+
             foreach (var (theme, suffix) in new[] { (Wpf.Ui.Appearance.ApplicationTheme.Light, "-hell"), (Wpf.Ui.Appearance.ApplicationTheme.Dark, "") })
             {
                 ThemeHelper.Apply(theme);

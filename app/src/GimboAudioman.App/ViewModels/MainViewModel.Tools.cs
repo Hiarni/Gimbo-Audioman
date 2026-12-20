@@ -185,10 +185,11 @@ public sealed partial class MainViewModel
             Show(L.T("ffmpeg fehlt: Einstellungen → ffmpeg.", "ffmpeg is missing: Settings → ffmpeg."), InfoBarSeverity.Error);
             return;
         }
-        rows = rows.Where(r => r.Info.Codec is not (Codec.Wav or Codec.Aiff or Codec.Other)).ToList();
+        var skipped = rows.Count(r => !Loudness.CanWrite(r.Info.Codec));
+        rows = rows.Where(r => Loudness.CanWrite(r.Info.Codec)).ToList();
         if (rows.Count == 0)
         {
-            Show(L.T("WAV und AIFF können keine ReplayGain-Tags tragen.", "WAV and AIFF cannot carry ReplayGain tags."), InfoBarSeverity.Warning);
+            Show(L.T("ReplayGain geht nur bei FLAC, Ogg, Opus, MP3 und M4A.", "ReplayGain only works with FLAC, Ogg, Opus, MP3 and M4A."), InfoBarSeverity.Warning);
             return;
         }
         using var cts = new CancellationTokenSource();
@@ -223,6 +224,7 @@ public sealed partial class MainViewModel
         var gains = ok.Select(x => Loudness.Gain(x.R!.Lufs)).ToList();
         var text = L.T($"Gemessen: {ok.Count} Titel, Lautheit {ok.Min(x => x.R!.Lufs):0.0} bis {ok.Max(x => x.R!.Lufs):0.0} LUFS.\n\nReplayGain-Tags mit {gains.Min():+0.0;-0.0} bis {gains.Max():+0.0;-0.0} dB schreiben? Player mit ReplayGain (z. B. foobar2000, Poweramp, VLC) spielen dann alles gleich laut. Der Klang in der Datei bleibt unverändert; für Geräte ohne ReplayGain gibt es beim Konvertieren „Lautstärke angleichen“.",
                        $"Measured: {ok.Count} tracks, loudness {ok.Min(x => x.R!.Lufs):0.0} to {ok.Max(x => x.R!.Lufs):0.0} LUFS.\n\nWrite ReplayGain tags from {gains.Min():+0.0;-0.0} to {gains.Max():+0.0;-0.0} dB? Players with ReplayGain (e.g. foobar2000, Poweramp, VLC) then play everything equally loud. The audio in the file stays untouched; for devices without ReplayGain use “Even out volume” when converting.");
+        if (skipped > 0) text += L.T($"\n\n{skipped} Titel (WAV, AIFF, WMA, APE, WavPack) können kein ReplayGain tragen und wurden nicht gemessen.", $"\n\n{skipped} tracks (WAV, AIFF, WMA, APE, WavPack) cannot carry ReplayGain and were not measured.");
         if (silent > 0) text += L.T($"\n\n{silent} Titel sind still und bleiben ohne ReplayGain.", $"\n\n{silent} tracks are silent and get no ReplayGain.");
         if (results.Length > ok.Count + silent) text += L.T($"\n\n{results.Length - ok.Count - silent} Titel ließen sich nicht messen.", $"\n\n{results.Length - ok.Count - silent} tracks could not be measured.");
         if (!await Ask.YesAsync(L.T("Lautstärke angleichen", "Even out volume"), text, L.T("Schreiben", "Write"))) return;

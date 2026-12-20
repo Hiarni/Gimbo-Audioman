@@ -320,17 +320,31 @@ public sealed partial class MainViewModel
         finally { job.End(); }
         if (!copy) Moved(moves, back: false);
         // ein Lauf ganz ohne Erfolg lässt das Rückgängig des vorigen stehen
-        if (moves.Count > 0)
-        {
-            Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, moves, target ?? "", copy));
-            CanUndoRename = true;
-        }
+        if (moves.Count > 0) KeepJournal(new Renamer.Journal(root, moves, target ?? "", copy), errors);
         RefreshRename();
         var n = moves.Count(m => Codecs.IsAudio(m.To));
         Show(errors.Count == 0
                 ? L.T($"{n} Dateien {done}", $"{n} files {done}") + (target is null ? "." : L.T($" nach {target}.", $" to {target}."))
                 : L.T($"Nur teilweise {done}: ", $"Only partly {done}: ") + string.Join("; ", errors.Take(3)),
             errors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+    }
+
+    /// <summary>Für „Rückgängig“ merken. Geht das nicht, darf das alte Protokoll nicht bleiben: es gehört zu einem früheren Lauf.</summary>
+    private void KeepJournal(Renamer.Journal j, List<string> errors)
+    {
+        if (Renamer.SaveJournal(Store.RenameJournal, j) is not { } err)
+        {
+            CanUndoRename = true;
+            return;
+        }
+        errors.Insert(0, L.T("Rückgängig ließ sich nicht speichern: ", "Undo could not be saved: ") + err);
+        DropJournal();
+    }
+
+    private void DropJournal()
+    {
+        try { File.Delete(Store.RenameJournal); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        CanUndoRename = false;
     }
 
     /// <summary>Stand aus einem Hintergrund-Thread („3 von 12“, Dateiname) auf die Karte bringen.</summary>
@@ -354,9 +368,8 @@ public sealed partial class MainViewModel
         var n = j.Moves.Count(m => Codecs.IsAudio(m.To)) - left.Count(m => Codecs.IsAudio(m.To));
         if (!j.Copy) Moved([.. j.Moves.Except(left)], back: true);
         // was nicht zurückging (z. B. im Player offen), bleibt gemerkt und lässt sich nochmal rückgängig machen
-        if (left.Count > 0) Renamer.SaveJournal(Store.RenameJournal, j with { Moves = left });
-        else try { File.Delete(Store.RenameJournal); } catch (IOException) { }
-        CanUndoRename = left.Count > 0;
+        if (left.Count > 0) KeepJournal(j with { Moves = left }, errors);
+        else DropJournal();
         RefreshRename();
         Show(errors.Count == 0 ? L.T($"Rückgängig: {n} Dateien zurück.", $"Undone: {n} files back.")
                 : L.T($"{n} zurück, nicht alles: ", $"{n} back, not all: ") + string.Join("; ", errors.Take(3)),
@@ -521,7 +534,7 @@ public sealed partial class MainViewModel
                     gate.Release();
                 }
             }));
-            var gone = Replace(replaced);
+            var gone = await ReplaceAsync(replaced);
             Show(L.T($"Fertig: {done - failed} umgewandelt", $"Done: {done - failed} converted")
                  + (failed > 0 ? L.T($", {failed} Fehler", $", {failed} errors") : "")
                  + (before > 0 ? $", {Fmt(before)} → {Fmt(after)}" : "")
@@ -537,7 +550,7 @@ public sealed partial class MainViewModel
                 row.State = L.T("abgebrochen", "cancelled");
                 row.Tone = "Neutral";
             }
-            var gone = Replace(replaced);
+            var gone = await ReplaceAsync(replaced);
             Show(L.T($"Abgebrochen nach {done} Dateien.", $"Cancelled after {done} files.") + (replace ? L.T($" {gone} alte Dateien entfernt.", $" {gone} old files removed.") : ""), InfoBarSeverity.Warning);
         }
         finally
@@ -561,27 +574,40 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>„Quelle ersetzen“: alte Dateien in den Papierkorb, überall die neue Datei zeigen. Gibt zurück, wie viele weg sind.</summary>
-    private int Replace(IEnumerable<(ConvertRow Row, string Old, string New)> replaced)
+    private async Task<int> ReplaceAsync(IReadOnlyCollection<(ConvertRow Row, string Old, string New)> replaced)
     {
-        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // im Hintergrund: je Datei ein Papierkorb-Aufruf, bei tausenden Dateien hinge sonst das Fenster
+        var failed = await Task.Run(() =>
+        {
+            var f = new Dictionary<ConvertRow, string>();
+            foreach (var (row, old, _) in replaced)
+            {
+                try
+                {
+                    Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(old, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+                {
+                    f[row] = ex.Message;
+                }
+            }
+            return f;
+        });
+        var moves = new List<RenameMove>();
         foreach (var (row, old, neu) in replaced)
         {
-            try
+            if (failed.TryGetValue(row, out var msg))
             {
-                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(old, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
-            {
-                row.State += L.T(" · alte Datei blieb: ", " · old file stayed: ") + ex.Message;
+                row.State += L.T(" · alte Datei blieb: ", " · old file stayed: ") + msg;
                 row.Tone = "Warn";
                 continue;
             }
-            map[old] = neu;
-            Refresh(row.Track, neu);
+            moves.Add(new RenameMove(old, neu));
             row.State += L.T(" · ersetzt", " · replaced");
         }
-        RenameSource.Moved(map);
-        ConvertSource.Moved(map);
-        return map.Count;
+        // alle Listen auf die neuen Pfade, dann einmal gesammelt neu einlesen
+        Moved(moves, back: false);
+        await RefreshAsync([.. replaced.Where(x => !failed.ContainsKey(x.Row)).Select(x => x.Row.Track)]);
+        return moves.Count;
     }
 }

@@ -12,6 +12,24 @@
 
 </div>
 
+## 1.3.2
+
+- Normalize loudness writes the value Opus players actually read for Opus files (R128_TRACK_GAIN as the Opus standard says)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | “Replace source” no longer freezes the window for minutes with many files; old files go to the recycle bin in the background |
+| <picture><img src="https://img.shields.io/badge/Tools-14B8A6?style=flat-square" alt="Tools"></picture> | Normalize loudness only measures formats that can carry ReplayGain; WMA, APE and WavPack are named instead of measured first and then refused |
+| <picture><img src="https://img.shields.io/badge/Rename-EC4899?style=flat-square" alt="Rename"></picture> | “Undo” is saved safely; if that fails, a message says so instead of it vanishing silently |
+| <picture><img src="https://img.shields.io/badge/Search_window-F59E0B?style=flat-square" alt="Search window"></picture> | After a second search with no matches the spinner kept turning and nothing could be picked |
+
+</details>
+
 ## 1.3.1
 
 - New icon without the small G, in the program, the taskbar, the setup and the README

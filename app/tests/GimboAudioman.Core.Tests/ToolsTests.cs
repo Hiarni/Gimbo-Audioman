@@ -141,8 +141,16 @@ public sealed class ToolsTests : IDisposable
         {
             "mp3" => TagLib.Id3v2.UserTextInformationFrame.Get((TagLib.Id3v2.Tag)f.GetTag(TagLib.TagTypes.Id3v2), "REPLAYGAIN_TRACK_GAIN", false).Text[0],
             "m4a" => ((TagLib.Mpeg4.AppleTag)f.GetTag(TagLib.TagTypes.Apple)).GetDashBox("com.apple.iTunes", "replaygain_track_gain"),
+            "opus" => ((TagLib.Ogg.XiphComment)f.GetTag(TagLib.TagTypes.Xiph)).GetFirstField("R128_TRACK_GAIN"),
             _ => ((TagLib.Ogg.XiphComment)f.GetTag(TagLib.TagTypes.Xiph)).GetFirstField("REPLAYGAIN_TRACK_GAIN"),
         };
+        if (ext == "opus")
+        {
+            // Opus: ganze Zahl in 1/256 dB bezogen auf −23 LUFS, und kein REPLAYGAIN_* daneben
+            Assert.Equal((int)Math.Round((Loudness.Gain(r.Lufs) - 5) * 256), int.Parse(text));
+            Assert.Null(((TagLib.Ogg.XiphComment)f.GetTag(TagLib.TagTypes.Xiph)).GetFirstField("REPLAYGAIN_TRACK_GAIN"));
+            return;
+        }
         Assert.Matches(@"^-?\d+\.\d\d dB$", text);
         if (ext == "mp3") Assert.Equal(3, ((TagLib.Id3v2.Tag)f.GetTag(TagLib.TagTypes.Id3v2)).Version);
     }

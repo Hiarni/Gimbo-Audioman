@@ -287,7 +287,22 @@ public static class Renamer
         }
     }
 
-    public static void SaveJournal(string file, Journal journal) => File.WriteAllText(file, JsonSerializer.Serialize(journal));
+    /// <summary>Über eine Zwischendatei, damit ein voller Datenträger nie ein halbes Protokoll hinterlässt. Fehler: die Meldung, sonst null.</summary>
+    public static string? SaveJournal(string file, Journal journal)
+    {
+        var tmp = file + ".tmp";
+        try
+        {
+            File.WriteAllText(tmp, JsonSerializer.Serialize(journal));
+            File.Move(tmp, file, overwrite: true);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(tmp); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return ex.Message;
+        }
+    }
 
     public static Journal? LoadJournal(string file)
     {

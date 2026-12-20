@@ -21,6 +21,9 @@ public static partial class Loudness
 
     public static double Gain(double lufs) => Reference - lufs;
 
+    /// <summary>Formate, in die <see cref="WriteReplayGain"/> schreiben kann (vor dem Messen filtern, das dauert).</summary>
+    public static bool CanWrite(Codec c) => c is Codec.Flac or Codec.Opus or Codec.Vorbis or Codec.Mp3 or Codec.Aac or Codec.Alac;
+
     /// <summary>Integrierte Lautheit und True Peak; null, wenn ffmpeg scheitert oder nichts Lesbares ausgibt.</summary>
     public static async Task<LoudnessResult?> MeasureAsync(string ffmpegExe, string path, CancellationToken ct)
     {
@@ -46,7 +49,7 @@ public static partial class Loudness
     }
 
     /// <summary>
-    /// Schreibt REPLAYGAIN_TRACK_GAIN („-6.52 dB“) und REPLAYGAIN_TRACK_PEAK („0.988123“, linear): Xiph-Kommentar bei FLAC/Ogg/Opus,
+    /// Schreibt REPLAYGAIN_TRACK_GAIN („-6.52 dB“) und REPLAYGAIN_TRACK_PEAK („0.988123“, linear): Xiph-Kommentar bei FLAC/Ogg (Opus: R128_TRACK_GAIN),
     /// ID3v2-TXXX bei MP3, Freiform-Feld bei MP4. Andere Formate: <see cref="NotSupportedException"/>.
     /// </summary>
     public static void WriteReplayGain(string path, double gainDb, double peakLinear)
@@ -57,6 +60,13 @@ public static partial class Loudness
         {
             switch (f)
             {
+                case TagLib.Ogg.File when f.Properties?.Description?.Contains("Opus", StringComparison.OrdinalIgnoreCase) == true:
+                    // Opus (RFC 7845): R128_TRACK_GAIN in 1/256 dB, bezogen auf −23 statt −18 LUFS; REPLAYGAIN_* soll dort nicht stehen
+                    var o = (TagLib.Ogg.XiphComment)f.GetTag(TagTypes.Xiph, true);
+                    o.SetField("R128_TRACK_GAIN", ((int)Math.Clamp(Math.Round((gainDb - 5) * 256), short.MinValue, short.MaxValue)).ToString(inv));
+                    o.RemoveField("REPLAYGAIN_TRACK_GAIN");
+                    o.RemoveField("REPLAYGAIN_TRACK_PEAK");
+                    break;
                 case TagLib.Flac.File or TagLib.Ogg.File:
                     var x = (TagLib.Ogg.XiphComment)f.GetTag(TagTypes.Xiph, true);
                     x.SetField("REPLAYGAIN_TRACK_GAIN", gain);

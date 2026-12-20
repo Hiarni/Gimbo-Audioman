@@ -161,9 +161,10 @@ public sealed partial class SearchViewModel : ObservableObject
             return;
         }
         Busy = true;
-        var load = _load;
         Hits.Clear();
         Clear();
+        // erst nach dem Leeren merken: das Leeren hebt die Auswahl auf und zählt _load hoch, sonst bliebe der Ladekreis an
+        var load = _load;
         Say(L.T($"Suche bei {string.Join(" und ", names)} …", $"Searching {string.Join(" and ", names)} …"), "Info");
         try
         {

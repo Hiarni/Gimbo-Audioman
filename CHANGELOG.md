@@ -12,6 +12,24 @@
 
 </div>
 
+## 1.3.2
+
+- Lautstärke angleichen schreibt bei Opus den Wert, den Opus-Player wirklich lesen (R128_TRACK_GAIN nach dem Opus-Standard)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | „Quelle ersetzen“ hält das Fenster bei vielen Dateien nicht mehr minutenlang an; alte Dateien gehen im Hintergrund in den Papierkorb |
+| <picture><img src="https://img.shields.io/badge/Werkzeuge-14B8A6?style=flat-square" alt="Werkzeuge"></picture> | Lautstärke angleichen misst nur noch Formate, die ReplayGain tragen können; WMA, APE und WavPack werden genannt statt erst gemessen und dann abgelehnt |
+| <picture><img src="https://img.shields.io/badge/Umbenennen-EC4899?style=flat-square" alt="Umbenennen"></picture> | „Rückgängig“ wird sicher gespeichert; klappt das nicht, sagt eine Meldung es, statt still zu verschwinden |
+| <picture><img src="https://img.shields.io/badge/Suchfenster-F59E0B?style=flat-square" alt="Suchfenster"></picture> | Nach einer zweiten Suche ohne Treffer drehte der Ladekreis weiter und nichts ließ sich mehr wählen |
+
+</details>
+
 ## 1.3.1
 
 - Neues Symbol ohne das kleine G, im Programm, in der Taskleiste, im Setup und in der README

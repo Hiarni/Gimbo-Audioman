@@ -16,7 +16,7 @@
                 <ui:ControlsDictionary />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Seitenbreite wie in allen Gimbo-Programmen (Claude-Global\Gimbo-Oberflaeche.md): mittige Spalte mit Höchstbreite -->
+            <!-- Seitenbreite wie in allen Gimbo-Programmen: mittige Spalte mit Höchstbreite -->
             <sys:Double x:Key="PageNarrow">1000</sys:Double>
             <sys:Double x:Key="PageMedium">1280</sys:Double>
             <sys:Double x:Key="PageWide">1480</sys:Double>

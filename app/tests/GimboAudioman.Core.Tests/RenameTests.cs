@@ -190,10 +190,21 @@ public sealed class RenameTests : IDisposable
     public void Journal_round_trips()
     {
         var file = Path.Combine(_dir, "j.json");
-        Renamer.SaveJournal(file, new Renamer.Journal(_dir, [new RenameMove("a", "b")], @"D:\Ziel", Copy: true));
+        Assert.Null(Renamer.SaveJournal(file, new Renamer.Journal(_dir, [new RenameMove("a", "b")], @"D:\Ziel", Copy: true)));
         var j = Renamer.LoadJournal(file);
         Assert.NotNull(j);
         Assert.Equal((_dir, "b", @"D:\Ziel", true), (j.Root, j.Moves[0].To, j.CleanRoot, j.Copy));
+    }
+
+    [Fact]
+    public void Journal_that_cannot_be_written_leaves_the_old_one_untouched()
+    {
+        var file = Path.Combine(_dir, "j.json");
+        Renamer.SaveJournal(file, new Renamer.Journal(_dir, [new RenameMove("alt", "x")]));
+        // ein Ordner mit dem Namen der Zwischendatei: das Schreiben scheitert
+        Directory.CreateDirectory(file + ".tmp");
+        Assert.NotNull(Renamer.SaveJournal(file, new Renamer.Journal(_dir, [new RenameMove("neu", "y")])));
+        Assert.Equal("alt", Renamer.LoadJournal(file)!.Moves[0].From);
     }
 
     [Fact]
