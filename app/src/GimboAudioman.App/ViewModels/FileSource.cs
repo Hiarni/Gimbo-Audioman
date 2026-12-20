@@ -6,10 +6,7 @@ using GimboAudioman.Core.Util;
 
 namespace GimboAudioman.App.ViewModels;
 
-/// <summary>
-/// Eigene Auswahl von Ordnern und Dateien für Umbenennen und Konvertieren (wie im Gimbo Converter):
-/// Ordner …, Dateien …, Aktualisieren (F5), aus der Bibliothek übernehmen, leeren.
-/// </summary>
+/// <summary>Eigene Auswahl von Ordnern und Dateien für Umbenennen und Konvertieren.</summary>
 public sealed partial class FileSource(MainViewModel vm, Action<List<string>> remember) : ObservableObject
 {
     private readonly List<string> _paths = [];
@@ -180,7 +177,7 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
             Busy = false;
             Done();
         }
-        // wie in der Bibliothek: neu Geladenes gleich taggen, danach plant die Seite mit den neuen Tags
+        // neu Geladenes gleich taggen, danach plant die Seite mit den neuen Tags
         if (added.Length > 0 && vm.Settings.AutoTagOnLoad && !restoring && App.Demo is null) await vm.AutoTagAsync(added);
     }
 

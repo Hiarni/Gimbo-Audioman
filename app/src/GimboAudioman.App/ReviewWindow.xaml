@@ -25,7 +25,6 @@
         </Grid.RowDefinitions>
         <ui:TitleBar Title="{l:T 'Änderungen prüfen', 'Review changes'}" ShowMinimize="False" />
 
-        <!-- Was gefunden oder geändert wurde, woher es kommt -->
         <Grid Grid.Row="1" Margin="24,4,24,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />

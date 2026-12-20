@@ -14,7 +14,7 @@
             <Setter Property="DisplayMemberPath" Value="Label" />
             <Setter Property="SelectedValuePath" Value="Value" />
         </Style>
-        <!-- Kopfzeile zum Auf- und Zuklappen (Changelog wie Gimbo Wall): Pfeil, dann der Inhalt -->
+        <!-- Kopfzeile zum Auf- und Zuklappen: Pfeil, dann der Inhalt -->
         <Style x:Key="FoldHeader" TargetType="ToggleButton">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             <Setter Property="Background" Value="Transparent" />
@@ -147,7 +147,6 @@
                                 </StackPanel>
                             </c:SettingCard>
                         </c:SettingGroup>
-                        <!-- Neuerungen des gefundenen Updates in einer Akzent-Karte (wie Gimbo Wall) -->
                         <Border Margin="0,6,0,0" Padding="16,12" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Style="{StaticResource Card}" Visibility="{Binding UpdateReady, Converter={StaticResource Vis}}">
                             <StackPanel>
                                 <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding UpdateText}" />

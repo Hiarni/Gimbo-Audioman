@@ -12,10 +12,7 @@ using MenuItem = System.Windows.Controls.MenuItem;
 
 namespace GimboAudioman.App.Services;
 
-/// <summary>
-/// Symbol im Infobereich (nach Gimbo Bench): Klick öffnet das Fenster, Rechtsklick ein Menü im Stil des Programms,
-/// beim Überfahren der Zustand.
-/// </summary>
+/// <summary>Symbol im Infobereich: Klick öffnet das Fenster, Rechtsklick ein Menü im Stil des Programms.</summary>
 public sealed class Tray : IDisposable
 {
     private readonly Forms.NotifyIcon _icon;

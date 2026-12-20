@@ -17,12 +17,8 @@ public enum UiTone
 }
 
 /// <summary>
-/// Farben der Ui-Bausteine als Anwendungs-Ressourcen, passend zum hellen oder dunklen Design und zur Akzentfarbe.
-/// Schlüssel je Ton: „Ui.{Ton}“ (Text und Symbol), „Ui.{Ton}.Fill“ (getönter Grund), „Ui.{Ton}.Stroke“ (Rahmen).
-/// Text in „Ui.{Ton}“ erreicht auf Karte, Seitengrund und auf „Ui.{Ton}.Fill“ mindestens 4,5:1 (siehe <see cref="ThemeBrushes"/>).
-/// Dazu „Ui.Overlay“ (Fläche über dem Inhalt, z. B. beim Hineinziehen) und „Ui.OverlayText“.
-/// In XAML über {DynamicResource Ui.Ok} usw., im Code über SetResourceReference; beim Designwechsel stellt
-/// <see cref="Apply"/> die Pinsel neu ein, alles mit DynamicResource zieht nach.
+/// Schlüssel je Ton: „Ui.{Ton}“ (Text, Symbol), „Ui.{Ton}.Fill“ (getönter Grund), „Ui.{Ton}.Stroke“ (Rahmen); Text erreicht auf Fill 4,5:1.
+/// Nur per DynamicResource bzw. SetResourceReference nutzen, sonst folgt nichts dem Designwechsel.
 /// </summary>
 public static class UiTheme
 {
@@ -35,7 +31,6 @@ public static class UiTheme
     /// <summary>Legt die Pinsel an (einmal) und hält sie beim Wechsel von Design oder Akzentfarbe aktuell.</summary>
     public static void Ensure() => ThemeBrushes.Ensure();
 
-    /// <summary>Textfarbe des Tons im aktuellen Design.</summary>
     public static Color ToneColor(UiTone tone) => tone switch
     {
         UiTone.Accent => ThemeBrushes.AccentText.Color,
@@ -70,8 +65,7 @@ public static class UiTheme
             app.Resources[FillKey(tone)] = Brush(c, fill);
             app.Resources[StrokeKey(tone)] = Brush(c, stroke);
         }
-        // Roter Knopf („Abbrechen“): WPF-UI nimmt für Appearance="Danger" #F44336, weiße Schrift darauf nur 3,7:1.
-        // Windows-Rot #C42B1C erreicht 5,7:1, beim Darüberfahren/Drücken etwas heller bzw. dunkler (weiterhin über 4,5:1).
+        // WPF-UI Danger #F44336 gibt weißer Schrift nur 3,7:1; Windows-Rot #C42B1C erreicht 5,7:1, Hover/Gedrückt bleiben über 4,5:1.
         app.Resources["Ui.DangerButton"] = Brush(Color.FromRgb(0xC4, 0x2B, 0x1C), 0xFF);
         app.Resources["Ui.DangerButtonHover"] = Brush(Color.FromRgb(0xB7, 0x28, 0x1A), 0xFF);
         app.Resources["Ui.DangerButtonPressed"] = Brush(Color.FromRgb(0xA4, 0x24, 0x18), 0xFF);

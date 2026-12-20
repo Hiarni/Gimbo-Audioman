@@ -28,8 +28,6 @@ public sealed partial class MainViewModel
     private static TextBlock Hint(string text) =>
         new() { Text = text, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["Faint"] };
 
-    // ---- Tags aus Dateinamen ------------------------------------------------------------------
-
     [RelayCommand]
     private async Task TagsFromName()
     {
@@ -65,8 +63,6 @@ public sealed partial class MainViewModel
         await ReviewAndWriteAsync(L.T("Tags aus Dateinamen", "Tags from file names"), L.T($"{proposals.Count} von {rows.Count} Dateinamen passen zum Muster.", $"{proposals.Count} of {rows.Count} file names fit the pattern."),
             proposals, L.T("Schreiben", "Write"), miss > 0 ? L.T($"{miss} Dateien passen nicht zum Muster und bleiben unverändert.", $"{miss} files do not fit the pattern and stay unchanged.") : null);
     }
-
-    // ---- Text bearbeiten ----------------------------------------------------------------------
 
     [RelayCommand]
     private async Task EditText()
@@ -121,8 +117,6 @@ public sealed partial class MainViewModel
         await ReviewAndWriteAsync(L.T("Text bearbeiten", "Edit text"), ops[op.SelectedIndex].Label, proposals, L.T("Schreiben", "Write"));
     }
 
-    // ---- Liedtexte ----------------------------------------------------------------------------
-
     [RelayCommand]
     private async Task FetchLyrics()
     {
@@ -173,8 +167,6 @@ public sealed partial class MainViewModel
             + (Settings.LyricsSynced ? L.T("Zeitgenau, wo vorhanden.", "Time-synced where available.") : L.T("Als reiner Text.", "As plain text.")),
             proposals, L.T("Einbetten", "Embed"), note);
     }
-
-    // ---- Lautstärke (ReplayGain) --------------------------------------------------------------
 
     [RelayCommand]
     private async Task MeasureLoudness()

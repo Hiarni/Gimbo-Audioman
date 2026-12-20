@@ -1,5 +1,4 @@
-# Hilfsfunktionen für den Build (PowerShell 7): ffmpeg vom gyan.dev-Spiegel laden, prüfen und Programme mit Zeitgrenze starten.
-# Einbinden mit: . ./.github/scripts/ffmpeg.ps1
+# Build-Hilfen (PowerShell 7): ffmpeg vom gyan.dev-Spiegel laden und prüfen. Einbinden: . ./.github/scripts/ffmpeg.ps1
 
 $FfmpegRepo = 'GyanD/codexffmpeg'
 
@@ -47,7 +46,7 @@ function Invoke-Tool([string]$Exe, [string[]]$Arguments, [int]$TimeoutSec = 120)
   finally { $p.Dispose() }
 }
 
-# Encoder, Filter und Bitstream-Filter eines ffmpeg (Auswertung wie FfmpegTools).
+# Encoder, Filter und Bitstream-Filter eines ffmpeg.
 function Get-FfmpegFeatures([string]$Ffmpeg) {
   $enc = @((Invoke-Tool $Ffmpeg '-hide_banner', '-encoders').Lines | ForEach-Object { $p = $_.Trim() -split '\s+'; if ($p.Count -ge 2 -and $p[0].Length -eq 6) { $p[1] } })
   $flt = @((Invoke-Tool $Ffmpeg '-hide_banner', '-filters').Lines | ForEach-Object { $p = $_.Trim() -split '\s+'; if ($p.Count -ge 3 -and $p[0].Length -in 2..4) { $p[1] } })
@@ -55,8 +54,7 @@ function Get-FfmpegFeatures([string]$Ffmpeg) {
   [pscustomobject]@{ Enc = $enc; Flt = $flt; Bsf = $bsf; All = @($enc) + @($flt) + @($bsf) }
 }
 
-# Prüft einen Ordner mit ffmpeg.exe, ffprobe.exe und DLLs: alles da, beide starten von dort, Pflichtteile vorhanden.
-# Gibt die Liste der Mängel zurück (leer = in Ordnung).
+# Prüft einen ffmpeg-Ordner; gibt die Mängel zurück (leer = in Ordnung).
 function Test-FfmpegFolder([string]$Dir) {
   $problems = [System.Collections.Generic.List[string]]::new()
   foreach ($exe in 'ffmpeg.exe', 'ffprobe.exe') {

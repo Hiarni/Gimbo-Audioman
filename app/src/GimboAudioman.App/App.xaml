@@ -16,7 +16,7 @@
                 <ui:ControlsDictionary />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Seitenbreite wie in allen Gimbo-Programmen: mittige Spalte mit Höchstbreite -->
+            <!-- Höchstbreite der mittigen Seitenspalte -->
             <sys:Double x:Key="PageNarrow">1000</sys:Double>
             <sys:Double x:Key="PageMedium">1280</sys:Double>
             <sys:Double x:Key="PageWide">1480</sys:Double>
@@ -65,7 +65,6 @@
                 <Setter Property="CornerRadius" Value="8" />
             </Style>
 
-            <!-- Chip: getönter Grund in der Farbe des Tons (Tag = UiTone), Schrift lesbar darauf (UiTheme) -->
             <!-- Markierfeld in Listen: ohne den Innenabstand und die Mindestbreite der WPF-UI-CheckBox -->
             <Style x:Key="RowCheck" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
                 <Setter Property="Padding" Value="0" />
@@ -106,9 +105,8 @@
                 </Style.Triggers>
             </Style>
 
-            <!-- Auswahl als Segmente (Zielformat, Filter) -->
             <Style x:Key="Segment" TargetType="RadioButton">
-                <!-- eigene Vorlage ohne WPF-UI-Stil: Schriftfarbe aus dem Design, sonst erbt eigener Inhalt (Text mit Zähler) Schwarz -->
+                <!-- eigene Vorlage ohne WPF-UI-Stil: Schriftfarbe setzen, sonst erbt eigener Inhalt Schwarz -->
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 <Setter Property="Margin" Value="0,0,6,6" />
                 <Setter Property="Cursor" Value="Hand" />
@@ -133,9 +131,8 @@
                 </Setter>
             </Style>
 
-            <!-- Filter der Bibliothek: runde Wahlknöpfe mit Zähler -->
             <Style x:Key="FilterChip" TargetType="RadioButton">
-                <!-- eigene Vorlage ohne WPF-UI-Stil: Schriftfarbe aus dem Design, sonst erbt eigener Inhalt (Text mit Zähler) Schwarz -->
+                <!-- eigene Vorlage ohne WPF-UI-Stil: Schriftfarbe setzen, sonst erbt eigener Inhalt Schwarz -->
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 <Setter Property="Margin" Value="0,0,6,0" />
                 <Setter Property="Cursor" Value="Hand" />
@@ -186,9 +183,8 @@
                 </Setter>
             </Style>
 
-            <!-- Reiter der Einstellungen mit Akzentstrich (wie Gimbo Converter) -->
             <Style x:Key="PageTab" TargetType="TabItem">
-                <!-- Inhalt der Reiter erbt die Schrift vom Reiter: dynamisch, sonst bleibt sie nach dem Designwechsel schwarz -->
+                <!-- dynamisch, sonst bleibt die geerbte Schrift nach dem Designwechsel schwarz -->
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -236,7 +232,6 @@
                 </Setter>
             </Style>
 
-            <!-- Einstellungen: Gruppenkasten mit Zeilen und Trennlinien, graue Symbole (Vorbild Defragger/Backup) -->
             <Style TargetType="c:SettingGroup">
                 <Setter Property="Focusable" Value="False" />
                 <Setter Property="IsTabStop" Value="False" />
@@ -318,7 +313,6 @@
                 <Setter Property="MaxWidth" Value="400" />
             </Style>
 
-            <!-- Fortschrittsbalken der Vorgangskarte: 8 px, rund, Akzent auf getönter Spur -->
             <Style x:Key="JobBar" TargetType="ProgressBar">
                 <Setter Property="Height" Value="8" />
                 <Setter Property="Minimum" Value="0" />
@@ -350,8 +344,7 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             </Style>
 
-            <!-- Laufender Vorgang (Seiten zeigen {Binding Jobs} in einem ItemsControl): Symbol mit Drehring, Titel, was gerade dran ist,
-                 große Prozentzahl, Balken, darunter Stand, vergangen, Restzeit, Ende und Tempo bzw. Treffer -->
+            <!-- Laufender Vorgang; Seiten zeigen {Binding Jobs} in einem ItemsControl -->
             <DataTemplate DataType="{x:Type vm:Job}">
                 <Border Margin="0,0,0,12" Style="{StaticResource Card}" ClipToBounds="True">
                     <Grid>

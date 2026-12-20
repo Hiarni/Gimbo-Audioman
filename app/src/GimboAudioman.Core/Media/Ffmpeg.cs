@@ -6,15 +6,14 @@ namespace GimboAudioman.Core.Media;
 
 public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr);
 
-/// <summary>Findet ffmpeg (eingebettet, FFMPEG_DIR oder PATH) und startet es ohne Fenster.</summary>
 public static class Ffmpeg
 {
-    /// <summary>Ordner mit ffmpeg.exe; vom Programm nach dem Entpacken des eingebetteten Pakets gesetzt.</summary>
+    /// <summary>Vom Programm nach dem Entpacken des eingebetteten Pakets gesetzt.</summary>
     public static string? Folder { get; set; }
 
     public static string ExeName => OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
 
-    /// <summary>Pfad zu ffmpeg oder null: eingebettet, dann Umgebungsvariable FFMPEG_DIR, dann PATH.</summary>
+    /// <summary>Reihenfolge: eingebettet, FFMPEG_DIR, PATH; sonst null.</summary>
     public static string? Find()
     {
         foreach (var dir in new[] { Folder, Environment.GetEnvironmentVariable("FFMPEG_DIR") }
@@ -84,11 +83,7 @@ public static class BundledFfmpeg
 {
     public const string ResourceName = "ffmpeg-bundle.zip";
 
-    /// <summary>
-    /// Entpackt das eingebettete Paket (ffmpeg, DLLs des shared-Builds, version.txt) flach in einen Ordner je version.txt.
-    /// Fehlt eine Datei oder hat sie eine andere Größe, wird neu entpackt; andere Versionsordner fallen danach weg.
-    /// (Übernommen aus Gimbo Converter.)
-    /// </summary>
+    /// <summary>Flach in einen Ordner je version.txt; fehlt eine Datei oder stimmt die Größe nicht, neu entpacken; andere Versionsordner fallen weg.</summary>
     public static string? EnsureExtracted(Func<Stream?> openBundle, string root)
     {
         using var stream = openBundle();

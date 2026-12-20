@@ -5,10 +5,7 @@ namespace GimboAudioman.Core.Util;
 
 public static class Playlist
 {
-    /// <summary>
-    /// Erweiterte M3U: Pfade relativ zum Ordner der Wiedergabeliste (so bleibt sie mit dem Ordner zusammen verschiebbar),
-    /// auf einem anderen Laufwerk absolut.
-    /// </summary>
+    /// <summary>Erweiterte M3U, Pfade relativ, damit sie mit dem Ordner verschiebbar bleibt; auf anderem Laufwerk absolut.</summary>
     public static string M3u(IEnumerable<TrackInfo> tracks, string playlistPath)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(playlistPath))!;

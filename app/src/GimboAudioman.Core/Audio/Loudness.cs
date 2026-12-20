@@ -6,8 +6,7 @@ using TagLib;
 
 namespace GimboAudioman.Core.Audio;
 
-/// <summary>Messergebnis; <see cref="Silent"/> bei einem stillen Titel: ffmpeg meldet dann −70 LUFS (die Messgrenze) und Spitze „-inf“.
-/// Anzugleichen gibt es dort nichts, ReplayGain hätte sonst +52 dB.</summary>
+/// <summary><see cref="Silent"/>: ffmpeg meldet bei Stille −70 LUFS (Messgrenze) bzw. Spitze „-inf“; ReplayGain hätte sonst +52 dB.</summary>
 public sealed record LoudnessResult(double Lufs, double PeakDb)
 {
     public bool Silent => Lufs <= -70 || double.IsNegativeInfinity(PeakDb);
@@ -21,7 +20,7 @@ public static partial class Loudness
 
     public static double Gain(double lufs) => Reference - lufs;
 
-    /// <summary>Formate, in die <see cref="WriteReplayGain"/> schreiben kann (vor dem Messen filtern, das dauert).</summary>
+    /// <summary>Vor dem Messen filtern, das dauert.</summary>
     public static bool CanWrite(Codec c) => c is Codec.Flac or Codec.Opus or Codec.Vorbis or Codec.Mp3 or Codec.Aac or Codec.Alac;
 
     /// <summary>Integrierte Lautheit und True Peak; null, wenn ffmpeg scheitert oder nichts Lesbares ausgibt.</summary>
@@ -48,10 +47,7 @@ public static partial class Loudness
         }
     }
 
-    /// <summary>
-    /// Schreibt REPLAYGAIN_TRACK_GAIN („-6.52 dB“) und REPLAYGAIN_TRACK_PEAK („0.988123“, linear): Xiph-Kommentar bei FLAC/Ogg (Opus: R128_TRACK_GAIN),
-    /// ID3v2-TXXX bei MP3, Freiform-Feld bei MP4. Andere Formate: <see cref="NotSupportedException"/>.
-    /// </summary>
+    /// <summary>REPLAYGAIN_TRACK_GAIN („-6.52 dB“) und _PEAK („0.988123“, linear): Xiph bei FLAC/Ogg (Opus: R128_TRACK_GAIN), TXXX bei MP3, Freiform bei MP4.</summary>
     public static void WriteReplayGain(string path, double gainDb, double peakLinear)
     {
         var inv = CultureInfo.InvariantCulture;

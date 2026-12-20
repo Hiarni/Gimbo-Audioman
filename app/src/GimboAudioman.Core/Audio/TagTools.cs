@@ -11,7 +11,6 @@ public enum CaseMode
     Lower,
 }
 
-/// <summary>Textwerkzeuge für Tags: Groß/klein, Suchen und Ersetzen, Aufräumen, „feat.“ vereinheitlichen.</summary>
 public static partial class TagTools
 {
     public static readonly string[] TextFields = ["Title", "Artist", "AlbumArtist", "Album", "Genre", "Composer", "Comment"];
@@ -31,7 +30,7 @@ public static partial class TagTools
                 var first = low.ToList().FindIndex(char.IsLetter);
                 return first < 0 ? low : low[..first] + char.ToUpper(low[first], inv) + low[(first + 1)..];
         }
-        // Steht alles in Versalien, ist „DJ“ kein Kürzel, sondern nur laut geschrieben
+        // steht alles in Versalien, ist „DJ“ kein Kürzel, sondern nur laut geschrieben
         var allUpper = s == s.ToUpper(inv);
         var words = s.Split(' ');
         for (var i = 0; i < words.Length; i++)
@@ -54,7 +53,7 @@ public static partial class TagTools
     /// <summary>ft. / ft / feat / featuring (auch in Klammern) einheitlich als „feat.“.</summary>
     public static string Feat(string s) => FeatWord().Replace(s, "feat.");
 
-    /// <summary>Wendet <paramref name="op"/> auf die gewählten Textfelder an; im Edit stehen nur Felder, die sich wirklich ändern.</summary>
+    /// <summary>Im Edit stehen nur Felder, die sich wirklich ändern.</summary>
     public static TagEdit Apply(TrackInfo f, Func<string, string> op, IReadOnlyCollection<string> fields)
     {
         string? N(string field, string old)

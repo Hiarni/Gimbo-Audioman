@@ -197,10 +197,7 @@ public static class Screenshots
         enc.Save(fs);
     }
 
-    /// <summary>
-    /// Kontrastprüfung je Bild: jeder sichtbare, aktive Text gegen die nächste deckende Fläche dahinter. Unter 3 : 1 landet er in
-    /// KONTRAST.txt (z. B. schwarzer Text im dunklen Design, weil ein Element die Schriftfarbe nicht aus dem Design erbt).
-    /// </summary>
+    /// <summary>Sichtbarer Text unter 3 : 1 gegen die Fläche dahinter landet in KONTRAST.txt (z. B. nicht geerbte Schriftfarbe im Dunklen).</summary>
     private static void CheckContrast(FrameworkElement root, string folder, string name, Brush windowBg)
     {
         var bad = new List<string>();
@@ -224,10 +221,7 @@ public static class Screenshots
         tb.Inlines.Count == 0 ? [(tb.Text, tb.Foreground)]
             : tb.Inlines.OfType<System.Windows.Documents.Run>().Select(r => (r.Text, r.Foreground));
 
-    /// <summary>
-    /// Sichtbare Farbe hinter einem Element: alle Flächen der Eltern (halbtransparente Karten eingeschlossen) über dem
-    /// Seitengrund gemischt. Verläufe, Bilder und abgeblendete Teile: null (nicht prüfbar).
-    /// </summary>
+    /// <summary>Flächen der Eltern über dem Seitengrund gemischt; Verläufe, Bilder und Abgeblendetes ergeben null (nicht prüfbar).</summary>
     private static Color? Behind(DependencyObject d, Brush windowBg)
     {
         var layers = new List<(Color C, double A)>();

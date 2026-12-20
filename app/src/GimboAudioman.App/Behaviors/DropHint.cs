@@ -2,10 +2,7 @@ using System.Windows;
 
 namespace GimboAudioman.App.Behaviors;
 
-/// <summary>
-/// Hinweisfläche beim Hineinziehen: <c>DropHint.Enabled="True"</c> an der Seite setzt <c>IsDragOver</c>, solange Dateien
-/// über ihr schweben; die Fläche (Stil „DropOverlay“) bindet daran.
-/// </summary>
+/// <summary>Setzt <c>IsDragOver</c>, solange Dateien über der Seite schweben; der Stil „DropOverlay“ bindet daran.</summary>
 public static class DropHint
 {
     public static readonly DependencyProperty EnabledProperty = DependencyProperty.RegisterAttached(

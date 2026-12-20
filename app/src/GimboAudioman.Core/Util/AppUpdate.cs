@@ -13,14 +13,13 @@ public sealed record AppRelease(Version Version, Uri ZipUrl, string? Sha256 = nu
     public string VersionText => Version.ToString(3);
 }
 
-/// <summary>Update aus den GitHub-Releases: ZIP laden, Prüfsumme und Version prüfen, EXE tauschen (aus Gimbo Converter, gekürzt).</summary>
 public static partial class AppUpdate
 {
     public const string Repo = "Hiarni/Gimbo-Audioman";
     public const string ExeName = "Gimbo Audioman.exe";
     public static readonly Uri LatestUrl = new($"https://api.github.com/repos/{Repo}/releases/latest");
 
-    // Gemeinsamer Gimbo-Release-Schlüssel (ECDSA P-256), der private liegt nur am PC des Maintainers (GitHub-Tools\release-signing).
+    // gemeinsamer Gimbo-Release-Schlüssel (ECDSA P-256); der private liegt nur beim Maintainer
     private const string ReleasePublicKey =
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY17IkfehibhVpfmGC4h0kt1b6QXaCzVynZzdr0Ibz7iSvvnkT+8VSGMuR5zUBccxXTsyIMCxtP+lw90BXVDVWg==";
 
@@ -74,7 +73,7 @@ public static partial class AppUpdate
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) continue;
             var digest = a.TryGetProperty("digest", out var g) ? g.GetString() : null;
             var sha = digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
-            // Die Prüfsumme zählt nur mit Signatur darüber, und nur für ein Paket genau dieser Version.
+            // Prüfsumme zählt nur mit Signatur und nur für ein Paket genau dieser Version
             if (sha is not null && name.Contains("-" + tagName, StringComparison.OrdinalIgnoreCase) && IsSigned(notes, name, sha, publicKey))
                 return new AppRelease(version, uri, sha, Points: Changelog.ReleasePoints(notes, L.German));
             return new AppRelease(version, uri, null, SignatureMissing: true);
@@ -82,8 +81,7 @@ public static partial class AppUpdate
         return null;
     }
 
-    /// <summary>Am Ende der Notizen steht je Paket „&lt;Name&gt; &lt;Signatur base64&gt;“ im Block &lt;!-- gimbo-signature … --&gt;,
-    /// signiert über „&lt;Name&gt;\n&lt;sha256 klein&gt;“ (wie Gimbo Wall).</summary>
+    /// <summary>Je Paket „&lt;Name&gt; &lt;Signatur base64&gt;“ im Block &lt;!-- gimbo-signature … --&gt;, signiert über „&lt;Name&gt;\n&lt;sha256 klein&gt;“.</summary>
     internal static bool IsSigned(string? notes, string assetName, string sha256, string publicKey)
     {
         if (string.IsNullOrEmpty(notes)) return false;
@@ -115,7 +113,7 @@ public static partial class AppUpdate
         }
     }
 
-    /// <summary>Lädt das Update und legt die neue EXE als „…exe.new“ neben die laufende. Nichts wird ersetzt, wenn etwas nicht stimmt.</summary>
+    /// <summary>Legt die neue EXE als „…exe.new“ neben die laufende; stimmt etwas nicht, wird nichts ersetzt.</summary>
     public static async Task<string> PrepareAsync(HttpClient http, AppRelease release, string exePath, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         var dir = Path.GetDirectoryName(exePath)!;
@@ -176,7 +174,7 @@ public static partial class AppUpdate
         }
     }
 
-    /// <summary>Tauscht die laufende EXE gegen die neue (Windows erlaubt das Umbenennen einer laufenden EXE).</summary>
+    /// <summary>Windows erlaubt das Umbenennen einer laufenden EXE.</summary>
     public static void Swap(string exePath, string newExe)
     {
         var old = exePath + ".old";

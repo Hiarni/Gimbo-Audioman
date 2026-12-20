@@ -16,10 +16,10 @@ public sealed record RenameItem(string Old, string New, RenameState State);
 
 public sealed record RenameMove(string From, string To);
 
-/// <summary>Ein gespeichertes Muster mit Namen; eigene liegen in den Einstellungen.</summary>
+/// <summary>Eigene liegen in den Einstellungen.</summary>
 public sealed record RenameTemplate(string Name, string Pattern);
 
-/// <summary>Wohin: Dateien bleiben im Quellordner, oder sie wandern (verschieben) bzw. kommen als Kopie in einen Zielordner.</summary>
+/// <summary>Move und Copy gehen in einen Zielordner.</summary>
 public enum RenameMode
 {
     InPlace,
@@ -27,17 +27,12 @@ public enum RenameMode
     Copy,
 }
 
-/// <summary>
-/// Neue Namen aus Tags nach einem Muster. Platzhalter (deutsch oder englisch, Groß/klein egal):
-/// {Interpret}, {Albuminterpret}, {Album}, {Titel}, {Nr}, {CD}, {Jahr}, {Genre} und {Titelinterpret}
-/// (Interpret des Titels nur, wenn er vom Albuminterpreten abweicht, also bei Samplern). „/“ trennt Ordner.
-/// Ein Teil in [eckigen Klammern] erscheint nur, wenn alle Platzhalter darin einen Wert haben, z. B. „[{Nr} - ]“.
-/// </summary>
+/// <summary>{Titelinterpret} nur, wenn vom Albuminterpreten abweichend (Sampler); „/“ trennt Ordner; [Teil] nur, wenn alle Platzhalter darin gefüllt sind.</summary>
 public static class Renamer
 {
     public const string DefaultPattern = "{Albuminterpret}/{Album}/[{CD}-][{Nr} - ][{Titelinterpret} - ]{Titel}";
 
-    /// <summary>Muster in der Sprache der Oberfläche: im Englischen {Artist} statt {Interpret} usw. (beide Schreibweisen gelten immer).</summary>
+    /// <summary>Im Englischen {Artist} statt {Interpret} usw.; beide Schreibweisen gelten immer.</summary>
     public static string Localize(string pattern) => L.T(pattern, ToEnglish.Aggregate(pattern, (p, t) => p.Replace(t.De, t.En, StringComparison.OrdinalIgnoreCase)));
 
     internal static readonly (string De, string En)[] ToEnglish =
@@ -46,7 +41,7 @@ public static class Renamer
         ("{Titel}", "{Title}"), ("{Nr}", "{Track}"), ("{CD}", "{Disc}"), ("{Jahr}", "{Year}"),
     ];
 
-    /// <summary>Mitgelieferte Vorlagen (nicht löschbar).</summary>
+    /// <summary>Nicht löschbar.</summary>
     public static IReadOnlyList<RenameTemplate> BuiltInTemplates =>
     [
         new(L.T("Standard: Interpret / Album / Nr - Titel", "Default: Artist / Album / Track - Title"), Localize(DefaultPattern)),
@@ -122,14 +117,14 @@ public static class Renamer
             var token = part[(open + 1)..close];
             var v = Value(token, t) ?? throw new FormatException(L.T($"Unbekannter Platzhalter {{{token}}}.", $"Unknown placeholder {{{token}}}."));
             if (v.Length == 0) allSet = false;
-            // Ein „/“ im Wert (z. B. „AC/DC“) darf keinen Ordner anlegen.
+            // „/“ im Wert („AC/DC“) darf keinen Ordner anlegen
             sb.Append(v.Replace('/', '_').Replace('\\', '_'));
             i = close + 1;
         }
         return (sb.ToString(), allSet);
     }
 
-    /// <summary>Ein Ordner- oder Dateiname, den Windows annimmt: verbotene Zeichen ersetzt, ohne Punkt/Leerzeichen am Ende, höchstens 120 Zeichen.</summary>
+    /// <summary>Name, den Windows annimmt: verbotene Zeichen ersetzt, ohne Punkt/Leerzeichen am Ende, höchstens 120 Zeichen.</summary>
     public static string Clean(string segment)
     {
         var invalid = Path.GetInvalidFileNameChars().Concat(['<', '>', ':', '"', '|', '?', '*']).ToHashSet();
@@ -137,7 +132,7 @@ public static class Renamer
         s = s.Trim();
         if (s.Length > 120) s = s[..120];
         s = s.TrimEnd('.', ' ');
-        // Windows-Gerätenamen wie CON oder NUL gehen als Datei- und Ordnernamen nicht.
+        // Windows-Gerätenamen wie CON oder NUL gehen als Datei- und Ordnernamen nicht
         var stem = s.Split('.')[0].ToUpperInvariant();
         if (stem is "CON" or "PRN" or "AUX" or "NUL" || (stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsDigit(stem[3]))) s = "_" + s;
         return s;
@@ -159,21 +154,17 @@ public static class Renamer
             RenameState state;
             if (string.Equals(old, target, StringComparison.Ordinal)) state = RenameState.Unchanged;
             else if (!taken.Add(target)) state = RenameState.Conflict;
-            // Nur Groß/Kleinschreibung anders: dieselbe Datei, kein Konflikt.
+            // nur Groß/Kleinschreibung anders: dieselbe Datei, kein Konflikt
             else if (exists(target) && !string.Equals(old, target, StringComparison.OrdinalIgnoreCase)) state = RenameState.Conflict;
             else state = RenameState.Ok;
             items.Add(new RenameItem(old, target, state));
         }
-        // Eine Datei, die erst durch eine andere Zeile an denselben Namen käme, ist ebenfalls ein Konflikt (beide Zeilen).
+        // zwei Zeilen mit demselben Ziel: beide Konflikt
         var dupes = items.GroupBy(i => i.New, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).SelectMany(g => g).ToHashSet();
         return items.Select(i => dupes.Contains(i) && i.State == RenameState.Ok ? i with { State = RenameState.Conflict } : i).ToList();
     }
 
-    /// <summary>
-    /// Führt die Zeilen mit Zustand Ok aus. Bleiben in einem alten Ordner danach nur Bilder (cover.jpg …), ziehen sie mit um;
-    /// leere alte Ordner unter <paramref name="root"/> werden gelöscht. Gibt alle Verschiebungen in Reihenfolge zurück (für Rückgängig).
-    /// Mit <paramref name="copy"/> bleiben die Quellen, Bilder werden dazukopiert.
-    /// </summary>
+    /// <summary>Nur Ok-Zeilen; übrige Bilder (cover.jpg …) ziehen mit, leere alte Ordner fallen weg; Rückgabe in Reihenfolge für Rückgängig.</summary>
     public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         var done = new List<RenameMove>();
@@ -222,10 +213,7 @@ public static class Renamer
         return done;
     }
 
-    /// <summary>
-    /// Macht Verschiebungen rückwärts rückgängig, Kopien werden gelöscht. Leere Ordner unter <paramref name="root"/> (dem Ziel)
-    /// verschwinden danach. Gibt die Verschiebungen zurück, die nicht zurückgingen, aber noch nachzuholen sind (Datei noch da).
-    /// </summary>
+    /// <summary>Rückwärts, Kopien werden gelöscht; Rückgabe: was scheiterte, aber nachholbar ist (Datei noch da).</summary>
     public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         var left = new List<RenameMove>();

@@ -26,7 +26,7 @@
         </Grid.RowDefinitions>
         <ui:TitleBar Title="{l:T 'Online suchen', 'Search online'}" ShowMinimize="False" />
 
-        <!-- Suche: Felder sind vorbelegt aus den Tags (oder dem Dateinamen) -->
+        <!-- Felder vorbelegt aus den Tags oder dem Dateinamen -->
         <Border Grid.Row="1" Margin="24,4,24,0" Padding="16,12" Style="{StaticResource Card}">
             <Border.InputBindings>
                 <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
@@ -61,7 +61,6 @@
             </Grid>
         </Border>
 
-        <!-- Stand der Suche -->
         <DockPanel Grid.Row="2" Margin="24,10,24,8">
             <ui:ProgressRing Width="16" Height="16" Margin="0,0,10,0" IsIndeterminate="True" Visibility="{Binding Busy, Converter={StaticResource Vis}}" />
             <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
@@ -92,7 +91,6 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Treffer -->
             <Border Padding="4" Style="{StaticResource Card}">
                 <DockPanel>
                     <TextBlock Margin="12,8,0,4" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="{l:T 'Treffer', 'Matches'}" />
@@ -134,7 +132,6 @@
                 </DockPanel>
             </Border>
 
-            <!-- Gewähltes Album: Cover, Angaben, Zuordnung der Dateien -->
             <Border Grid.Column="2" Padding="16" Style="{StaticResource Card}">
                 <Grid>
                     <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{l:T 'Links ein Album wählen.', 'Pick an album on the left.'}" Visibility="{Binding HasRelease, Converter={StaticResource NotVis}}" />

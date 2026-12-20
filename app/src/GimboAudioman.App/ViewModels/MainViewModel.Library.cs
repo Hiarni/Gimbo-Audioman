@@ -70,8 +70,6 @@ public sealed partial class MainViewModel
         else DuplicateCount = Duplicates.Find(Tracks.Where(t => t.Error is null).Select(t => t.Info)).Sum(x => x.Count);
     }
 
-    // ---- Sortieren über die Spaltenköpfe -------------------------------------------------------
-
     /// <summary>Sortierte Spalte und Richtung („Album“, „-Album“) oder "" für die Lade-Reihenfolge.</summary>
     public string SortColumn => TracksView.SortDescriptions.FirstOrDefault() is { PropertyName: { } p } d && p.StartsWith("Sort.")
         ? (d.Direction == ListSortDirection.Descending ? "-" : "") + p[5..] : "";
@@ -89,8 +87,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(SortColumn));
     }
 
-    // ---- zuletzt geöffnete Ordner -------------------------------------------------------------
-
     public IReadOnlyList<RecentFolder> RecentFolders =>
         Settings.RecentFolders.Where(Directory.Exists).Select(p => new RecentFolder(p)).ToList();
 
@@ -106,8 +102,6 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private Task OpenRecent(string? folder) =>
         folder is not null && Directory.Exists(folder) ? LoadAsync([folder], replace: true) : Task.CompletedTask;
-
-    // ---- Wiedergabeliste ----------------------------------------------------------------------
 
     /// <summary>M3U für Stick und Autoradio: die markierten Titel, ohne Markierung alle sichtbaren, in der angezeigten Reihenfolge.</summary>
     [RelayCommand]
@@ -148,8 +142,6 @@ public sealed partial class MainViewModel
         }
     }
 
-    // ---- Reinhören ----------------------------------------------------------------------------
-
     private MediaPlayer? _player;
 
     [ObservableProperty]
@@ -189,7 +181,6 @@ public sealed partial class MainViewModel
     }
 }
 
-/// <summary>Ein zuletzt geöffneter Ordner für die leere Bibliothek.</summary>
 public sealed record RecentFolder(string Path)
 {
     public string Name => System.IO.Path.GetFileName(Path.TrimEnd('\\')) is { Length: > 0 } n ? n : Path;

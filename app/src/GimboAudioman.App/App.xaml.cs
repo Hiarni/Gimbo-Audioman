@@ -50,7 +50,7 @@ public partial class App : Application
         bool trayStart = args.Contains("--tray");
         if (ScreenshotFolder is null)
         {
-            // Nur ein Gimbo Audioman: ein zweiter Start holt das laufende Fenster nach vorn. Nach einem Update kurz auf die alte Fassung warten.
+            // Zweiter Start holt das laufende Fenster nach vorn; nach einem Update kurz auf die alte Fassung warten.
             _single = new SingleInstance(args.Contains("--nach-update") ? TimeSpan.FromSeconds(15) : default);
             if (!_single.IsFirst)
             {
@@ -111,7 +111,7 @@ public partial class App : Application
             return;
         }
         _ = StartBackgroundAsync(settings);
-        // Läuft das Programm länger (Infobereich), alle 6 Stunden nach Updates sehen (die Prüfung selbst achtet auf den Abstand)
+        // Stündlich anstoßen; die Prüfung selbst hält den Abstand von 6 Stunden ein.
         _updateTimer.Tick += async (_, _) => await Vm.CheckUpdateAutoAsync();
         _updateTimer.Start();
     }
@@ -152,7 +152,6 @@ public partial class App : Application
         w.Focus();
     }
 
-    /// <summary>Infobereich und Autostart nach den Einstellungen.</summary>
     private void ApplyShellSettings()
     {
         var s = Vm.Settings;

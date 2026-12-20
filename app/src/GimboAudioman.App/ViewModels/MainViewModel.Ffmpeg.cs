@@ -18,10 +18,7 @@ public sealed record FfmpegRow(FfmpegCandidate C, bool Active)
     public bool CanUse => !Active;
 }
 
-/// <summary>
-/// ffmpeg wie im Gimbo Converter: automatisch die neueste vollständige Fassung, immer die eingebaute oder ein eigener Ordner;
-/// das eingebaute lässt sich vom gyan.dev-Spiegel aktualisieren und wieder zurückstellen.
-/// </summary>
+/// <summary>ffmpeg: automatisch die neueste vollständige Fassung, die eingebaute (vom gyan.dev-Spiegel aktualisierbar) oder ein eigener Ordner.</summary>
 public sealed partial class MainViewModel
 {
     public static List<Choice> FfmpegModeChoices { get; } =

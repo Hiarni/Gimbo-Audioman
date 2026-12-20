@@ -36,12 +36,11 @@ public partial class MainWindow : FluentWindow
             RestorePlace(App.Vm.Settings.Window);
         }
         if (App.Demo is not null) WindowBackdropType = WindowBackdropType.None;
-        // Startseite nicht speichern: immer die Bibliothek (Gimbo-Oberflaeche.md).
+        // Startseite bewusst nicht gespeichert: immer die Bibliothek.
         Loaded += (_, _) =>
         {
             RootNavigation.Navigate(typeof(LibraryPage));
             if (App.Demo is not null) return;
-            // Seitenleiste offen oder zu wie beim letzten Mal (wie Gimbo Converter)
             RootNavigation.IsPaneOpen = App.Vm.Settings.SidebarOpen;
             RootNavigation.PaneOpened += (_, _) => RememberSidebar(true);
             RootNavigation.PaneClosed += (_, _) => RememberSidebar(false);

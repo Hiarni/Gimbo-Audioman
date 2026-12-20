@@ -5,11 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace GimboAudioman.Core.Online;
 
-/// <summary>
-/// Apples iTunes-Suche (frei, ohne Konto und Schlüssel): Daten der Plattenfirmen, sauber mit Nummer, CD,
-/// Genre, Jahr und Cover bis 3000 px. Grenze des Dienstes: etwa 20 Anfragen je Minute. https://performance-partners.apple.com/search-api
-/// Kennungen bekommen „it:“ davor, damit die Quelle an ihnen erkennbar ist.
-/// </summary>
+/// <summary>Ohne Konto und Schlüssel; Grenze etwa 20 Anfragen je Minute (https://performance-partners.apple.com/search-api).</summary>
 public sealed partial class ITunes(HttpClient http)
 {
     public const string Api = "https://itunes.apple.com/";
@@ -76,7 +72,7 @@ public sealed partial class ITunes(HttpClient http)
             .Select(t => new OnlineTrack(Prefix + Long(t, "trackId"), Str(t, "trackName"), Str(t, "artistName"), Prefix + Long(t, "collectionId"), CleanTitle(Str(t, "collectionName")), Cover(t)))
             .ToList();
 
-    /// <summary>Album mit allen Titeln (lookup mit entity=song: erst das Album, dann die Titel).</summary>
+    /// <summary>lookup mit entity=song liefert erst das Album, dann die Titel.</summary>
     public async Task<Release> GetAlbumAsync(string id, CancellationToken ct = default)
     {
         var raw = id.StartsWith(Prefix, StringComparison.Ordinal) ? id[Prefix.Length..] : id;
@@ -102,7 +98,7 @@ public sealed partial class ITunes(HttpClient http)
     [GeneratedRegex(@"\s+-\s+(Single|EP)$")]
     private static partial Regex SingleSuffix();
 
-    /// <summary>Die Bildadresse gibt es in jeder Größe; „1000x1000“ wie bei Deezer, damit Lookup.DownloadAsync sie anpassen kann.</summary>
+    /// <summary>Bilder gibt es in jeder Größe; „1000x1000“ wie bei Deezer, damit Lookup.DownloadAsync sie anpassen kann.</summary>
     private static string Cover(JsonElement e) => Str(e, "artworkUrl100").Replace("/100x100bb", "/1000x1000bb");
 
     private static IEnumerable<JsonElement> Results(JsonElement root) =>

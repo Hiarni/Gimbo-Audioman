@@ -12,11 +12,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versionsnummer fuer ein Release, z.B. v1.0.0 (leer = nur bauen)'
+        description: 'Version fuer ein Release (vX.Y.Z), leer = nur bauen'
         required: false
         default: ''
 
-# Ein neuer Push bricht den alten Lauf desselben Zweigs ab; Tag-Builds und Releases von Hand laufen immer zu Ende.
+# Ein neuer Push bricht den alten Lauf ab; Tags und Releases laufen zu Ende.
 concurrency:
   group: build-${{ github.ref }}-${{ inputs.version || 'ci' }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') && !inputs.version }}
@@ -25,8 +25,7 @@ permissions:
   contents: read
 
 env:
-  # ffmpeg-Version vom gyan.dev-Spiegel (GyanD/codexffmpeg), z. B. '8.0.1'. Leer = neueste, bei Fehlern die vorletzte.
-  # Festlegen hier oder als Repository-Variable FFMPEG_VERSION (Settings > Secrets and variables > Actions > Variables).
+  # ffmpeg vom gyan.dev-Spiegel (GyanD/codexffmpeg); Repository-Variable FFMPEG_VERSION, leer = neueste, bei Fehlern die vorletzte.
   FFMPEG_VERSION: ${{ vars.FFMPEG_VERSION }}
   DOTNET_NOLOGO: 'true'
 
@@ -42,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Versionsnummer pruefen (Tag oder Eingabe muss zur Version im Projekt passen)
+      - name: Versionsnummer pruefen
         id: version
         if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
         shell: pwsh
@@ -66,13 +65,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: ffmpeg laden (Build mit DLLs vom gyan.dev-Spiegel, fuer Tests und Programm)
+      - name: ffmpeg laden
         timeout-minutes: 30
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Der "shared"-Build hat libopus, libmp3lame und aac und ist als ZIP am kleinsten.
+          # Der "shared"-Build hat libopus, libmp3lame und aac und ist am kleinsten.
           $ProgressPreference = 'SilentlyContinue'
           . ./.github/scripts/ffmpeg.ps1
           $candidates = @(Get-FfmpegCandidates $env:FFMPEG_VERSION)
@@ -92,7 +91,7 @@ jobs:
         timeout-minutes: 45
         run: dotnet test app/tests/GimboAudioman.Core.Tests -c Release --logger "console;verbosity=normal" --blame-hang-timeout 15m --blame-hang-dump-type none
 
-      - name: ffmpeg fuer das Programm einpacken (wird in die EXE eingebettet)
+      - name: ffmpeg fuer die EXE einpacken
         timeout-minutes: 15
         shell: pwsh
         run: |
@@ -106,7 +105,7 @@ jobs:
           $missing = @($FfmpegRequired | Where-Object { $f.All -notcontains $_ })
           if ($missing.Count -gt 0) { throw "Dem ffmpeg-Build fehlt: $($missing -join ', ')" }
 
-          # Eingebettet werden ffmpeg.exe, ffprobe.exe und alle DLLs aus bin (ohne ffplay.exe), dazu version.txt (Ordnername beim Entpacken).
+          # ffmpeg.exe, ffprobe.exe und DLLs, version.txt ist der Ordnername beim Entpacken.
           $ver = $env:FFMPEG_BUILD
           if (-not $ver) { throw 'FFMPEG_BUILD fehlt' }
           $tmp = Join-Path $env:RUNNER_TEMP 'ffbundle'
@@ -114,7 +113,7 @@ jobs:
           Copy-Item (Join-Path $dir 'ffmpeg.exe'), (Join-Path $dir 'ffprobe.exe') $tmp
           Copy-Item (Join-Path $dir '*.dll') $tmp
           [IO.File]::WriteAllText((Join-Path $tmp 'version.txt'), $ver)
-          # Das Buendel selbst pruefen: alle noetigen DLLs da, ffmpeg und ffprobe starten aus diesem Ordner, Pflichtteile vorhanden.
+          # Das Buendel muss aus seinem eigenen Ordner starten.
           $problems = @(Test-FfmpegFolder $tmp)
           if ($problems.Count -gt 0) { throw "ffmpeg-Buendel unvollstaendig: $($problems -join '; ')" }
           Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath 'app/src/GimboAudioman.App/ffmpeg-bundle.zip' -CompressionLevel Optimal -Force
@@ -122,7 +121,7 @@ jobs:
           Get-Item 'app/src/GimboAudioman.App/ffmpeg-bundle.zip' | Format-Table Name, Length
           "Integriertes ffmpeg: $ver ($((Invoke-Tool $ff '-hide_banner', '-version').Lines[0]))"
 
-      - name: Programm bauen (eine EXE, ohne Installation)
+      - name: Programm bauen
         timeout-minutes: 20
         run: >
           dotnet publish app/src/GimboAudioman.App -c Release -r win-x64 --self-contained true
@@ -139,7 +138,7 @@ jobs:
           Compress-Archive -Path 'publish\Gimbo Audioman.exe', 'publish\LICENSE.txt', 'publish\THIRD-PARTY-NOTICES.txt', 'publish\FFmpeg-GPL-3.0.txt' -DestinationPath 'Gimbo-Audioman.zip' -CompressionLevel Optimal
           Get-Item 'publish\Gimbo Audioman.exe', 'Gimbo-Audioman.zip' | Format-Table Name, Length
 
-      - name: Setup bauen (Inno Setup, Installation je Benutzer ohne Administratorrechte)
+      - name: Setup bauen
         shell: pwsh
         run: |
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -154,21 +153,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC scheiterte (Exit-Code $LASTEXITCODE)" }
           Get-Item 'setup-out\Gimbo-Audioman-Setup.exe' | Format-Table Name, Length
 
-      - name: Programm starten und alle Seiten abfotografieren (Deutsch und Englisch)
+      - name: Bildschirmfotos (Deutsch und Englisch)
         timeout-minutes: 15
         shell: pwsh
         run: |
           foreach ($lang in 'de', 'en') {
             $shots = Join-Path $PWD "screenshots\$lang"
             $p = Start-Process -FilePath 'publish\Gimbo Audioman.exe' -ArgumentList '--screenshots', "`"$shots`"", '--lang', $lang -PassThru
-            # Haengt das Programm, wird es samt aller Unterprozesse (ffmpeg) beendet.
+            # Haengt es, samt Unterprozessen beenden.
             if (-not $p.WaitForExit(300000)) { $p.Kill($true); throw "Programm haengt ($lang, keine Antwort nach 300 s)" }
             if (Test-Path "$shots\FEHLER.txt") { Get-Content "$shots\FEHLER.txt"; throw "Fehler beim Start der Oberflaeche ($lang)" }
-            # Kontrastpruefung des Screenshot-Modus: Text, der sich kaum vom Grund abhebt (z. B. schwarz im dunklen Design)
+            # Text, der sich kaum vom Grund abhebt (z. B. schwarz im dunklen Design)
             if (Test-Path "$shots\KONTRAST.txt") { Get-Content "$shots\KONTRAST.txt"; throw "Zu wenig Kontrast in der Oberflaeche ($lang)" }
             if ($p.ExitCode -ne 0) { throw "Exit-Code $($p.ExitCode) ($lang)" }
             Get-ChildItem $shots | Format-Table Name, Length
-            # Alle Bilder auch ins Log (README-Bilder ohne Artefakt-Download)
+            # Bilder auch ins Log, ohne Artefakt-Download
             foreach ($f in Get-ChildItem $shots -Filter *.png) {
               $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
               for ($i = 0; $i -lt $b.Length; $i += 6000) {
@@ -177,7 +176,7 @@ jobs:
             }
           }
 
-      # Fuer ein Release muessen Setup und ZIP ankommen (der Release-Job holt sie hier ab), sonst darf das Hochladen scheitern.
+      # Der Release-Job holt Setup und ZIP hier ab.
       - uses: actions/upload-artifact@v7
         continue-on-error: ${{ steps.version.outputs.version == '' }}
         with:
@@ -202,7 +201,7 @@ jobs:
     if: needs.windows.outputs.version != ''
     runs-on: windows-latest
     timeout-minutes: 15
-    # Nur hier Schreibrecht: Release anlegen bzw. die Datei ersetzen.
+    # Nur hier Schreibrecht.
     permissions:
       contents: write
     steps:
@@ -212,16 +211,15 @@ jobs:
         with:
           name: Gimbo-Audioman
 
-      - name: Release mit der EXE anlegen (Versions-Tag oder Eingabe beim manuellen Start)
+      - name: Release als Entwurf anlegen
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.windows.outputs.version }}
           PRERELEASE: ${{ needs.windows.outputs.prerelease }}
         run: |
-          # Notizen aus CHANGELOG.md (Deutsch) und CHANGELOG.en.md (Englisch), Abschnitt "## X.Y.Z"
+          # Notizen aus dem Abschnitt "## X.Y.Z" beider Changelogs
           $ver = $env:VERSION -replace '^v', ''
-          # Hauptpunkte ("- ") und den aufklappbaren Block <details> ... </details> mit den Fehlerbehebungen
           function Get-Section($file) {
             $on = $false; $d = $false
             foreach ($line in Get-Content $file -Encoding utf8) {
@@ -246,7 +244,7 @@ jobs:
           $defix = @(Get-FixBlock 'CHANGELOG.md')
           $enfix = @(Get-FixBlock 'CHANGELOG.en.md')
           $rows = { param($b) @($b | Where-Object { $_ -match '^\| <' }).Count }
-          # Eine Version darf auch nur Fehlerbehebungen haben (nur der <details>-Block, kein Hauptpunkt)
+          # Eine Version darf auch nur Fehlerbehebungen haben
           if (($de.Count -eq 0 -and (& $rows $defix) -eq 0) -or $de.Count -ne $en.Count -or (& $rows $defix) -ne (& $rows $enfix)) {
             Write-Output "::error::$ver fehlt in CHANGELOG.md/CHANGELOG.en.md oder die Punkte passen nicht zusammen."
             exit 1
@@ -255,7 +253,7 @@ jobs:
           Copy-Item 'Gimbo-Audioman.zip' $zip
           $setup = "Gimbo-Audioman-Setup-$env:VERSION.exe"
           Copy-Item 'setup-out/Gimbo-Audioman-Setup.exe' $setup
-          # Prüfsummen in die Notizen: sign-release.py prüft sie gegen die Dateien, bevor es sie signiert
+          # Die Prüfsummen werden vor dem Signieren gegen die Dateien geprüft
           $hs = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
           $hz = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/main"
@@ -264,12 +262,12 @@ jobs:
             $de
             ''
             Get-Fixes $defix
-            "**Setup** (empfohlen): ``Gimbo-Audioman-Setup-$env:VERSION.exe`` ausführen, installiert für den angemeldeten Benutzer ohne Administratorrechte, mit Startmenü-Eintrag und Deinstallation. **Portabel**: ``Gimbo-Audioman-$env:VERSION.zip`` entpacken und ``Gimbo Audioman.exe`` starten.", ''
+            "**Setup** empfohlen, ohne Adminrechte. **Portabel**: ZIP entpacken und ``Gimbo Audioman.exe`` starten.", ''
             '### <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> English', ''
             $en
             ''
             Get-Fixes $enfix
-            "**Setup** (recommended): run ``Gimbo-Audioman-Setup-$env:VERSION.exe``, installs for the signed-in user without administrator rights, with a Start menu entry and uninstaller. **Portable**: unzip ``Gimbo-Audioman-$env:VERSION.zip`` and run ``Gimbo Audioman.exe``.", ''
+            "**Setup** recommended, no admin rights. **Portable**: unzip and run ``Gimbo Audioman.exe``.", ''
             '---', ''
             '| Datei / File | SHA-256 |', '|---|---|'
             "| ``$setup`` | ``$hs`` |"
@@ -277,9 +275,8 @@ jobs:
             "<img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg' width='18' alt='DE'> [Einrichtung]($url/README.md) · [Alle Änderungen]($url/CHANGELOG.md) &nbsp;·&nbsp; <img src='https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg' width='18' alt='GB'> [Setup]($url/README.en.md) · [Changelog]($url/CHANGELOG.en.md)"
           ) -join "`n"
           [IO.File]::WriteAllText((Join-Path $PWD 'notes.md'), $notes, [Text.UTF8Encoding]::new($false))
-          # Das Release entsteht als Entwurf: veröffentlicht wird es erst, wenn die Prüfsummen am PC des Maintainers
-          # signiert sind (GitHub-Tools\release-signing). Ohne Signatur nimmt die App das Update nicht an.
-          # Gibt es das Release schon (z. B. erneuter Lauf), Dateien ersetzen, Notizen erneuern und zurück auf Entwurf; der Tag bleibt.
+          # Nur als Entwurf: veröffentlicht wird nach dem Signieren der Prüfsummen, ohne Signatur nimmt die App kein Update an.
+          # Ein erneuter Lauf ersetzt Dateien und Notizen und setzt das Release zurück auf Entwurf.
           $PSNativeCommandUseErrorActionPreference = $false
           gh release view "$env:VERSION" --json tagName 2>&1 | Out-Null
           if ($LASTEXITCODE -eq 0) {

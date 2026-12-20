@@ -30,10 +30,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public Job StartJob(string title, Wpf.Ui.Controls.SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, icon, cancel);
 
-    /// <summary>
-    /// Ein Vorgang nach dem anderen: Umwandeln, Speichern, Umbenennen, Taggen und Updates greifen auf dieselben Dateien zu.
-    /// Läuft schon etwas, Hinweis und true.
-    /// </summary>
+    /// <summary>Ein Vorgang nach dem anderen, da alle auf dieselben Dateien zugreifen; läuft schon etwas: Hinweis und true.</summary>
     public bool Waiting()
     {
         if (Jobs.Count == 0 && !Online) return false;
@@ -125,7 +122,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSearchChanged(string value) => TracksView.Refresh();
 
-    /// <summary>Hinweisleiste: schließt sich nach 10 s, Fehler nach 20 s (wie Gimbo Bench).</summary>
+    /// <summary>Hinweisleiste: schließt sich nach 10 s, Fehler nach 20 s.</summary>
     /// <param name="sticky">Bleibt stehen, bis die nächste Meldung kommt (Fortschritt).</param>
     public void Show(string text, InfoBarSeverity severity = InfoBarSeverity.Informational, bool sticky = false)
     {
@@ -283,8 +280,7 @@ public sealed partial class MainViewModel : ObservableObject
         CountsLater();
     }
 
-    /// <summary>Viele Dateien nach dem Schreiben neu lesen: im Hintergrund lesen, dann alle Listen in einem Durchgang abgleichen
-    /// (Zeile für Zeile über <see cref="Refresh"/> hinge die Oberfläche bei tausenden Dateien).</summary>
+    /// <summary>Viele Dateien im Hintergrund neu lesen, dann alle Listen in einem Durchgang abgleichen (je Zeile über <see cref="Refresh"/> hinge die Oberfläche bei tausenden).</summary>
     private async Task RefreshAsync(IReadOnlyCollection<TrackRow> rows)
     {
         var paths = rows.Select(r => r.Info.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

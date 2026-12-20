@@ -16,7 +16,7 @@
         <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveTagsCommand}" />
     </Page.InputBindings>
     <Page.Resources>
-        <!-- Ein Tag-Feld: Beschriftung (geändert: Akzentfarbe und Punkt) und Eingabe; ‹mehrere› bei verschiedenen Werten -->
+        <!-- geändert: Akzentfarbe und Punkt; ‹mehrere› bei verschiedenen Werten -->
         <DataTemplate x:Key="FieldEditor" DataType="{x:Type vm:TagField}">
             <StackPanel>
                 <DockPanel>
@@ -42,7 +42,6 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Kopf -->
         <Grid Margin="0,0,0,14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -69,7 +68,6 @@
             <ui:InfoBar Margin="0,0,0,12" IsClosable="True" IsOpen="{Binding NoticeOpen, Mode=TwoWay}" Message="{Binding Notice}" Severity="{Binding NoticeSeverity}" />
         </StackPanel>
 
-        <!-- Filter und Wiedergabeliste -->
         <DockPanel Grid.Row="2" Margin="0,0,0,10" Visibility="{Binding HasTracks, Converter={StaticResource Vis}}">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <ui:DropDownButton Margin="0,0,6,0" Content="{l:T 'Spalten', 'Columns'}" Icon="{ui:SymbolIcon TableSettings24}" ToolTip="{l:T 'Zusätzliche Spalten ein- oder ausblenden; Klick auf einen Spaltenkopf sortiert', 'Show or hide extra columns; clicking a column header sorts'}">
@@ -100,7 +98,6 @@
             </WrapPanel>
         </DockPanel>
 
-        <!-- Leerzustand: zuletzt geöffnete Ordner und Ziel zum Hineinziehen -->
         <Border Grid.Row="3" Style="{StaticResource Card}" Visibility="{Binding HasTracks, Converter={StaticResource NotVis}}">
             <Grid MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Rectangle RadiusX="10" RadiusY="10" Stroke="{DynamicResource ControlStrokeColorDefaultBrush}" StrokeDashArray="5 4" StrokeThickness="1.5" />
@@ -141,7 +138,6 @@
                 <ColumnDefinition x:Name="PaneColumn" Width="440" MinWidth="380" MaxWidth="760" />
             </Grid.ColumnDefinitions>
 
-            <!-- Titelliste -->
             <Border Style="{StaticResource Card}" Padding="4">
                 <ui:ListView
                     x:Name="List"
@@ -237,7 +233,7 @@
                 </ui:ListView>
             </Border>
 
-            <!-- Trennlinie: Tag-Bereich breiter oder schmaler ziehen (wird gemerkt) -->
+            <!-- Breite wird gemerkt -->
             <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="SizeWE" DragCompleted="OnPaneResized" Focusable="False" ResizeBehavior="PreviousAndNext" ToolTip="{l:T 'Ziehen: Tag-Bereich breiter oder schmaler', 'Drag: make the tag pane wider or narrower'}">
                 <GridSplitter.Template>
                     <ControlTemplate TargetType="GridSplitter">
@@ -248,7 +244,6 @@
                 </GridSplitter.Template>
             </GridSplitter>
 
-            <!-- Tags und Cover -->
             <ScrollViewer x:Name="Pane" Grid.Column="2" b:Wheel.ScrollPage="True" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <Border Padding="16" Style="{StaticResource Card}" Visibility="{Binding HasSelection, Converter={StaticResource NotVis}}">
@@ -260,7 +255,6 @@
                     </Border>
 
                     <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource Vis}}">
-                        <!-- Auswahl: Cover, Datei, Format -->
                         <Border Padding="16" Style="{StaticResource Card}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -308,7 +302,6 @@
                             </Grid>
                         </Border>
 
-                        <!-- Tags: zwei Spalten, geänderte Felder in Akzentfarbe mit Punkt -->
                         <Border Margin="0,12,0,0" Padding="16,12,16,16" Style="{StaticResource Card}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,2">
@@ -361,7 +354,6 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Werkzeuge für die markierten Titel: jedes zeigt vor dem Schreiben alle Änderungen -->
                         <Border Margin="0,12,0,0" Padding="16,12,16,10" Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SectionTitle}" Text="{l:T 'Werkzeuge', 'Tools'}" />

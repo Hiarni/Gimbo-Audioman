@@ -8,10 +8,7 @@ using Wpf.Ui.Controls;
 
 namespace GimboAudioman.App.ViewModels;
 
-/// <summary>
-/// Automatisch taggen (Regeln in <see cref="Core.Online.AutoTag"/>): Alben als Ganzes, Titel ohne Album einzeln,
-/// erst iTunes, dann Deezer. Nur eindeutige Treffer werden geschrieben; vollständige Dateien bleiben unberührt.
-/// </summary>
+/// <summary>Automatisch taggen (Regeln in <see cref="Core.Online.AutoTag"/>): erst iTunes, dann Deezer; nur eindeutige Treffer, vollständige Dateien bleiben unberührt.</summary>
 public sealed partial class MainViewModel
 {
     [ObservableProperty]

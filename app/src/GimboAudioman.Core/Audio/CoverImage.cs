@@ -3,11 +3,7 @@ using System.Windows.Media.Imaging;
 
 namespace GimboAudioman.Core.Audio;
 
-/// <summary>
-/// Cover so, dass jedes Gerät sie zeigt (Autoradio, alte MP3-Player, Fernseher): Standard-JPEG (baseline, nicht progressiv),
-/// RGB, höchstens <c>maxSize</c> Pixel an der längeren Seite. PNG, progressive oder CMYK-JPEGs und zu große Bilder
-/// zeigen viele Geräte nicht an; ein Bild, das schon passt, bleibt Byte für Byte, wie es ist.
-/// </summary>
+/// <summary>Cover als Baseline-JPEG in RGB bis <c>maxSize</c> px, weil viele Geräte PNG, progressive/CMYK-JPEGs und große Bilder nicht zeigen; passende Bilder bleiben unverändert.</summary>
 public static class CoverImage
 {
     /// <summary>Zeigen auch ältere Autoradios und Player.</summary>
@@ -25,7 +21,7 @@ public static class CoverImage
         BitmapSource src = frame;
         if (Math.Max(w, h) > maxSize)
         {
-            // Beim Dekodieren verkleinern: gleichmäßiger als ein nachträgliches Skalieren.
+            // beim Dekodieren verkleinern: gleichmäßiger als nachträglich skalieren
             var small = new BitmapImage();
             small.BeginInit();
             small.StreamSource = new MemoryStream(image);

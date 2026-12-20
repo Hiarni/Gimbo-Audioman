@@ -3,14 +3,10 @@ using System.Text.Json;
 
 namespace GimboAudioman.Core.Online;
 
-/// <summary>Ein Titel aus der Suche von Deezer oder iTunes; Kennungen mit Vorsilbe („dz:“, „it:“).</summary>
+/// <summary>Kennungen mit Vorsilbe der Quelle („dz:“, „it:“).</summary>
 public sealed record OnlineTrack(string Id, string Title, string Artist, string AlbumId, string Album, string Cover);
 
-/// <summary>
-/// Deezer (frei, ohne Konto und Schlüssel): kennt viele Singles, Sampler und neuere Titel.
-/// Grenze des Dienstes: 50 Anfragen in 5 Sekunden. https://developers.deezer.com/api
-/// Kennungen bekommen „dz:“ davor, damit die Quelle an ihnen erkennbar ist.
-/// </summary>
+/// <summary>Ohne Konto und Schlüssel; Grenze 50 Anfragen in 5 Sekunden (https://developers.deezer.com/api).</summary>
 public sealed class Deezer(HttpClient http)
 {
     public const string Api = "https://api.deezer.com/";
@@ -32,7 +28,7 @@ public sealed class Deezer(HttpClient http)
                 using var resp = await http.GetAsync(Api + query, ct).ConfigureAwait(false);
                 resp.EnsureSuccessStatusCode();
                 var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
-                // Fehler kommen mit Status 200 als {"error":{…}}; Code 4 = zu viele Anfragen: kurz warten, noch einmal.
+                // Fehler kommen mit Status 200 als {"error":{…}}; Code 4 = zu viele Anfragen: kurz warten, noch einmal
                 if (!doc.RootElement.TryGetProperty("error", out var err)) return doc;
                 doc.Dispose();
                 if (Int(err, "code") == 4 && attempt < 2)
@@ -51,10 +47,7 @@ public sealed class Deezer(HttpClient http)
 
     private static string Q(string field, string value) => string.IsNullOrWhiteSpace(value) ? "" : $"{field}:\"{value.Replace("\"", "")}\" ";
 
-    /// <summary>
-    /// Erst mit Feldern (artist:"…" track:"…"), ohne Treffer die freie Suche „Interpret Titel“: Deezers Feldsuche liefert zeitweise
-    /// gar nichts (Dezember 2026: artist:"…" immer 0). Was passt, entscheidet danach die eigene Ähnlichkeitsprüfung.
-    /// </summary>
+    /// <summary>Erst mit Feldern (artist:"…" track:"…"), ohne Treffer frei: Deezers Feldsuche liefert zeitweise gar nichts.</summary>
     private async Task<JsonDocument> SearchAsync(string path, string strict, string loose, CancellationToken ct)
     {
         var doc = await GetAsync($"{path}?limit=25&q=" + Uri.EscapeDataString(strict.Trim()), ct).ConfigureAwait(false);
@@ -79,7 +72,7 @@ public sealed class Deezer(HttpClient http)
             }).ToList()
             : [];
 
-    /// <summary>Alben; die Bewertung (0 bis 100) ist die Ähnlichkeit zu Album und Interpret der Suche.</summary>
+    /// <summary>Score = Ähnlichkeit zu Album und Interpret der Suche.</summary>
     public async Task<List<ReleaseHit>> SearchAlbumsAsync(string artist, string album, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(album)) return [];
@@ -98,7 +91,7 @@ public sealed class Deezer(HttpClient http)
             }).ToList()
             : [];
 
-    /// <summary>Album mit allen Titeln (Nummer und CD aus /album/{id}/tracks).</summary>
+    /// <summary>Nummer und CD aus /album/{id}/tracks.</summary>
     public async Task<Release> GetAlbumAsync(string id, CancellationToken ct = default)
     {
         var raw = id.StartsWith(Prefix, StringComparison.Ordinal) ? id[Prefix.Length..] : id;

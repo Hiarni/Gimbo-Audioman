@@ -2,7 +2,7 @@ using GimboAudioman.Core.Audio;
 
 namespace GimboAudioman.Core.Online;
 
-/// <summary>Ein Album aus der Suche; Kennung mit Vorsilbe der Quelle („it:“, „dz:“). Bewertung 0 bis 100: wie gut es zur Suche passt.</summary>
+/// <summary>Kennung mit Vorsilbe der Quelle („it:“, „dz:“); Score 0 bis 100 = wie gut es zur Suche passt.</summary>
 public sealed record ReleaseHit(string Id, string Title, string Artist, string Date, string Country, int Tracks, string Format, int Score)
 {
     public string Year => Date.Length >= 4 ? Date[..4] : Date;
@@ -20,13 +20,9 @@ public sealed record Release(string Id, string Title, string Artist, string Date
     public string Source => Lookup.SourceOf(Id);
 }
 
-/// <summary>Ordnet die gewählten Dateien den Titeln eines Albums zu.</summary>
 public static partial class AlbumMatch
 {
-    /// <summary>
-    /// Erst nach CD und Nummer aus den Tags; ohne Nummern nach Reihenfolge der Dateinamen, wenn die Anzahl passt;
-    /// sonst nach ähnlichstem Titel. Nicht zuordenbare Dateien fehlen im Ergebnis.
-    /// </summary>
+    /// <summary>Nach CD und Nummer, ohne Nummern nach Dateireihenfolge (wenn die Anzahl passt), sonst nach ähnlichstem Titel; Rest fehlt.</summary>
     public static Dictionary<TrackInfo, ReleaseTrack> Match(IReadOnlyList<TrackInfo> files, Release release)
     {
         var result = new Dictionary<TrackInfo, ReleaseTrack>();
@@ -92,7 +88,6 @@ public static partial class AlbumMatch
         return 2.0 * common / (pa.Count + Pairs(b).Count);
     }
 
-    /// <summary>Tags, die eine Datei aus dem Album bekommt.</summary>
     public static TagEdit Edit(Release r, ReleaseTrack t) => new()
     {
         Title = t.Title,

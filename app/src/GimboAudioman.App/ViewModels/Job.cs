@@ -7,10 +7,7 @@ using Wpf.Ui.Controls;
 
 namespace GimboAudioman.App.ViewModels;
 
-/// <summary>
-/// Ein laufender Vorgang (Umwandeln, Cover, Taggen, Speichern, Umbenennen, Updates) für die gemeinsame Fortschrittskarte:
-/// Prozent, Stand, vergangene Zeit, Restzeit, Ende, Tempo bzw. Treffer und was gerade dran ist; die Zeiten laufen jede Sekunde mit.
-/// </summary>
+/// <summary>Ein laufender Vorgang für die gemeinsame Fortschrittskarte; die Zeiten laufen jede Sekunde mit.</summary>
 public sealed partial class Job : ObservableObject
 {
     private readonly ObservableCollection<Job> _owner;

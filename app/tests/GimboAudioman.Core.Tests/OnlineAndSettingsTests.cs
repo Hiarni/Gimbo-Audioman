@@ -159,7 +159,7 @@ public sealed class OnlineAndSettingsTests : IDisposable
     [Fact]
     public void Update_accepts_a_signature_from_the_real_gimbo_key()
     {
-        // echte Signatur über ein Paket, das es nie gab (gimbo-sign.exe): prüft, dass der eingebaute Schlüssel stimmt
+        // echte Signatur über ein Paket, das es nie gab: prüft, dass der eingebaute Schlüssel stimmt
         var r = AppUpdate.Parse(Release("<!-- gimbo-signature\n" + Zip + " fvt8gfiGZahfF56wC/kIWCMnDq9DCPWoYoX9cqMfyYbUwrpOYpqpfpWQx9U4xGmeUft6+VU0XbuAa/rdGgsArQ==\n-->"));
         Assert.True(r is { SignatureMissing: false, Sha256.Length: 64 });
     }

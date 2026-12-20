@@ -14,8 +14,7 @@ public static class L
     private static readonly CultureInfo DeCulture = CultureInfo.GetCultureInfo("de-AT");
     private static readonly CultureInfo EnCulture = CultureInfo.GetCultureInfo("en-GB");
 
-    // Sprache des Systems beim Start merken: das Programm stellt die Thread-Kultur danach selbst um,
-    // eine spätere Abfrage würde sonst die eigene Einstellung statt der Windows-Sprache liefern.
+    // beim Start merken: danach stellt das Programm die Thread-Kultur selbst um
     private static readonly bool SystemGerman = DetectSystem();
 
     public static bool German { get; private set; } = SystemGerman;

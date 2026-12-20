@@ -1,11 +1,6 @@
-; Gimbo Audioman - Setup (Inno Setup 6), abgeleitet vom Setup des Gimbo Converters
-; Gebaut im GitHub-Workflow nach "dotnet publish":
-;   iscc /DAppVersion=0.1.0 /DSourceDir=..\publish installer\GimboAudioman.iss
-; Ergebnis: setup-out\Gimbo-Audioman-Setup.exe (der Workflow benennt sie mit Version um).
-; Die AppId ist fest (für Updates und den Eintrag unter „Apps“).
-;
-; Installiert für den angemeldeten Benutzer nach "%LOCALAPPDATA%\Programs\Gimbo Audioman", ohne Administratorrechte:
-; Gimbo tauscht beim Update aus dem Programm seine EXE selbst aus, das ginge unter "Programme" nicht.
+; Gimbo Audioman - Setup (Inno Setup 6), gebaut im Workflow: iscc /DAppVersion=<Version> /DSourceDir=..\publish
+; Die AppId bleibt fest (Updates, Eintrag unter „Apps“).
+; Installiert je Benutzer ohne Adminrechte: das Update aus dem Programm tauscht die EXE selbst, unter "Programme" ginge das nicht.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -84,11 +79,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Registry]
-; legt nichts an (ValueType none), entfernt aber beim Deinstallieren den Autostart-Eintrag „Mit Windows starten“
+; legt nichts an, entfernt beim Deinstallieren aber den Autostart-Eintrag
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Gimbo Audioman"; Flags: uninsdeletevalue
 
 [UninstallDelete]
-; Reste eines Updates aus dem Programm heraus (AppUpdate.cs: .exe.old/.exe.new, Download im Programmordner)
+; Reste eines Updates aus dem Programm
 Type: files; Name: "{app}\{#AppExe}.old"
 Type: files; Name: "{app}\{#AppExe}.new"
 Type: files; Name: "{app}\.gimbo-update-*"

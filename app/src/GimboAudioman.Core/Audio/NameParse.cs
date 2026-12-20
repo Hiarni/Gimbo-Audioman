@@ -4,10 +4,7 @@ using GimboAudioman.Core.Rename;
 
 namespace GimboAudioman.Core.Audio;
 
-/// <summary>
-/// Tags aus dem Dateinamen: das Umbenennungsmuster rückwärts. Platzhalter wie im <see cref="Renamer"/> (deutsch oder englisch),
-/// „/“ greift auf die Ordner darüber, ein Teil in [eckigen Klammern] darf fehlen.
-/// </summary>
+/// <summary>Umbenennungsmuster rückwärts: Platzhalter wie im <see cref="Renamer"/>, „/“ greift auf Ordner darüber, [Teil] darf fehlen.</summary>
 public static class NameParse
 {
     public const string DefaultPattern = "{Track} - {Artist} - {Title}";

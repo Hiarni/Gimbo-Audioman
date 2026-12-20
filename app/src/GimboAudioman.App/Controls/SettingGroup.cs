@@ -6,11 +6,8 @@ using System.Windows.Threading;
 namespace GimboAudioman.App.Controls;
 
 /// <summary>
-/// Ein Kasten, in dem mehrere Einstellungen als Zeilen mit Trennlinie untereinander stehen (wie in den Windows-Einstellungen).
-/// Jede SettingCard darin, auch in einer verschachtelten Liste, erbt <see cref="GroupedProperty"/> und zeichnet sich als Zeile.
-/// Die Gruppe beobachtet, welche Zeilen gerade sichtbar sind: Die erste sichtbare bekommt keine Trennlinie
-/// (<see cref="IsFirstRowProperty"/>), und ohne sichtbare Zeile verschwindet der Rahmen (<see cref="HasRows"/>).
-/// So bleiben Kästen mit ein- und ausgeblendeten Zeilen (etwa je nach Zeitplan) ohne doppelte Linie und ohne leeren Rahmen.
+/// Kasten mit SettingCards als Zeilen; beobachtet die Sichtbarkeit, damit bei ausgeblendeten Zeilen
+/// keine doppelte Trennlinie und kein leerer Rahmen entsteht.
 /// </summary>
 public sealed class SettingGroup : ItemsControl
 {

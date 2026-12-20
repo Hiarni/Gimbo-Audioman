@@ -12,17 +12,16 @@ public enum FfmpegMode
     Auto,
     /// <summary>Immer die eingebaute (oder ihr heruntergeladenes Update).</summary>
     Bundled,
-    /// <summary>Ein selbst gewählter Ordner.</summary>
     Custom,
 }
 
-/// <summary>Ein gefundenes ffmpeg: Ordner, Versionstext („8.0.1-full_build-…“), eingebaut oder vom PC, alle Audio-Encoder da.</summary>
+/// <summary>Version z. B. „8.0.1-full_build-…“; Complete = alle Audio-Encoder da.</summary>
 public sealed record FfmpegCandidate(string Folder, string Version, bool Bundled, bool Complete)
 {
     public Version? Parsed => FfmpegSetup.ParseVersion(Version);
 }
 
-/// <summary>Ein ffmpeg-Paket vom GitHub-Spiegel von gyan.dev (voller Build mit DLLs), Prüfsumme aus der GitHub-API.</summary>
+/// <summary>Paket vom GitHub-Spiegel von gyan.dev (voller Build mit DLLs), Prüfsumme aus der GitHub-API.</summary>
 public sealed record FfmpegRelease(string Version, Uri ZipUrl, string Sha256)
 {
     /// <summary>Version mit Variante, z. B. „8.0.1-full_build-shared“: Ordnername und Inhalt von version.txt.</summary>
@@ -30,9 +29,7 @@ public sealed record FfmpegRelease(string Version, Uri ZipUrl, string Sha256)
     public Version? Parsed => FfmpegSetup.ParseVersion(Version);
 }
 
-/// <summary>
-/// Welches ffmpeg benutzt wird und wie das eingebaute aktualisiert wird (übernommen aus Gimbo Converter, auf Audio zugeschnitten).
-/// </summary>
+/// <summary>Welches ffmpeg benutzt wird und wie das eingebaute aktualisiert wird.</summary>
 public static partial class FfmpegSetup
 {
     public const string MirrorRepo = "GyanD/codexffmpeg";
@@ -107,10 +104,7 @@ public static partial class FfmpegSetup
         }
     }
 
-    /// <summary>
-    /// Welcher Ordner gilt: eigener Ordner (wenn er läuft), sonst eingebaut, bei Automatisch die neueste vollständige Fassung
-    /// (bei gleicher Version die eingebaute). Fehlt alles Passende, irgendeine, die startet.
-    /// </summary>
+    /// <summary>Gewählter Modus, wenn vorhanden; sonst neueste vollständige (bei Gleichstand eingebaut), zuletzt irgendeine, die startet.</summary>
     public static FfmpegCandidate? Pick(IReadOnlyList<FfmpegCandidate> all, FfmpegMode mode, string? customFolder)
     {
         if (mode == FfmpegMode.Custom && all.FirstOrDefault(c => Same(c.Folder, customFolder)) is { } custom) return custom;
@@ -125,8 +119,6 @@ public static partial class FfmpegSetup
         try { return string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
     }
-
-    // ---------------- Eingebautes ffmpeg aktualisieren ----------------
 
     public static HttpClient CreateClient(string version)
     {
@@ -180,10 +172,7 @@ public static partial class FfmpegSetup
     public static bool IsNewer(FfmpegRelease release, string? current) =>
         release.Parsed is { } r && (ParseVersion(current) is not { } c || r > c);
 
-    /// <summary>
-    /// Lädt das Paket, prüft die Prüfsumme, entpackt ffmpeg, ffprobe und die DLLs nach &lt;root&gt;/&lt;Build&gt; und prüft, dass es startet
-    /// und alle Audio-Encoder hat. Erst dann ist der Ordner da; vorher bleibt alles, wie es war.
-    /// </summary>
+    /// <summary>Prüfsumme, Entpacken nach &lt;root&gt;/&lt;Build&gt;, Startprobe mit allen Audio-Encodern; erst dann gilt der Ordner, sonst bleibt alles.</summary>
     public static async Task<string> InstallAsync(HttpClient http, FfmpegRelease release, string root, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         Directory.CreateDirectory(root);

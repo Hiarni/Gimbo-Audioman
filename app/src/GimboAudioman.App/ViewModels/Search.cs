@@ -11,7 +11,6 @@ using GimboAudioman.Core.Util;
 
 namespace GimboAudioman.App.ViewModels;
 
-/// <summary>Ein Treffer der Online-Suche mit kleinem Cover.</summary>
 public sealed record HitRow(ReleaseHit Hit, ImageSource? Thumb)
 {
     public string Title => Hit.Title;
@@ -62,10 +61,7 @@ public sealed partial class AssignRow(TrackRow row) : ObservableObject
     public string Tone => Check.Tone;
 }
 
-/// <summary>
-/// Suchfenster: bei iTunes und Deezer suchen, links die Treffer mit Cover, rechts das Album mit Titelliste.
-/// Jede markierte Datei bekommt einen Titel des Albums (vorgeschlagen, änderbar); geschrieben wird erst nach dem Prüffenster.
-/// </summary>
+/// <summary>Suchfenster: jede markierte Datei bekommt einen Titel des Albums (vorgeschlagen, änderbar); geschrieben wird erst nach dem Prüffenster.</summary>
 public sealed partial class SearchViewModel : ObservableObject
 {
     private readonly HttpClient _http;

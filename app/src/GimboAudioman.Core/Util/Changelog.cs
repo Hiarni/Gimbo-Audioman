@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace GimboAudioman.Core.Util;
 
-/// <summary>Changelog im Programm (wie Gimbo Wall): jede Version bleibt offline lesbar, auf GitHub steht nur das neueste Release.</summary>
+/// <summary>Jede Version bleibt offline lesbar; auf GitHub steht nur das neueste Release.</summary>
 public static partial class Changelog
 {
     public sealed record Entry(string Version, string[] Points, string[] Fixes)
@@ -41,7 +41,7 @@ public static partial class Changelog
         }
     }
 
-    /// <summary>Die Hauptpunkte eines Updates aus seinen Release-Notizen („* “ im Abschnitt Deutsch bzw. English).</summary>
+    /// <summary>„* “-Punkte im Abschnitt Deutsch bzw. English der Release-Notizen.</summary>
     public static string[] ReleasePoints(string? body, bool german)
     {
         if (string.IsNullOrWhiteSpace(body)) return [];

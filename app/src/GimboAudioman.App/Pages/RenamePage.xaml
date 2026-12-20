@@ -41,7 +41,6 @@
 
         <Border Grid.Row="3" Margin="0,0,0,12" Padding="16" Style="{StaticResource Card}">
             <StackPanel>
-                <!-- Vorlage: mitgelieferte und eigene; eigene lassen sich speichern, umbenennen und löschen -->
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="72" />
@@ -91,7 +90,6 @@
                     <ui:Button Content="Genre" />
                     <ui:Button Content="/" />
                 </WrapPanel>
-                <!-- Ziel: im Quellordner, oder in einen frei wählbaren Ordner verschieben bzw. kopieren -->
                 <Grid Margin="0,4,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="72" />
@@ -111,7 +109,6 @@
 
         <Border Grid.Row="4" Padding="4" Style="{StaticResource Card}">
             <DockPanel>
-                <!-- Markieren: alle/keine, Zahl, und automatisch taggen nur für die markierten Dateien -->
                 <DockPanel Margin="12,8,8,6" DockPanel.Dock="Top" LastChildFill="False">
                     <CheckBox Margin="0,0,10,0" AutomationProperties.Name="{l:T 'Alle markieren', 'Mark all'}" IsChecked="{Binding RenameSource.AllChecked}" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle markieren oder keine', 'Mark all or none'}" />
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding RenameSource.CheckedText}" />

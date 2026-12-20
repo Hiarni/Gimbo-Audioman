@@ -19,7 +19,6 @@ public enum Codec
     Wma,
 }
 
-/// <summary>Was über eine Musikdatei bekannt ist: Tags, Format und Qualität.</summary>
 public sealed record TrackInfo(string Path)
 {
     public string Title { get; init; } = "";
@@ -41,7 +40,7 @@ public sealed record TrackInfo(string Path)
     public int BitsPerSample { get; init; }
     public Codec Codec { get; init; }
     public int Covers { get; init; }
-    /// <summary>Dateigröße in Byte (0, wenn unbekannt).</summary>
+    /// <summary>Byte, 0 = unbekannt.</summary>
     public long Size { get; init; }
 
     public bool Lossless => Codecs.IsLossless(Codec);
@@ -85,7 +84,7 @@ public static class Codecs
         _ => c.ToString().ToUpperInvariant(),
     };
 
-    /// <summary>Codec aus Endung und der Beschreibung von TagLib (unterscheidet ALAC/AAC in .m4a und Opus/Vorbis/FLAC in .ogg).</summary>
+    /// <summary>Die TagLib-Beschreibung unterscheidet ALAC/AAC in .m4a und Opus/Vorbis/FLAC in .ogg.</summary>
     public static Codec Detect(string path, string? description)
     {
         var d = description ?? "";
@@ -108,10 +107,9 @@ public static class Codecs
     }
 }
 
-/// <summary>Lesen und Schreiben von Tags und Covern mit TagLib# (nur der Tag-Bereich wird neu geschrieben, nicht der Ton).</summary>
 public static class TagIo
 {
-    // ID3v2.3 statt 2.4: 2.4 lesen viele Autoradios, ältere Player und der Windows-Explorer nicht.
+    // ID3v2.3 statt 2.4: 2.4 lesen viele Autoradios, ältere Player und der Windows-Explorer nicht
     static TagIo()
     {
         TagLib.Id3v2.Tag.DefaultVersion = 3;
@@ -147,7 +145,7 @@ public static class TagIo
         };
     }
 
-    /// <summary>Liest eine Datei; ist sie beschädigt oder kein Audio, nur Pfad und Codec nach Endung.</summary>
+    /// <summary>Beschädigt oder kein Audio: nur Pfad und Codec nach Endung.</summary>
     public static TrackInfo TryRead(string path, out string? error)
     {
         error = null;
@@ -185,7 +183,7 @@ public static class TagIo
         });
     }
 
-    /// <summary>Ersetzt alle Bilder durch genau ein Titelbild (Vorderseite, JPEG): so erkennt es jedes Gerät.</summary>
+    /// <summary>Genau ein Titelbild (Vorderseite, JPEG): so erkennt es jedes Gerät.</summary>
     public static void SetCover(string path, byte[] image) => Modify(path, f => f.Tag.Pictures = [Front(image)]);
 
     private static Picture Front(byte[] jpeg) =>
@@ -193,7 +191,7 @@ public static class TagIo
 
     public static void RemoveCovers(string path) => Modify(path, f => f.Tag.Pictures = []);
 
-    /// <summary>Liedtext aus dem Tag ("" wenn keiner da ist oder die Datei sich nicht lesen lässt).</summary>
+    /// <summary>"", wenn keiner da ist oder die Datei sich nicht lesen lässt.</summary>
     public static string ReadLyrics(string path)
     {
         try
@@ -201,17 +199,17 @@ public static class TagIo
             using var f = File.Create(path);
             return f.Tag.Lyrics ?? "";
         }
-        // wie TryRead: TagLib wirft bei kaputten Dateien alles Mögliche
+        // TagLib wirft bei kaputten Dateien alles Mögliche
         catch (Exception)
         {
             return "";
         }
     }
 
-    /// <summary>Schreibt den Liedtext; leer = entfernen.</summary>
+    /// <summary>Leer = entfernen.</summary>
     public static void WriteLyrics(string path, string text) => Modify(path, f => f.Tag.Lyrics = Null(text));
 
-    /// <summary>Titelbild (oder das erste Bild) oder null.</summary>
+    /// <summary>Titelbild, sonst das erste Bild, sonst null.</summary>
     public static byte[]? ReadCover(string path)
     {
         try
@@ -227,10 +225,7 @@ public static class TagIo
         }
     }
 
-    /// <summary>
-    /// Alle Tags von einer Datei auf eine andere (nach dem Umwandeln). Vom Cover nur das Titelbild, geräte-sicher
-    /// aufbereitet (<see cref="CoverImage"/>), weil umgewandelte Dateien meist für ein bestimmtes Gerät sind.
-    /// </summary>
+    /// <summary>Nur das Titelbild, geräte-sicher aufbereitet: umgewandelte Dateien sind meist für ein bestimmtes Gerät.</summary>
     public static void CopyAll(string from, string to, int coverSize = CoverImage.SafeSize)
     {
         using var src = File.Create(from);
@@ -241,7 +236,7 @@ public static class TagIo
         var pics = s.Pictures ?? [];
         var front = pics.FirstOrDefault(p => p.Type == PictureType.FrontCover) ?? pics.FirstOrDefault();
         d.Pictures = front?.Data?.Data is { Length: > 0 } img ? [Front(SafeCover(img, coverSize))] : [];
-        // CopyTo lässt die MusicBrainz-Kennungen anderer Programme aus: mitnehmen, damit beim Umwandeln nichts verloren geht.
+        // CopyTo lässt die MusicBrainz-Kennungen aus
         if (Has(s.MusicBrainzReleaseId)) d.MusicBrainzReleaseId = s.MusicBrainzReleaseId;
         if (Has(s.MusicBrainzReleaseGroupId)) d.MusicBrainzReleaseGroupId = s.MusicBrainzReleaseGroupId;
         if (Has(s.MusicBrainzTrackId)) d.MusicBrainzTrackId = s.MusicBrainzTrackId;
@@ -250,10 +245,7 @@ public static class TagIo
         dst.Save();
     }
 
-    /// <summary>
-    /// Ändert die Tags über eine versteckte Kopie im selben Ordner und tauscht sie dann gegen das Original: ist der Stick voll
-    /// oder wird er mitten im Schreiben abgezogen, bleibt das Original heil (TagLib schreibt sonst direkt in die Datei).
-    /// </summary>
+    /// <summary>Über eine versteckte Kopie und Tausch: ist der Stick voll oder wird abgezogen, bleibt das Original heil (TagLib schreibt sonst direkt).</summary>
     internal static void Modify(string path, Action<File> change)
     {
         var tmp = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!,
@@ -281,7 +273,7 @@ public static class TagIo
         }
     }
 
-    // WAV und AIFF haben oft gar keinen Tag-Bereich: einen ID3v2-Tag anlegen, sonst ginge das Schreiben ins Leere.
+    // WAV und AIFF haben oft keinen Tag-Bereich: ID3v2 anlegen, sonst ginge das Schreiben ins Leere
     private static File Open(string path, string? mime = null)
     {
         var f = File.Create(path, mime, ReadStyle.Average);
@@ -291,7 +283,7 @@ public static class TagIo
 
     private static bool Has(string? s) => !string.IsNullOrWhiteSpace(s);
 
-    // Ein Bild, das sich nicht lesen lässt, unverändert mitnehmen statt es zu verlieren.
+    // unlesbares Bild unverändert mitnehmen statt es zu verlieren
     private static byte[] SafeCover(byte[] img, int size)
     {
         try { return CoverImage.Prepare(img, size); }
@@ -300,7 +292,7 @@ public static class TagIo
 
     private static string? Null(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    // Mehrere Interpreten/Genres stehen in der Oberfläche durch „; “ getrennt (wie TagLib sie zusammenfügt).
+    // „; “ wie TagLib.Joined*
     private static string[] Split(string s) =>
         s.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }

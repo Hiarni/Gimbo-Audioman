@@ -50,7 +50,6 @@
                     <RadioButton Content="WAV" GroupName="T" IsChecked="{Binding Target, Converter={StaticResource Eq}, ConverterParameter=Wav}" Style="{StaticResource Segment}" />
                 </WrapPanel>
                 <TextBlock Margin="0,4,0,0" Text="{Binding TargetHint}" TextWrapping="Wrap" />
-                <!-- Ziel frei wählbar: Unterordner, daneben, eigener Ordner oder Quelle ersetzen -->
                 <Grid Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -71,7 +70,6 @@
 
         <Border Grid.Row="4" Padding="4" Style="{StaticResource Card}">
             <DockPanel>
-                <!-- Markieren: alle/keine, Zahl, und automatisch taggen nur für die markierten Dateien -->
                 <DockPanel Margin="12,8,8,6" DockPanel.Dock="Top" LastChildFill="False">
                     <CheckBox Margin="0,0,10,0" AutomationProperties.Name="{l:T 'Alle markieren', 'Mark all'}" IsChecked="{Binding ConvertSource.AllChecked}" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle markieren oder keine', 'Mark all or none'}" />
                     <TextBlock VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding ConvertSource.CheckedText}" />

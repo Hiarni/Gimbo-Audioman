@@ -100,11 +100,7 @@ public static class Converter
         return (Path.GetFullPath(dir).TrimEnd('\\', '/') + Path.DirectorySeparatorChar).StartsWith(r, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// Was mit einer Datei geschieht. Verlustbehaftet → verlustbehaftet verliert jedes Mal Qualität, verlustbehaftet → verlustfrei
-    /// macht die Datei nur größer: beides übersprungen, außer „Auch verlustbehaftete Quellen umwandeln“ ist an (etwa für ein Gerät,
-    /// das nur ein Format abspielt).
-    /// </summary>
+    /// <summary>Verlustbehaftet → verlustbehaftet kostet Qualität, → verlustfrei nur Platz: beides übersprungen, außer ConvertLossy ist an.</summary>
     public static ConvertPlan Plan(TrackInfo src, ConvertTarget target, AppSettings s, string? root, Func<string, bool>? exists = null)
     {
         exists ??= File.Exists;
@@ -169,7 +165,7 @@ public static class Converter
     /// <summary>Wandelt um: erst in eine Zwischendatei neben dem Ziel, Tags und Cover dazu, dann umbenennen. Die Quelle bleibt.</summary>
     public static async Task<ConvertResult> RunAsync(ConvertPlan plan, ConvertTarget target, AppSettings s, CancellationToken ct = default)
     {
-        // Quelle inzwischen verschoben oder gelöscht: als Fehler dieser Datei melden, nicht den ganzen Lauf abbrechen.
+        // Quelle inzwischen weg: als Fehler dieser Datei melden, nicht den Lauf abbrechen
         if (!File.Exists(plan.Source.Path)) return new(false, 0, 0, L.T("Quelle nicht mehr da.", "Source no longer there."));
         var before = new FileInfo(plan.Source.Path).Length;
         if (Ffmpeg.Find() is not { } exe) return new(false, before, 0, L.T("ffmpeg fehlt.", "ffmpeg is missing."));
@@ -186,10 +182,10 @@ public static class Converter
             {
                 TagIo.CopyAll(plan.Source.Path, temp, s.CoverSize);
             }
-            // wie TagIo.TryRead: TagLib wirft bei kaputten Tags alles Mögliche, eine Datei darf nie den ganzen Lauf abbrechen
+            // TagLib wirft bei kaputten Tags alles Mögliche; eine Datei darf nie den ganzen Lauf abbrechen
             catch (Exception ex)
             {
-                // Ton ist fertig, nur die Tags fehlen: trotzdem behalten, aber melden.
+                // Ton ist fertig, nur die Tags fehlen: behalten, aber melden
                 File.Move(temp, plan.Target);
                 return new(true, before, new FileInfo(plan.Target).Length, L.T("Tags nicht übernommen: ", "Tags not copied: ") + ex.Message);
             }
@@ -217,7 +213,7 @@ public static class Converter
         if (plan.Action == ConvertAction.Remux || src.Duration <= TimeSpan.Zero) return src.Size;
         var sec = src.Duration.TotalSeconds;
         double Kbps(int k) => k * 1000 / 8.0 * sec;
-        // wie Args: über 16 Bit wird 24-Bit-PCM geschrieben
+        // über 16 Bit schreibt Args 24-Bit-PCM
         var wav = (src.SampleRate > 0 ? src.SampleRate : 44100) * 2.0 * (src.BitsPerSample > 16 ? 3 : 2) * sec;
         return (long)(Path.GetExtension(plan.Target).ToLowerInvariant() switch
         {

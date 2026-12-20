@@ -26,8 +26,6 @@ public sealed partial class MainViewModel
         ConvertSource.Moved(map);
     }
 
-    // ---------- Umbenennen ----------
-
     public ObservableCollection<RenameRow> RenameRows { get; } = [];
 
     /// <summary>Liste der Umbenennungen, wahlweise ohne unveränderte Dateien.</summary>
@@ -67,8 +65,6 @@ public sealed partial class MainViewModel
         NotifyTemplate();
         RefreshRename();
     }
-
-    // ---------- Vorlagen ----------
 
     /// <summary>Mitgelieferte, dann eigene Vorlagen.</summary>
     public ObservableCollection<RenameTemplate> Templates { get; } = [];
@@ -174,8 +170,6 @@ public sealed partial class MainViewModel
                || await Ask.YesAsync(L.T($"Vorlage „{name}“ ersetzen?", $"Replace template “{name}”?"),
                    L.T($"Es gibt schon eine eigene Vorlage mit diesem Namen:\n{other.Pattern}", $"There is already an own template with this name:\n{other.Pattern}"), L.T("Ersetzen", "Replace"));
     }
-
-    // ---------- Ziel beim Umbenennen ----------
 
     public static List<Choice> RenameModeChoices { get; } =
         [new(L.T("Im Quellordner umbenennen", "Rename in the source folder"), (int)RenameMode.InPlace),
@@ -375,8 +369,6 @@ public sealed partial class MainViewModel
                 : L.T($"{n} zurück, nicht alles: ", $"{n} back, not all: ") + string.Join("; ", errors.Take(3)),
             errors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
     }
-
-    // ---------- Konvertieren ----------
 
     public ObservableCollection<ConvertRow> ConvertRows { get; } = [];
 

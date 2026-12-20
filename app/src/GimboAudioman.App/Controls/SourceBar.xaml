@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-    <!-- Eigene Auswahl von Ordnern und Dateien (DataContext: FileSource), wie die Quellenkarte im Gimbo Converter -->
+    <!-- DataContext: FileSource -->
     <Border Padding="16,12" Style="{StaticResource Card}">
         <DockPanel>
             <WrapPanel Margin="12,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Right" IsEnabled="{Binding Busy, Converter={StaticResource Not}}">

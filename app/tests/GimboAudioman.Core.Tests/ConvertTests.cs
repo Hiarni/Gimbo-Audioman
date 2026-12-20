@@ -83,7 +83,7 @@ public sealed class ConvertTests : IDisposable
         Assert.Contains("320k", fixedRate);
     }
 
-    /// <summary>Erzeugt eine kurze FLAC-Datei mit Tags und Cover, wandelt sie in Opus, AAC und MP3 und prüft, dass alles mitkommt.</summary>
+    /// <summary>FLAC mit Tags und Cover nach Opus, AAC und MP3: alles muss mitkommen.</summary>
     [SkippableTheory]
     [InlineData(ConvertTarget.Opus)]
     [InlineData(ConvertTarget.Aac)]

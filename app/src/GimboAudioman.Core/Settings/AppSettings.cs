@@ -34,7 +34,7 @@ public sealed class WindowPlace
 
 public sealed class AppSettings
 {
-    /// <summary>Kennung in der Datei: so erkennt „Wiederherstellen“ eine Sicherung von Gimbo Audioman.</summary>
+    /// <summary>So erkennt „Wiederherstellen“ eine Sicherung dieser App.</summary>
     public string App { get; set; } = "Gimbo Audioman";
 
     public UiLanguage Language { get; set; } = UiLanguage.Auto;
@@ -49,72 +49,68 @@ public sealed class AppSettings
     public bool MinimizeToTray { get; set; }
     public bool CloseToTray { get; set; }
 
-    /// <summary>Nach dem Laden eines Ordners Tags und Cover von selbst suchen und eindeutige Treffer übernehmen.</summary>
+    /// <summary>Nach dem Laden eindeutige Treffer für Tags und Cover von selbst übernehmen.</summary>
     public bool AutoTagOnLoad { get; set; }
-    /// <summary>Beim automatischen Taggen auch das Cover einbetten (und fehlende Cover zu bekannten Alben holen).</summary>
+    /// <summary>Beim automatischen Taggen auch Cover einbetten und fehlende zu bekannten Alben holen.</summary>
     public bool AutoCover { get; set; } = true;
 
     public ConvertTarget Target { get; set; } = ConvertTarget.Opus;
     public int OpusKbps { get; set; } = 160;
     public int AacKbps { get; set; } = 256;
-    /// <summary>MP3 mit fester Bitrate (kbit/s); 0 = variabel nach <see cref="Mp3Vbr"/>.</summary>
+    /// <summary>kbit/s; 0 = variabel nach <see cref="Mp3Vbr"/>.</summary>
     public int Mp3Kbps { get; set; }
     /// <summary>LAME-Stufe 0 (beste) bis 9.</summary>
     public int Mp3Vbr { get; set; }
     public OutputMode OutputMode { get; set; } = OutputMode.SubFolder;
     public string OutputFolder { get; set; } = "";
-    /// <summary>Auch verlustbehaftete Quellen umwandeln (MP3 → Opus, AAC → WAV …), etwa für Geräte, die nur ein Format abspielen.</summary>
+    /// <summary>Auch verlustbehaftete Quellen umwandeln, etwa für Geräte, die nur ein Format abspielen.</summary>
     public bool ConvertLossy { get; set; }
     public int Parallel { get; set; } = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
 
     public string RenamePattern { get; set; } = Renamer.DefaultPattern;
-    /// <summary>Eigene Vorlagen (die mitgelieferten stehen in Renamer.BuiltInTemplates).</summary>
+    /// <summary>Nur eigene; die mitgelieferten stehen in Renamer.BuiltInTemplates.</summary>
     public List<RenameTemplate> RenameTemplates { get; set; } = [];
     public RenameMode RenameMode { get; set; } = RenameMode.InPlace;
     public string RenameTargetFolder { get; set; } = "";
-    /// <summary>Aus: nur Dateinamen ändern, jede Datei bleibt in ihrem Ordner. An: Ordner nach dem Muster anlegen.</summary>
+    /// <summary>Aus: nur Dateinamen ändern, jede Datei bleibt in ihrem Ordner.</summary>
     public bool RenameFolders { get; set; }
 
-    /// <summary>Höchstgröße eingebetteter Cover in Pixeln (<see cref="Audio.CoverImage.Sizes"/>). Neuer Name, damit die alte Vorgabe 1200 nicht übernommen wird.</summary>
+    /// <summary>Pixel (<see cref="Audio.CoverImage.Sizes"/>); eigener JSON-Name, damit die alte Vorgabe 1200 nicht übernommen wird.</summary>
     [System.Text.Json.Serialization.JsonPropertyName("CoverPixels")]
     public int CoverSize { get; set; } = Audio.CoverImage.SafeSize;
 
     public string LastFolder { get; set; } = "";
-    /// <summary>Beim Start wieder laden, was zuletzt in Bibliothek, Umbenennen und Konvertieren gewählt war; aus, bis man es einschaltet.
-    /// Neuer Name, weil 0.1.1 unter „RestoreLast“ schon „an“ gespeichert hat.</summary>
+    /// <summary>Nicht „RestoreLast“: dort steht in alten Dateien schon „an“, die Vorgabe ist aber aus.</summary>
     public bool ReopenLast { get; set; }
     public List<string> LibraryPaths { get; set; } = [];
     public List<string> RenamePaths { get; set; } = [];
     public List<string> ConvertPaths { get; set; } = [];
     public bool SidebarOpen { get; set; }
-    /// <summary>Breite des Tag-Bereichs in der Bibliothek (mit der Trennlinie verstellbar).</summary>
     public double TagPaneWidth { get; set; } = 440;
 
-    /// <summary>Zuletzt geöffnete Ordner (neueste zuerst, höchstens 6) für die leere Bibliothek.</summary>
+    /// <summary>Neueste zuerst, höchstens 6; für die leere Bibliothek.</summary>
     public List<string> RecentFolders { get; set; } = [];
 
-    /// <summary>Zusätzliche Spalten der Bibliothek.</summary>
     public bool ShowCoverColumn { get; set; } = true;
     public bool ShowYearColumn { get; set; }
     public bool ShowGenreColumn { get; set; }
 
-    /// <summary>Liedtexte zeitgenau (LRC mit Zeitmarken) statt als reinen Text einbetten; nur für Player mit Karaoke-Anzeige.</summary>
+    /// <summary>LRC mit Zeitmarken statt reinem Text; nur für Player mit Karaoke-Anzeige.</summary>
     public bool LyricsSynced { get; set; }
 
-    /// <summary>Zuletzt benutztes Muster für „Tags aus Dateinamen“.</summary>
+    /// <summary>Für „Tags aus Dateinamen“.</summary>
     public string NamePattern { get; set; } = "";
 
-    /// <summary>Beim Umwandeln die Lautstärke angleichen (EBU R128, -16 LUFS): alle Titel gleich laut, etwa fürs Auto.</summary>
+    /// <summary>EBU R128 auf -16 LUFS: alle Titel gleich laut, etwa fürs Auto.</summary>
     public bool NormalizeOnConvert { get; set; }
 
-    /// <summary>Welches ffmpeg: automatisch (neueste vollständige), immer das eingebaute oder ein eigener Ordner.</summary>
     public Media.FfmpegMode FfmpegMode { get; set; }
     public string FfmpegDir { get; set; } = "";
-    /// <summary>Heruntergeladenes Update des eingebauten ffmpeg (leer = das im Programm enthaltene) und die Fassung davor.</summary>
+    /// <summary>Heruntergeladenes Update des eingebauten ffmpeg; leer = das im Programm enthaltene.</summary>
     public string FfmpegUpdateDir { get; set; } = "";
     public string FfmpegPreviousDir { get; set; } = "";
     public WindowPlace? Window { get; set; }
-    /// <summary>Größe der Fenster „Online suchen“ und „Änderungen prüfen“ (Schlüssel: Fenstername).</summary>
+    /// <summary>Schlüssel: Fenstername.</summary>
     public Dictionary<string, WindowPlace> Dialogs { get; set; } = [];
 
     public void Normalize()
@@ -143,7 +139,6 @@ public sealed class AppSettings
     }
 }
 
-/// <summary>Einstellungen in %APPDATA%\GimboAudioman\settings.json, mit Sicherung/Wiederherstellung wie im Gimbo Converter 3.2.4.</summary>
 public sealed class SettingsStore
 {
     public static readonly JsonSerializerOptions Json = new()
@@ -160,7 +155,7 @@ public sealed class SettingsStore
     public string FfmpegFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboAudioman", "ffmpeg");
     public string FfmpegUpdateFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GimboAudioman", "ffmpeg-update");
 
-    /// <summary>Sicherung, die beim nächsten Start übernommen wird (das laufende Programm speichert beim Beenden noch einmal).</summary>
+    /// <summary>Erst beim nächsten Start übernommen, weil das laufende Programm beim Beenden noch einmal speichert.</summary>
     public string PendingRestoreFile => Path.Combine(Folder, "settings.wiederherstellen.json");
     public string BeforeRestoreFile => Path.Combine(Folder, "settings.vor-wiederherstellung.json");
 

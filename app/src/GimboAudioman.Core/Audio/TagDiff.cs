@@ -2,13 +2,10 @@ using GimboAudioman.Core.Util;
 
 namespace GimboAudioman.Core.Audio;
 
-/// <summary>Eine sichtbare Änderung an einer Datei: Feld (Schlüssel aus <see cref="TagDiff.Fields"/>), bisher, neu.</summary>
+/// <summary><c>Field</c> ist ein Schlüssel aus <see cref="TagDiff.Fields"/>.</summary>
 public sealed record FieldChange(string Field, string Old, string New);
 
-/// <summary>
-/// Was ein <see cref="TagEdit"/> an einer Datei wirklich ändert (für die Vorschau vor dem Schreiben),
-/// und das Edit auf die Felder beschränken, die der Benutzer angehakt hat.
-/// </summary>
+/// <summary>Was ein <see cref="TagEdit"/> wirklich ändert (Vorschau) und Beschränkung auf die angehakten Felder.</summary>
 public static class TagDiff
 {
     public static readonly string[] Fields = ["Title", "Artist", "AlbumArtist", "Album", "Year", "Track", "Disc", "Genre", "Composer", "Comment", "Lyrics"];

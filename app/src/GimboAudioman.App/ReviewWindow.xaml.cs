@@ -5,10 +5,7 @@ using GimboAudioman.Core.Util;
 
 namespace GimboAudioman.App;
 
-/// <summary>
-/// Vorschau vor dem Schreiben: je Datei jedes Feld bisher → neu (auch Cover), einzeln abwählbar.
-/// Ergebnis: was geschrieben werden soll, oder null bei Abbrechen.
-/// </summary>
+/// <summary>Vorschau vor dem Schreiben: je Datei jedes Feld bisher → neu (auch Cover), einzeln abwählbar.</summary>
 public partial class ReviewWindow : Wpf.Ui.Controls.FluentWindow
 {
     private readonly List<ReviewItem> _items;

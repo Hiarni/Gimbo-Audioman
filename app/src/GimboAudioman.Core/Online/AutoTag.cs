@@ -9,8 +9,7 @@ public static class Match
 {
     public static string Norm(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
 
-    /// <summary>0 bis 1. Steckt der eine Name ganz im anderen („Mike Posner“ in „Mike Posner feat. X“), zählt das fast als gleich (0,95):
-    /// so steht „Greatest Hits“ vor „Greatest Hits II“.</summary>
+    /// <summary>0 bis 1; steckt ein Name ganz im anderen („X“ in „X feat. Y“), 0,95, damit „Greatest Hits“ vor „Greatest Hits II“ steht.</summary>
     public static double Same(string a, string b)
     {
         var (x, y) = (Norm(a), Norm(b));
@@ -21,14 +20,10 @@ public static class Match
     }
 }
 
-/// <summary>
-/// Automatisch taggen: übernimmt nur eindeutige Treffer, sonst bleibt alles für die Suche von Hand.
-/// Ein Album = Dateien im selben Ordner mit demselben Album-Tag; Titel ohne Album-Tag werden einzeln gesucht.
-/// Erst iTunes, dann Deezer (beide kostenlos, ohne Konto).
-/// </summary>
+/// <summary>Nur eindeutige Treffer, Rest bleibt für die Suche von Hand; Album = selber Ordner und Album-Tag, sonst einzeln.</summary>
 public static partial class AutoTag
 {
-    /// <summary>Mindestbewertung (0 bis 100).</summary>
+    /// <summary>Von 0 bis 100.</summary>
     public const int MinScore = 90;
 
     public static List<List<TrackInfo>> Albums(IEnumerable<TrackInfo> files) =>
@@ -37,7 +32,7 @@ public static partial class AutoTag
             .Select(g => g.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToList())
             .ToList();
 
-    /// <summary>Nichts mehr zu tun: alle wichtigen Tags und ein Cover sind da.</summary>
+    /// <summary>Alle wichtigen Tags und ein Cover sind da.</summary>
     public static bool Complete(TrackInfo f) =>
         f.Title.Length > 0 && f.Artist.Length > 0 && f.Album.Length > 0 && f.Year > 0 && f.Track > 0 && f.Covers > 0;
 
@@ -47,14 +42,13 @@ public static partial class AutoTag
             .OrderByDescending(h => h.Score)
             .FirstOrDefault();
 
-    /// <summary>Sicher genug zum Schreiben: jede Datei hat einen Titel, und vorhandene Titel ähneln dem Album-Titel.</summary>
-    /// Ohne Titel-Tag zählt der Dateiname, außer er ist nur eine Nummer („Track01“, „03“): dann vertraut die Zuordnung der Reihenfolge.
+    /// <summary>Jeder Titel (sonst Dateiname) ähnelt dem Album-Titel; reine Nummern („Track01“) vertrauen der Reihenfolge.</summary>
     public static bool Sure(IReadOnlyList<TrackInfo> files, IReadOnlyDictionary<TrackInfo, ReleaseTrack> match) =>
         files.All(f => match.TryGetValue(f, out var t)
                        && (Match.Same(f.Title.Length > 0 ? f.Title : Guess(f).Title, t.Title) >= 0.6
                            || AlbumMatch.PlainNumber(f)));
 
-    /// <summary>Interpret und Titel aus den Tags, fehlt etwas, aus dem Dateinamen („01 - Interpret - Titel“, „Interpret - Titel“).</summary>
+    /// <summary>Aus den Tags, fehlt etwas, aus dem Dateinamen („01 - Interpret - Titel“, „Interpret - Titel“).</summary>
     public static (string Artist, string Title) Guess(TrackInfo f)
     {
         var name = LeadingNumber().Replace(Path.GetFileNameWithoutExtension(f.Path), "").Trim();
@@ -66,7 +60,7 @@ public static partial class AutoTag
     [GeneratedRegex(@"^\d{1,3}\s*[-._)]?\s+")]
     private static partial Regex LeadingNumber();
 
-    /// <summary>Album suchen: erst iTunes, dann Deezer; nur ein eindeutiger Treffer mit passender Zuordnung zählt.</summary>
+    /// <summary>Erst iTunes, dann Deezer; nur ein eindeutiger Treffer mit passender Zuordnung zählt.</summary>
     public static async Task<(Release Release, Dictionary<TrackInfo, ReleaseTrack> Match)?> FindAlbumAsync(HttpClient http, IReadOnlyList<TrackInfo> album, CancellationToken ct)
     {
         var artist = album[0].AlbumArtist.Length > 0 ? album[0].AlbumArtist : album[0].Artist;
@@ -85,7 +79,7 @@ public static partial class AutoTag
                 var match = AlbumMatch.Match(album, release);
                 if (Sure(album, match)) return (release, match);
             }
-            // Ist eine Quelle ausgelastet oder weg, übernimmt die nächste; erst wenn auch Deezer scheitert, geht der Fehler hoch.
+            // Quelle ausgelastet oder weg: die nächste übernimmt; erst der Fehler der letzten geht hoch
             catch (Exception ex) when (i < sources.Length - 1 && (ex is HttpRequestException or System.Text.Json.JsonException || ex is TaskCanceledException && !ct.IsCancellationRequested))
             {
             }
@@ -93,7 +87,7 @@ public static partial class AutoTag
         return null;
     }
 
-    /// <summary>Einzelnen Titel suchen: gleicher Titel und Interpret, erst bei iTunes, dann bei Deezer.</summary>
+    /// <summary>Gleicher Titel und Interpret, erst iTunes, dann Deezer.</summary>
     public static async Task<(Release Release, ReleaseTrack Track)?> FindTrackAsync(HttpClient http, TrackInfo f, CancellationToken ct)
     {
         var (artist, title) = Guess(f);
@@ -126,7 +120,6 @@ public static partial class AutoTag
     };
 }
 
-/// <summary>Alben und Cover aus allen Quellen.</summary>
 public static class Lookup
 {
     public static HttpClient CreateClient(string version)
@@ -137,17 +130,16 @@ public static class Lookup
         return h;
     }
 
-    /// <summary>Quelle einer Kennung an ihrer Vorsilbe.</summary>
     public static string SourceOf(string id) => id.StartsWith(Deezer.Prefix, StringComparison.Ordinal) ? "Deezer" : "iTunes";
 
     public static Task<Release> GetReleaseAsync(HttpClient http, string id, CancellationToken ct = default) =>
         SourceOf(id) == "Deezer" ? new Deezer(http).GetAlbumAsync(id, ct) : new ITunes(http).GetAlbumAsync(id, ct);
 
-    /// <summary>Titelbild zum Album in der gewünschten Größe; null, wenn es keins gibt.</summary>
+    /// <summary>null, wenn es keins gibt.</summary>
     public static async Task<byte[]?> CoverAsync(HttpClient http, Release r, int size, CancellationToken ct = default) =>
         r.Cover.Length > 0 ? await DownloadAsync(http, r.Cover, size, ct).ConfigureAwait(false) : null;
 
-    /// <summary>Deezer- oder iTunes-Bild in der gewünschten Größe (sonst 1000 × 1000), geräte-sicher als Standard-JPEG.</summary>
+    /// <summary>In der gewünschten Größe (sonst 1000 × 1000), geräte-sicher als Standard-JPEG.</summary>
     public static async Task<byte[]?> DownloadAsync(HttpClient http, string coverXl, int size, CancellationToken ct = default)
     {
         foreach (var url in new[] { Deezer.CoverUrl(coverXl, size), coverXl }.Distinct())
@@ -161,7 +153,7 @@ public static class Lookup
         return null;
     }
 
-    /// <summary>Cover suchen: das Album (oder ohne Album den Titel) erst bei Deezer (schnell), dann bei iTunes (etwa 20 Anfragen je Minute).</summary>
+    /// <summary>Album (ohne Album den Titel) erst bei Deezer (schnell), dann bei iTunes (etwa 20 Anfragen je Minute).</summary>
     public static async Task<byte[]?> FindCoverAsync(HttpClient http, TrackInfo f, int size, CancellationToken ct = default)
     {
         var artist = f.AlbumArtist.Length > 0 ? f.AlbumArtist : AutoTag.Guess(f).Artist;

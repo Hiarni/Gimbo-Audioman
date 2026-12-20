@@ -144,8 +144,6 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(OutputFolder));
     }
 
-    // ---------- Daten und Info ----------
-
     public string VersionText => "Gimbo Audioman " + App.VersionText;
 
     [RelayCommand]
@@ -207,8 +205,6 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private static void OpenProject() => Process.Start(new ProcessStartInfo("https://github.com/Hiarni/Gimbo-Audioman") { UseShellExecute = true });
 
-    // ---------- Update ----------
-
     [ObservableProperty]
     private string _updateText = "";
 
@@ -221,7 +217,7 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private string[] _updatePoints = [];
 
-    // ---------- Changelog (im Programm, wie Gimbo Wall: neueste Version, darunter „Frühere Versionen“, davon 5 und der Rest auf Wunsch) ----------
+    // Changelog: neueste Version, darunter „Frühere Versionen“ (5), der Rest auf Wunsch
 
     // erst beim ersten Zugriff: die Sprache steht dann fest
     private static IReadOnlyList<Changelog.Entry>? _changelog;
