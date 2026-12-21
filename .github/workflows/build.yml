@@ -135,6 +135,9 @@ jobs:
           Copy-Item 'LICENSE' 'publish\LICENSE.txt'
           Copy-Item 'THIRD-PARTY-NOTICES.md' 'publish\THIRD-PARTY-NOTICES.txt'
           Copy-Item 'licenses\GPL-3.0.txt' 'publish\FFmpeg-GPL-3.0.txt'
+          # ZIP und Setup nehmen nur diese vier Dateien: alles andere fehlte dort
+          $extra = @(Get-ChildItem 'publish' | Where-Object { $_.Name -notin 'Gimbo Audioman.exe', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'FFmpeg-GPL-3.0.txt' })
+          if ($extra.Count -gt 0) { throw "Portable Fassung ist keine einzelne EXE, daneben liegen: $($extra.Name -join ', ')" }
           Compress-Archive -Path 'publish\Gimbo Audioman.exe', 'publish\LICENSE.txt', 'publish\THIRD-PARTY-NOTICES.txt', 'publish\FFmpeg-GPL-3.0.txt' -DestinationPath 'Gimbo-Audioman.zip' -CompressionLevel Optimal
           Get-Item 'publish\Gimbo Audioman.exe', 'Gimbo-Audioman.zip' | Format-Table Name, Length
 
