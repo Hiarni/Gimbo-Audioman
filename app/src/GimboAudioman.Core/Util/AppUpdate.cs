@@ -37,6 +37,9 @@ public static partial class AppUpdate
 
     public static Version Norm(Version v) => new(v.Major, v.Minor, Math.Max(0, v.Build));
 
+    /// <summary>Alle 6 Stunden; ein Zeitpunkt in der Zukunft (Uhr war verstellt) zählt nicht.</summary>
+    public static bool IsDue(DateTime last, DateTime now) => last > now || now - last >= TimeSpan.FromHours(6);
+
     public static HttpClient CreateClient()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) };
@@ -123,22 +126,7 @@ public static partial class AppUpdate
         var download = Path.Combine(dir, $".gimbo-update-{Guid.NewGuid().ToString("N")[..6]}.zip");
         try
         {
-            using (var resp = await http.GetAsync(release.ZipUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
-            {
-                resp.EnsureSuccessStatusCode();
-                var total = resp.Content.Headers.ContentLength ?? -1;
-                await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                await using var dst = File.Create(download);
-                var buf = new byte[81920];
-                long got = 0;
-                int n;
-                while ((n = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
-                {
-                    await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
-                    got += n;
-                    if (total > 0) progress?.Report(0.9 * got / total);
-                }
-            }
+            await Download.ToFileAsync(http, release.ZipUrl, download, progress, ct).ConfigureAwait(false);
             {
                 var expected = release.Sha256;
                 string actual;
@@ -189,6 +177,15 @@ public static partial class AppUpdate
             File.Move(old, exePath);
             throw;
         }
+    }
+
+    /// <summary>Rückweg nach <see cref="Swap"/>, wenn die neue EXE nicht startet: die bisherige wieder an ihren Platz.</summary>
+    public static void Undo(string exePath)
+    {
+        var old = exePath + ".old";
+        if (!File.Exists(old)) return;
+        File.Move(exePath, exePath + ".new", overwrite: true);
+        File.Move(old, exePath);
     }
 
     public static void CleanupOld(string exePath)

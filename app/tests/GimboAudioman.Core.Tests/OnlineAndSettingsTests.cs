@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GimboAudioman.Core.Audio;
+using GimboAudioman.Core.Media;
 using GimboAudioman.Core.Online;
 using GimboAudioman.Core.Settings;
 using GimboAudioman.Core.Util;
@@ -76,6 +77,76 @@ public sealed class OnlineAndSettingsTests : IDisposable
         Assert.Equal(192, loaded.OpusKbps);
         Assert.Equal("{Titel}", loaded.RenamePattern);
         Assert.True(File.Exists(store.BeforeRestoreFile));
+    }
+
+    [Fact]
+    public void Restored_settings_never_bring_a_foreign_ffmpeg()
+    {
+        var store = new SettingsStore(_dir);
+        store.TrySave(new AppSettings { FfmpegMode = FfmpegMode.Custom, FfmpegDir = @"D:\Mein\ffmpeg", FfmpegUpdateDir = @"C:\hier\update" });
+        var backup = Path.Combine(_dir, "sicherung.json");
+        AppSettings Restore(AppSettings s)
+        {
+            SettingsStore.Export(backup, s);
+            store.PrepareRestore(backup);
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(store.PendingRestoreFile), SettingsStore.Json)!;
+        }
+        var foreign = Restore(new AppSettings { OpusKbps = 96, FfmpegMode = FfmpegMode.Custom, FfmpegDir = @"\\fremd\x", FfmpegUpdateDir = @"\\fremd\y", FfmpegPreviousDir = @"\\fremd\z" });
+        Assert.Equal((96, FfmpegMode.Auto, "", @"C:\hier\update", ""), (foreign.OpusKbps, foreign.FfmpegMode, foreign.FfmpegDir, foreign.FfmpegUpdateDir, foreign.FfmpegPreviousDir));
+        // die eigene Sicherung vom selben PC behält den eigenen Ordner
+        var own = Restore(new AppSettings { FfmpegMode = FfmpegMode.Custom, FfmpegDir = @"D:\Mein\ffmpeg" });
+        Assert.Equal((FfmpegMode.Custom, @"D:\Mein\ffmpeg"), (own.FfmpegMode, own.FfmpegDir));
+    }
+
+    /// <summary>Liefert ein paar Bytes und dann nie wieder etwas.</summary>
+    private sealed class StallingStream : MemoryStream
+    {
+        private bool _sent;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            if (_sent) await Task.Delay(Timeout.Infinite, ct);
+            _sent = true;
+            buffer.Span[..3].Fill(1);
+            return 3;
+        }
+    }
+
+    [Fact]
+    public async Task Stalled_download_gives_up_and_can_be_cancelled()
+    {
+        using var http = new HttpClient(new LookupTests.FakeWeb(_ => new(System.Net.HttpStatusCode.OK) { Content = new StreamContent(new StallingStream()) }));
+        var file = Path.Combine(_dir, "laden.zip");
+        var url = new Uri("https://beispiel.test/x.zip");
+        await Assert.ThrowsAsync<IOException>(() => Download.ToFileAsync(http, url, file, null, default, TimeSpan.FromMilliseconds(200)));
+
+        // Abbrechen von Hand: kein Fehler wegen der Verbindung, und nichts bleibt neben der EXE liegen
+        using var cts = new CancellationTokenSource(200);
+        var exe = Path.Combine(_dir, "app", "GimboAudioman.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AppUpdate.PrepareAsync(http, new AppRelease(new Version(9, 0, 0), url, Hash), exe, null, cts.Token));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(exe)!));
+    }
+
+    [Fact]
+    public void Swapped_update_can_go_back()
+    {
+        var exe = Path.Combine(_dir, "GimboAudioman.exe");
+        File.WriteAllText(exe, "alt");
+        File.WriteAllText(exe + ".new", "neu");
+        AppUpdate.Swap(exe, exe + ".new");
+        Assert.Equal("neu", File.ReadAllText(exe));
+        AppUpdate.Undo(exe);
+        Assert.Equal("alt", File.ReadAllText(exe));
+        Assert.False(File.Exists(exe + ".old"));
+    }
+
+    [Fact]
+    public void Update_check_is_due_after_six_hours_and_after_a_clock_set_back()
+    {
+        var now = new DateTime(2026, 12, 27, 12, 0, 0);
+        Assert.False(AppUpdate.IsDue(now.AddHours(-5), now));
+        Assert.True(AppUpdate.IsDue(now.AddHours(-6), now));
+        Assert.True(AppUpdate.IsDue(now.AddDays(3), now));
     }
 
     [Fact]

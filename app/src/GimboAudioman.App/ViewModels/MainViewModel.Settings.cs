@@ -242,7 +242,7 @@ public sealed partial class MainViewModel
     public async Task CheckUpdateAutoAsync()
     {
         if (App.Demo is not null || Settings.Updates == UpdateMode.Manual) return;
-        if (DateTime.Now - Settings.LastUpdateCheck >= TimeSpan.FromHours(6)) await CheckUpdate();
+        if (AppUpdate.IsDue(Settings.LastUpdateCheck, DateTime.Now)) await CheckUpdate();
         // stündlich: ein gefundenes Update, das wegen eines Vorgangs oder Dialogs warten musste, jetzt einspielen
         InstallIfAutomatic();
     }
@@ -250,24 +250,27 @@ public sealed partial class MainViewModel
     /// <summary>Automatisch: einspielen, sobald nichts umgewandelt wird (sonst nach dem Umwandeln).</summary>
     public void InstallIfAutomatic()
     {
-        // nicht, solange ein Dialog offen ist (Prüffenster, Rückfrage, Suche): der Neustart verwürfe, was dort wartet
-        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && Jobs.Count == 0 && !Online && !_installing
-            && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible))
-            _ = InstallUpdate();
+        if (Settings.Updates == UpdateMode.Automatic && UpdateReady && Jobs.Count == 0 && !_installing && MayRestart)
+            _ = InstallUpdateAsync(automatic: true);
     }
+
+    /// <summary>Der Neustart verwürfe ungespeicherte Tag-Eingaben und was in einem offenen Dialog wartet (Prüffenster, Rückfrage, Suche).</summary>
+    private bool MayRestart => !HasChanges && !Online
+        && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible);
 
     private bool _installing;
 
     [RelayCommand]
     public async Task CheckUpdate()
     {
-        Settings.LastUpdateCheck = DateTime.Now;
-        SaveSettings();
         UpdateText = L.T("Suche nach Updates …", "Checking for updates …");
         try
         {
             using var http = AppUpdate.CreateClient();
             var r = await AppUpdate.CheckAsync(http);
+            // erst jetzt: ohne Netz gescheiterte Suchen versucht der stündliche Zeitgeber wieder
+            Settings.LastUpdateCheck = DateTime.Now;
+            SaveSettings();
             var newer = r is not null && r.Version > AppUpdate.Norm(App.Version);
             _release = newer && !r!.SignatureMissing ? r : null;
             UpdateReady = _release is not null;
@@ -283,25 +286,55 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    private async Task InstallUpdate()
+    private Task InstallUpdate() => InstallUpdateAsync(automatic: false);
+
+    private async Task InstallUpdateAsync(bool automatic)
     {
         if (_release is null || Environment.ProcessPath is not { } exe || _installing || Waiting()) return;
+        void Later()
+        {
+            UpdateText = L.T("Das Update wartet: erst die Eingaben im Tag-Bereich speichern oder verwerfen und offene Fenster schließen.", "The update is waiting: first save or discard the entries in the tag pane and close open windows.");
+            if (!automatic) Show(UpdateText, InfoBarSeverity.Warning);
+        }
+        if (!MayRestart)
+        {
+            Later();
+            return;
+        }
         _installing = true;
+        using var cts = new CancellationTokenSource();
         Job? job = null;
         try
         {
             UpdateText = L.T("Lädt …", "Downloading …");
-            job = StartJob(L.T($"Lädt das Update {_release.Version}", $"Downloading update {_release.Version}"), Wpf.Ui.Controls.SymbolRegular.ArrowDownload24);
+            job = StartJob(L.T($"Lädt das Update {_release.Version}", $"Downloading update {_release.Version}"), Wpf.Ui.Controls.SymbolRegular.ArrowDownload24, cts.Cancel);
             using var http = AppUpdate.CreateClient();
             var fresh = await AppUpdate.PrepareAsync(http, _release, exe, new Progress<double>(p =>
             {
                 UpdateText = L.T($"Lädt … {p:P0}", $"Downloading … {p:P0}");
                 job.Update(p, $"{p * 100:0} %", "GitHub");
-            }));
+            }), cts.Token);
+            cts.Token.ThrowIfCancellationRequested();
+            // während des Ladens kann jemand Tags getippt oder ein Fenster geöffnet haben
+            if (!MayRestart)
+            {
+                AppUpdate.CleanupOld(exe);
+                Later();
+                return;
+            }
             AppUpdate.Swap(exe, fresh);
-            App.Restart(saveSettings: true, afterUpdate: true);
+            try { App.Restart(saveSettings: true, afterUpdate: true); }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                AppUpdate.Undo(exe);
+                throw;
+            }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            UpdateText = L.T("Abgebrochen, es bleibt die bisherige Version.", "Cancelled, the current version stays.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             UpdateText = ex.Message;
             Show(L.T("Update gescheitert: ", "Update failed: ") + ex.Message, InfoBarSeverity.Error);

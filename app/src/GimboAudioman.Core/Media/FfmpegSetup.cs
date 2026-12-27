@@ -61,7 +61,7 @@ public static partial class FfmpegSetup
             yield return Environment.GetEnvironmentVariable("FFMPEG_DIR");
             var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
             yield return Path.Combine(pf, "ffmpeg", "bin");
-            yield return @"C:\ffmpeg\bin";
+            // C:\ffmpeg\bin nicht: dort darf jedes Konto des PCs etwas ablegen, und gefundene Fassungen starten ungefragt
             var winget = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Packages");
             foreach (var pkg in Dirs(winget).Where(d => Path.GetFileName(d).StartsWith("Gyan.FFmpeg", StringComparison.OrdinalIgnoreCase)))
                 foreach (var sub in Dirs(pkg))
@@ -181,22 +181,7 @@ public static partial class FfmpegSetup
         var temp = Path.Combine(root, $"{release.Build}.tmp-{stamp}");
         try
         {
-            using (var resp = await http.GetAsync(release.ZipUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
-            {
-                resp.EnsureSuccessStatusCode();
-                var total = resp.Content.Headers.ContentLength ?? 0;
-                await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                await using var dst = File.Create(zipFile);
-                var buf = new byte[1 << 16];
-                long done = 0;
-                int n;
-                while ((n = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
-                {
-                    await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
-                    done += n;
-                    if (total > 0) progress?.Report(0.9 * done / total);
-                }
-            }
+            await Download.ToFileAsync(http, release.ZipUrl, zipFile, progress, ct).ConfigureAwait(false);
             string actual;
             await using (var fs = File.OpenRead(zipFile)) actual = Convert.ToHexString(await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false)).ToLowerInvariant();
             if (actual != release.Sha256)
