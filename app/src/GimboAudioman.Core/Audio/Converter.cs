@@ -195,7 +195,7 @@ public static class Converter
             var cut = Cut(plan.Source, temp, r.StdErr);
             try
             {
-                TagIo.CopyAll(plan.Source.Path, temp, s.CoverSize);
+                TagIo.CopyAll(plan.Source.Path, temp, s.CoverSize, gain: !s.NormalizeOnConvert);
             }
             // TagLib wirft bei kaputten Tags alles Mögliche; eine Datei darf nie den ganzen Lauf abbrechen
             catch (Exception ex)

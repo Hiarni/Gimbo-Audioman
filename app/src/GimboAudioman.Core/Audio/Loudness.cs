@@ -56,10 +56,10 @@ public static partial class Loudness
         {
             switch (f)
             {
-                case TagLib.Ogg.File when f.Properties?.Description?.Contains("Opus", StringComparison.OrdinalIgnoreCase) == true:
+                case TagLib.Ogg.File when IsOpus(f):
                     // Opus (RFC 7845): R128_TRACK_GAIN in 1/256 dB, bezogen auf −23 statt −18 LUFS; REPLAYGAIN_* soll dort nicht stehen
                     var o = (TagLib.Ogg.XiphComment)f.GetTag(TagTypes.Xiph, true);
-                    o.SetField("R128_TRACK_GAIN", ((int)Math.Clamp(Math.Round((gainDb - 5) * 256), short.MinValue, short.MaxValue)).ToString(inv));
+                    o.SetField("R128_TRACK_GAIN", R128(gainDb));
                     o.RemoveField("REPLAYGAIN_TRACK_GAIN");
                     o.RemoveField("REPLAYGAIN_TRACK_PEAK");
                     break;
@@ -83,6 +83,33 @@ public static partial class Loudness
                     throw new NotSupportedException(L.T("ReplayGain geht nur bei FLAC, Ogg, Opus, MP3 und M4A.", "ReplayGain only works with FLAC, Ogg, Opus, MP3 and M4A."));
             }
         });
+    }
+
+    private static bool IsOpus(TagLib.File f) => f is TagLib.Ogg.File && f.Properties?.Description?.Contains("Opus", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static string R128(double gainDb) => ((int)Math.Clamp(Math.Round((gainDb - 5) * 256), short.MinValue, short.MaxValue)).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>ReplayGain (Titel und Album) von einer offenen Datei in die andere, zwischen Opus und den übrigen umgerechnet.</summary>
+    internal static void CopyGain(TagLib.File from, TagLib.File to)
+    {
+        var (s, d) = (from.Tag, to.Tag);
+        double track = s.ReplayGainTrackGain, album = s.ReplayGainAlbumGain;
+        if (IsOpus(from) && from.GetTag(TagTypes.Xiph) is TagLib.Ogg.XiphComment x)
+        {
+            double Read(string field, double other) => int.TryParse(x.GetFirstField(field), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v / 256.0 + 5 : other;
+            (track, album) = (Read("R128_TRACK_GAIN", track), Read("R128_ALBUM_GAIN", album));
+        }
+        if (IsOpus(to))
+        {
+            var o = (TagLib.Ogg.XiphComment)to.GetTag(TagTypes.Xiph, true);
+            if (!double.IsNaN(track)) o.SetField("R128_TRACK_GAIN", R128(track));
+            if (!double.IsNaN(album)) o.SetField("R128_ALBUM_GAIN", R128(album));
+            return;
+        }
+        if (!double.IsNaN(track)) d.ReplayGainTrackGain = track;
+        if (!double.IsNaN(album)) d.ReplayGainAlbumGain = album;
+        if (!double.IsNaN(s.ReplayGainTrackPeak)) d.ReplayGainTrackPeak = s.ReplayGainTrackPeak;
+        if (!double.IsNaN(s.ReplayGainAlbumPeak)) d.ReplayGainAlbumPeak = s.ReplayGainAlbumPeak;
     }
 
     [GeneratedRegex(@"I:\s+(-?[\d.]+|-inf) LUFS")]

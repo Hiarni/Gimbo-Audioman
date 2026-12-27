@@ -230,7 +230,8 @@ public static class TagIo
     }
 
     /// <summary>Nur das Titelbild, geräte-sicher aufbereitet: umgewandelte Dateien sind meist für ein bestimmtes Gerät.</summary>
-    public static void CopyAll(string from, string to, int coverSize = CoverImage.SafeSize)
+    /// <param name="gain">ReplayGain mitnehmen; aus, wenn die Lautstärke beim Umwandeln angeglichen wurde.</param>
+    public static void CopyAll(string from, string to, int coverSize = CoverImage.SafeSize, bool gain = true)
     {
         using var src = File.Create(from);
         using var dst = Open(to);
@@ -240,7 +241,13 @@ public static class TagIo
         var pics = s.Pictures ?? [];
         var front = pics.FirstOrDefault(p => p.Type == PictureType.FrontCover) ?? pics.FirstOrDefault();
         d.Pictures = front?.Data?.Data is { Length: > 0 } img ? [Front(SafeCover(img, coverSize))] : [];
-        // CopyTo lässt die MusicBrainz-Kennungen aus
+        // CopyTo lässt Sortiernamen, ReplayGain und die MusicBrainz-Kennungen aus
+        if (Has(s.TitleSort)) d.TitleSort = s.TitleSort;
+        if (Has(s.AlbumSort)) d.AlbumSort = s.AlbumSort;
+        if (s.PerformersSort is { Length: > 0 } ps) d.PerformersSort = ps;
+        if (s.AlbumArtistsSort is { Length: > 0 } aas) d.AlbumArtistsSort = aas;
+        if (s.ComposersSort is { Length: > 0 } cs) d.ComposersSort = cs;
+        if (gain) Loudness.CopyGain(src, dst);
         if (Has(s.MusicBrainzReleaseId)) d.MusicBrainzReleaseId = s.MusicBrainzReleaseId;
         if (Has(s.MusicBrainzReleaseGroupId)) d.MusicBrainzReleaseGroupId = s.MusicBrainzReleaseGroupId;
         if (Has(s.MusicBrainzTrackId)) d.MusicBrainzTrackId = s.MusicBrainzTrackId;

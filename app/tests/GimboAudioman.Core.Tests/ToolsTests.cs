@@ -92,6 +92,36 @@ public sealed class ToolsTests : IDisposable
         Assert.Equal(30_000_000, Converter.EstimateBytes(P(".flac", ConvertAction.Remux), s));
     }
 
+    [SkippableTheory]
+    [InlineData("mp3")]
+    [InlineData("m4a")]
+    [InlineData("opus")]
+    public async Task Copying_tags_keeps_sort_names_and_replay_gain(string ext)
+    {
+        var flac = await MakeAsync("flac");
+        var dst = await MakeAsync(ext);
+        TagIo.Modify(flac, f =>
+        {
+            f.Tag.AlbumArtistsSort = ["Beatles, The"];
+            f.Tag.TitleSort = "Lied, Das";
+            (f.Tag.ReplayGainTrackGain, f.Tag.ReplayGainTrackPeak, f.Tag.ReplayGainAlbumGain) = (-6.5, 0.9, -5);
+        });
+        TagIo.CopyAll(flac, dst);
+        using (var d = TagLib.File.Create(dst))
+        {
+            Assert.Equal(("Beatles, The", "Lied, Das"), (d.Tag.AlbumArtistsSort.Single(), d.Tag.TitleSort));
+            if (ext == "opus") Assert.Equal("-2944", ((TagLib.Ogg.XiphComment)d.GetTag(TagLib.TagTypes.Xiph)).GetFirstField("R128_TRACK_GAIN"));
+            else Assert.Equal((-6.5, -5), (d.Tag.ReplayGainTrackGain, d.Tag.ReplayGainAlbumGain));
+        }
+        // zurück: aus Opus wieder in dB bezogen auf −18 LUFS; angeglichen umgewandelt: ohne den alten Wert
+        var back = await MakeAsync("flac");
+        TagIo.CopyAll(dst, back);
+        using (var b = TagLib.File.Create(back)) Assert.Equal(-6.5, b.Tag.ReplayGainTrackGain);
+        var plain = await MakeAsync("mp3");
+        TagIo.CopyAll(flac, plain, gain: false);
+        using (var p = TagLib.File.Create(plain)) Assert.True(double.IsNaN(p.Tag.ReplayGainTrackGain));
+    }
+
     [Fact]
     public void Lyrics_diff_shows_first_line_and_keep_passes_it()
     {
