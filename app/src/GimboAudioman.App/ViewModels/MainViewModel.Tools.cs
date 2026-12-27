@@ -235,12 +235,12 @@ public sealed partial class MainViewModel
                     catch (Exception ex) { errors.Add($"{row.FileName}: {ex.Message}"); }
                 }
             });
+            await RefreshAsync([.. ok.Select(x => x.Row)]);
         }
         finally
         {
             wjob.End();
         }
-        await RefreshAsync([.. ok.Select(x => x.Row)]);
         Show(errors.Count == 0
                 ? L.T($"ReplayGain in {ok.Count} Dateien geschrieben.", $"ReplayGain written to {ok.Count} files.")
                 : L.T($"{ok.Count - errors.Count} geschrieben, {errors.Count} Fehler: ", $"{ok.Count - errors.Count} written, {errors.Count} errors: ") + string.Join("; ", errors.Take(3)),

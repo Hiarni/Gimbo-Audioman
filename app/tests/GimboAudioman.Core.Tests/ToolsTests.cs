@@ -172,6 +172,22 @@ public sealed class ToolsTests : IDisposable
         Assert.False(TagIo.IsOnlyCopy(copy));
     }
 
+    [SkippableFact]
+    public async Task Saving_waits_for_someone_who_only_reads_the_file_for_a_moment()
+    {
+        var flac = await MakeAsync("flac");
+        var reader = new FileStream(flac, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(300);
+            reader.Dispose();
+        });
+        TagIo.Write(flac, new TagEdit { Title = "Neu" });
+        await release;
+        Assert.Equal("Neu", TagIo.Read(flac).Title);
+        Assert.Single(Directory.GetFiles(_dir));
+    }
+
     [SkippableTheory]
     [InlineData("flac")]
     [InlineData("mp3")]

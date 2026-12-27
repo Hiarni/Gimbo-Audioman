@@ -444,6 +444,7 @@ public sealed partial class MainViewModel
     private bool _convertPlanned;
     /// <summary>Während des Umwandelns wurde die Auswahl neu geladen: danach neu planen.</summary>
     private bool _convertAgain;
+    private (OutputMode, string) _plannedFor;
 
     /// <summary>Im Hintergrund wie <see cref="RefreshRename"/>.</summary>
     public async void RefreshConvert()
@@ -457,6 +458,7 @@ public sealed partial class MainViewModel
         var root = ConvertSource.Root;
         var rows = ConvertSource.Rows.Select(r => (Row: r, r.Info)).ToList();
         var target = Target;
+        _plannedFor = (Settings.OutputMode, Settings.OutputFolder);
         List<ConvertPlan> Plan()
         {
             // zwei Quellen mit demselben Ziel (Song.flac und Song.wav): nur die erste wird umgewandelt, die zweite heißt „Ziel vorhanden“
@@ -553,7 +555,7 @@ public sealed partial class MainViewModel
                     running.TryRemove(row, out _);
                     Interlocked.Increment(ref done);
                     doneSec += Weight(row);
-                    if (r.Ok && replace && r.Error is null) replaced.Add((row, row.Plan.Source.Path, row.Plan.Target));
+                    if (r.Ok && replace && r.Error is null && !row.Plan.Source.HasVideo) replaced.Add((row, row.Plan.Source.Path, row.Plan.Target));
                     if (r.Ok)
                     {
                         row.Done = true;
@@ -621,6 +623,7 @@ public sealed partial class MainViewModel
     /// <summary>„Quelle ersetzen“: alte Dateien in den Papierkorb, überall die neue Datei zeigen. Gibt zurück, wie viele weg sind.</summary>
     private async Task<int> ReplaceAsync(IReadOnlyCollection<(ConvertRow Row, string Old, string New)> replaced)
     {
+        if (replaced.Count > 0 && Playing) StopPlay();
         // im Hintergrund: je Datei ein Papierkorb-Aufruf, bei tausenden Dateien hinge sonst das Fenster
         var failed = await Task.Run(() =>
         {

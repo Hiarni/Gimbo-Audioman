@@ -130,7 +130,9 @@ public sealed partial class MainViewModel
         ShellSettingsChanged?.Invoke();
         OnPropertyChanged(nameof(TargetHint));
         OnPropertyChanged(nameof(OutputText));
-        if (!Converting && ConvertRows.Count > 0) RefreshConvert();
+        // auch während noch geplant wird (Liste leer): der Plan mischte sonst alte und neue Einstellungen
+        if (!Converting && !ConvertSource.IsEmpty) RefreshConvert();
+        else if (Converting && _plannedFor != (Settings.OutputMode, Settings.OutputFolder)) _convertAgain = true;
     }
 
     [RelayCommand]

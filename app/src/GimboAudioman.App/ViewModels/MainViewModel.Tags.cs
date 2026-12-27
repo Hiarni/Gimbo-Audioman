@@ -279,12 +279,13 @@ public sealed partial class MainViewModel
                 }
             }
         });
+        // noch vor dem Ende: sonst ließe sich so lange nach dem alten Plan umbenennen
+        await RefreshAsync([.. list.Select(a => a.Row)]);
         }
         finally
         {
             job.End();
         }
-        await RefreshAsync([.. list.Select(a => a.Row)]);
         SetSelection(Selected, keep: f => !fromFields || errors.Count > 0 || !ReferenceEquals(rows, Selected) || f.Text != texts[f]);
         OnPropertyChanged(nameof(Summary));
         RefreshRename();

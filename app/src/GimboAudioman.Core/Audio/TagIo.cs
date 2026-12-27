@@ -311,8 +311,20 @@ public static class TagIo
 
     private static void Swap(string tmp, string path)
     {
-        try { System.IO.File.Replace(tmp, path, null); }
-        catch (Exception ex) when (ex is IOException or PlatformNotSupportedException) { System.IO.File.Move(tmp, path, overwrite: true); }
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                try { System.IO.File.Replace(tmp, path, null); }
+                catch (Exception ex) when (ex is IOException or PlatformNotSupportedException) { System.IO.File.Move(tmp, path, overwrite: true); }
+                return;
+            }
+            // oft liest nur kurz jemand mit (Vorschaubild, Virenscanner, eben gestoppte Wiedergabe)
+            catch (Exception ex) when (attempt < 3 && ex is IOException or UnauthorizedAccessException && System.IO.File.Exists(tmp))
+            {
+                Thread.Sleep(200);
+            }
+        }
     }
 
     /// <summary>Liegen gebliebene Kopie von <see cref="Modify"/>, deren Original fehlt: sie ist das einzige Exemplar.</summary>

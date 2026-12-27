@@ -26,12 +26,20 @@ public partial class LibraryPage : Page
         Loaded += (_, _) =>
         {
             App.Vm.RefreshRecent();
-            // ohne SetSelection je Zeile (das las jedes Mal das Cover und setzte ungespeicherte Eingaben zurück)
-            _restoring = true;
-            foreach (var r in App.Vm.Selected) List.SelectedItems.Add(r);
-            _restoring = false;
-            AllBox.IsChecked = List.SelectedItems.Count == 0 ? false : List.SelectedItems.Count == List.Items.Count ? true : null;
+            MarkSelected();
+            App.Vm.SelectionKept -= MarkSelected;
+            App.Vm.SelectionKept += MarkSelected;
         };
+        Unloaded += (_, _) => App.Vm.SelectionKept -= MarkSelected;
+    }
+
+    /// <summary>Ohne SetSelection je Zeile (das las jedes Mal das Cover und setzte ungespeicherte Eingaben zurück).</summary>
+    private void MarkSelected()
+    {
+        _restoring = true;
+        foreach (var r in App.Vm.Selected) List.SelectedItems.Add(r);
+        _restoring = false;
+        AllBox.IsChecked = List.SelectedItems.Count == 0 ? false : List.SelectedItems.Count == List.Items.Count ? true : null;
     }
 
     private bool _restoring;

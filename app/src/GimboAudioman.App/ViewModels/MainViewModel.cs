@@ -28,7 +28,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     public double TaskbarValue => Jobs.FirstOrDefault()?.Value ?? 0;
 
-    public Job StartJob(string title, Wpf.Ui.Controls.SymbolRegular icon, Action? cancel = null) => Job.Start(Jobs, title, icon, cancel);
+    /// <param name="cancel">Ohne: der Vorgang schreibt in Dateien und lässt sich nicht abbrechen.</param>
+    public Job StartJob(string title, Wpf.Ui.Controls.SymbolRegular icon, Action? cancel = null)
+    {
+        // Reinhören hält die Datei offen
+        if (cancel is null && Playing) StopPlay();
+        return Job.Start(Jobs, title, icon, cancel);
+    }
 
     /// <summary>Ein Vorgang nach dem anderen, da alle auf dieselben Dateien zugreifen; läuft schon etwas: Hinweis und true.</summary>
     public bool Waiting()
@@ -112,7 +118,7 @@ public sealed partial class MainViewModel : ObservableObject
         RenameSource.Changed += RefreshRename;
         ConvertSource.Changed += () =>
         {
-            _convertAgain = Converting;
+            if (Converting) _convertAgain = true;
             RefreshConvert();
         };
         RenameSource.CheckedChanged += UpdateRenameSummary;
@@ -193,13 +199,15 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var folders = await Task.Run(() => paths.Where(Directory.Exists).ToList());
             var (rows, unreadable) = await ReadAsync(paths);
+            // vorher merken: beim Leeren meldet die Liste „nichts markiert“ und die Eingaben sind weg
+            var (marked, typed) = (Selected, Fields.Where(f => f.Changed).Select(f => (Field: f, f.Text)).ToList());
             if (replace) Tracks.Clear();
             var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
             if (replace)
             {
                 TrackRow.ForgetThumbs();
-                KeepSelection();
+                KeepSelection(marked, typed);
             }
             // beim Wiederherstellen nicht speichern: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
             if (restoring) LoadedPaths = Settings.LibraryPaths.Count > 0 ? [.. Settings.LibraryPaths] : [.. paths];
@@ -232,14 +240,20 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Nach dem Neuladen: die Auswahl auf die neuen Zeilen übertragen; was nicht mehr geladen ist, fällt heraus.</summary>
-    private void KeepSelection()
+    private void KeepSelection(IReadOnlyCollection<TrackRow> marked, IEnumerable<(TagField Field, string Text)> typed)
     {
-        if (Selected.Count == 0) return;
+        if (marked.Count == 0) return;
         var rows = Tracks.ToDictionary(t => t.Info.Path, StringComparer.OrdinalIgnoreCase);
-        var now = Selected.Select(r => rows.GetValueOrDefault(r.Info.Path)).OfType<TrackRow>().ToList();
+        var now = marked.Select(r => rows.GetValueOrDefault(r.Info.Path)).OfType<TrackRow>().ToList();
+        SetSelection(now);
         // dieselben Titel: getippte, noch nicht gespeicherte Eingaben bleiben
-        SetSelection(now, keep: now.Count == Selected.Count ? _ => true : null);
+        if (now.Count == marked.Count)
+            foreach (var (field, text) in typed) field.Text = text;
+        SelectionKept?.Invoke();
     }
+
+    /// <summary>Die Auswahl kam nicht aus der Liste: sie soll dieselben Zeilen markieren.</summary>
+    public event Action? SelectionKept;
 
     /// <summary>Ordner (mit Unterordnern) und Dateien einlesen, sortiert nach Pfad; Zahl der unlesbaren Dateien dazu.</summary>
     public static Task<(TrackRow[] Rows, int Unreadable)> ReadAsync(IReadOnlyList<string> paths) => Task.Run(() =>
