@@ -213,6 +213,8 @@ public sealed class ConvertTests : IDisposable
     [InlineData("ogg", ConvertTarget.Aac, 64)]
     [InlineData("opus", ConvertTarget.Aac, 64)]
     [InlineData("flac", ConvertTarget.Opus, 64)]
+    [InlineData("wv", ConvertTarget.Opus, 64)]
+    [InlineData("wv", ConvertTarget.Opus, 0)]
     [InlineData("aac", ConvertTarget.Aac, 64)]
     [InlineData("aac", ConvertTarget.Aac, -1)]
     [InlineData("mp3", ConvertTarget.Opus, -1)]

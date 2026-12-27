@@ -140,8 +140,8 @@ public static class Converter
     public static List<string> Args(ConvertPlan plan, ConvertTarget target, AppSettings s, string output)
     {
         var a = new List<string> { "-hide_banner", "-nostdin", "-y" };
-        // FLAC trägt Prüfsummen, ffmpeg vergleicht sie nur auf Wunsch (nicht bei MP3: alte Encoder schrieben falsche)
-        if (plan.Source.Codec == Codec.Flac) a.AddRange(["-err_detect", "crccheck"]);
+        // FLAC und WavPack tragen Prüfsummen, ffmpeg vergleicht sie nur auf Wunsch (nicht bei MP3: alte Encoder schrieben falsche)
+        if (plan.Source.Codec is Codec.Flac or Codec.WavPack) a.AddRange(["-err_detect", "crccheck"]);
         a.AddRange(["-i", plan.Source.Path, "-map", "0:a:0", "-map_metadata", "-1", "-vn"]);
         if (plan.Action == ConvertAction.Remux && !s.NormalizeOnConvert)
         {
