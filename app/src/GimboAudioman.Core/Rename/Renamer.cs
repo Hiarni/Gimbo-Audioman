@@ -165,8 +165,8 @@ public static class Renamer
     }
 
     /// <summary>Was <see cref="Apply"/> vorhat, fürs Protokoll vor dem ersten Verschieben.</summary>
-    public static List<RenameMove> Planned(IEnumerable<RenameItem> items) =>
-        items.Where(i => i.State == RenameState.Ok).Select(i => new RenameMove(i.Old, i.New)).ToList();
+    public static List<RenameMove> Planned(IEnumerable<RenameItem> items, bool copy = false) =>
+        items.Where(i => i.State == RenameState.Ok && !(copy && SamePath(i.Old, i.New))).Select(i => new RenameMove(i.Old, i.New)).ToList();
 
     /// <summary>Nur Ok-Zeilen; übrige Bilder (cover.jpg …) ziehen mit, leere alte Ordner fallen weg; Rückgabe in Reihenfolge für Rückgängig.</summary>
     public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
@@ -227,7 +227,8 @@ public static class Renamer
     /// Rückwärts, Kopien werden gelöscht (nur wenn die Quelle noch da ist). Rückgabe: was scheiterte, aber nachholbar ist:
     /// Datei noch da, Laufwerk abgesteckt oder gar nichts gefunden (falscher Stick unter demselben Buchstaben).
     /// </summary>
-    public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
+    /// <param name="planned">Protokoll eines abgebrochenen Laufs: ob die Kopie von uns stammt, zeigen erst Größe und Änderungszeit.</param>
+    public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, bool planned = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         var left = new HashSet<RenameMove>();
         var missing = new List<RenameMove>();
@@ -258,7 +259,10 @@ public static class Renamer
                 found = true;
                 if (copy)
                 {
+                    // nur Groß/Klein anders: das ist die Quelle selbst
+                    if (SamePath(m.From, m.To)) continue;
                     if (!File.Exists(m.From)) throw new IOException(L.T("Die Quelle gibt es nicht mehr, die Kopie bleibt.", "The source no longer exists, the copy stays."));
+                    if (planned && !SameContent(m.From, m.To)) throw new IOException(L.T("Unvollständig oder nicht von hier, bleibt liegen.", "Incomplete or not created here, it stays."));
                     File.Delete(m.To);
                     continue;
                 }
@@ -275,6 +279,15 @@ public static class Renamer
         if (!found) left.UnionWith(missing);
         RemoveEmptyDirs(moves.Where(m => !left.Contains(m)).Select(m => Path.GetDirectoryName(m.To)!), root);
         return moves.Where(left.Contains).ToList();
+    }
+
+    private static bool SamePath(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    // Kopieren übernimmt die Änderungszeit; FAT rundet sie auf 2 Sekunden
+    private static bool SameContent(string a, string b)
+    {
+        var (x, y) = (new FileInfo(a), new FileInfo(b));
+        return x.Length == y.Length && (x.LastWriteTimeUtc - y.LastWriteTimeUtc).Duration() <= TimeSpan.FromSeconds(2);
     }
 
     private static void Move(string from, string to)
@@ -340,8 +353,8 @@ public static class Renamer
         }
     }
 
-    /// <summary>Der letzte Lauf: Quellordner, Verschiebungen, Zielordner (leer = im Quellordner) und ob kopiert wurde.</summary>
-    public sealed record Journal(string Root, List<RenameMove> Moves, string Target = "", bool Copy = false)
+    /// <summary>Der letzte Lauf: Quellordner, Verschiebungen, Zielordner (leer = im Quellordner) und ob kopiert wurde; Planned: vor dem Lauf geschrieben und nie bestätigt (Absturz).</summary>
+    public sealed record Journal(string Root, List<RenameMove> Moves, string Target = "", bool Copy = false, bool Planned = false)
     {
         /// <summary>Unter diesem Ordner verschwinden nach Rückgängig leere Ordner.</summary>
         public string CleanRoot => Target.Length > 0 ? Target : Root;

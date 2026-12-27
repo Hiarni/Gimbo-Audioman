@@ -263,4 +263,51 @@ public sealed class RenameTests : IDisposable
         var en = "{AlbumArtist}/{Album}/[{Disc}-][{Track} - ][{TrackArtist} - ]{Title}";
         Assert.Equal(Renamer.Format(de, t), Renamer.Format(en, t));
     }
+
+    [Fact]
+    public void Undo_of_a_broken_off_copy_deletes_only_our_own_copies()
+    {
+        string At(params string[] p) => Path.Combine([_dir, .. p]);
+        foreach (var n in new[] { "eins", "zwei", "drei" }) File.WriteAllText(At(n + ".flac"), n);
+        // „eins“ bekommt nur einen großen Anfangsbuchstaben: gleicher Ordner, dieselbe Datei
+        var plan = Renamer.Plan([T(At("eins.flac"), "Eins", "B", "P", 1), T(At("zwei.flac"), "Neu", "B", "P", 2), T(At("drei.flac"), "Fremd", "B", "P", 3)], _dir, "{Titel}", folders: false, targetDir: _dir);
+        Assert.All(plan, i => Assert.Equal(RenameState.Ok, i.State));
+        var planned = Renamer.Planned(plan, copy: true);
+        Assert.Equal(2, planned.Count);
+        // Absturz nach „zwei“; „Fremd.flac“ hat inzwischen jemand anderes angelegt
+        File.Copy(At("zwei.flac"), At("Neu.flac"));
+        File.WriteAllText(At("Fremd.flac"), "etwas anderes");
+
+        var errors = new List<string>();
+        // auch ein altes Protokoll, das „eins“ noch enthält, löscht das Original nicht
+        var left = Renamer.Undo([new(At("eins.flac"), At("Eins.flac")), .. planned], _dir, errors, copy: true, planned: true);
+        Assert.Equal(At("Fremd.flac"), Assert.Single(left).To);
+        Assert.Single(errors);
+        Assert.Equal(["drei.flac", "eins.flac", "Fremd.flac", "zwei.flac"], Directory.GetFiles(_dir).Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase));
+    }
+}
+
+/// <summary>Stellt die Sprache um, die für alle Tests gilt: läuft darum allein.</summary>
+[CollectionDefinition("Sprache", DisableParallelization = true)]
+[Collection("Sprache")]
+public sealed class LanguageTests
+{
+    [Fact]
+    public void English_templates_give_the_same_names_as_the_german_ones()
+    {
+        var t = new TrackInfo(@"C:\m\a.flac") { Artist = "Gast", AlbumArtist = "Band", Album = "Eins", Title = "Lied", Genre = "Pop", Track = 3, Disc = 2, DiscCount = 2, Year = 2020 };
+        L.Set(UiLanguage.German);
+        var de = Renamer.BuiltInTemplates.Select(x => x.Pattern).ToList();
+        try
+        {
+            L.Set(UiLanguage.English);
+            var en = Renamer.BuiltInTemplates.Select(x => x.Pattern).ToList();
+            Assert.All(en, p => Assert.DoesNotContain("{Titel}", p));
+            Assert.Equal(de.Select(p => Renamer.Format(p, t)), en.Select(p => Renamer.Format(p, t)));
+        }
+        finally
+        {
+            L.Set(UiLanguage.German);
+        }
+    }
 }
