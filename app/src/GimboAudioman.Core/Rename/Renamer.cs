@@ -164,6 +164,10 @@ public static class Renamer
         return items.Select(i => dupes.Contains(i) && i.State == RenameState.Ok ? i with { State = RenameState.Conflict } : i).ToList();
     }
 
+    /// <summary>Was <see cref="Apply"/> vorhat, fürs Protokoll vor dem ersten Verschieben.</summary>
+    public static List<RenameMove> Planned(IEnumerable<RenameItem> items) =>
+        items.Where(i => i.State == RenameState.Ok).Select(i => new RenameMove(i.Old, i.New)).ToList();
+
     /// <summary>Nur Ok-Zeilen; übrige Bilder (cover.jpg …) ziehen mit, leere alte Ordner fallen weg; Rückgabe in Reihenfolge für Rückgängig.</summary>
     public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
@@ -189,7 +193,13 @@ public static class Renamer
         foreach (var (oldDir, newDir) in lastTargetDir)
         {
             if (string.Equals(oldDir, newDir, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(oldDir)) continue;
-            var rest = Directory.GetFileSystemEntries(oldDir);
+            string[] rest;
+            try { rest = Directory.GetFileSystemEntries(oldDir); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                errors.Add($"{Path.GetFileName(oldDir)}: {ex.Message}");
+                continue;
+            }
             bool IsImage(string f) => File.Exists(f) && ImageExtensions.Contains(Path.GetExtension(f).ToLowerInvariant());
             if (copy) rest = rest.Where(IsImage).ToArray();
             else if (rest.Length == 0 || !rest.All(IsImage)) continue;
@@ -213,19 +223,42 @@ public static class Renamer
         return done;
     }
 
-    /// <summary>Rückwärts, Kopien werden gelöscht; Rückgabe: was scheiterte, aber nachholbar ist (Datei noch da).</summary>
+    /// <summary>
+    /// Rückwärts, Kopien werden gelöscht (nur wenn die Quelle noch da ist). Rückgabe: was scheiterte, aber nachholbar ist:
+    /// Datei noch da, Laufwerk abgesteckt oder gar nichts gefunden (falscher Stick unter demselben Buchstaben).
+    /// </summary>
     public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
-        var left = new List<RenameMove>();
+        var left = new HashSet<RenameMove>();
+        var missing = new List<RenameMove>();
+        var found = false;
+        static string Drive(string path) => Path.GetPathRoot(path) ?? "";
+        // je Laufwerk nur einmal fragen: ist ein Netzlaufwerk weg, wartet jede Anfrage auf die Zeitüberschreitung
+        var offline = moves.SelectMany(m => new[] { Drive(m.From), Drive(m.To) }).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(d => d.Length > 0 && !Directory.Exists(d)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        errors.AddRange(offline.Select(d => L.T($"Laufwerk {d} ist nicht da.", $"Drive {d} is not there.")));
         for (var i = moves.Count - 1; i >= 0; i--)
         {
             var m = moves[i];
+            if (offline.Contains(Drive(m.From)) || offline.Contains(Drive(m.To)))
+            {
+                left.Add(m);
+                continue;
+            }
             progress?.Report((moves.Count - 1 - i, moves.Count, Path.GetFileName(m.To)));
             try
             {
-                if (!File.Exists(m.To)) throw new FileNotFoundException(L.T("Datei nicht mehr da.", "File no longer there."));
+                if (!File.Exists(m.To))
+                {
+                    // nie verschoben (der Lauf brach vorher ab) oder schon von Hand zurück
+                    if (File.Exists(m.From)) continue;
+                    missing.Add(m);
+                    throw new FileNotFoundException(L.T("Datei nicht mehr da.", "File no longer there."));
+                }
+                found = true;
                 if (copy)
                 {
+                    if (!File.Exists(m.From)) throw new IOException(L.T("Die Quelle gibt es nicht mehr, die Kopie bleibt.", "The source no longer exists, the copy stays."));
                     File.Delete(m.To);
                     continue;
                 }
@@ -236,11 +269,12 @@ public static class Renamer
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 errors.Add($"{Path.GetFileName(m.To)}: {ex.Message}");
-                if (File.Exists(m.To)) left.Insert(0, m);
+                if (File.Exists(m.To)) left.Add(m);
             }
         }
-        RemoveEmptyDirs(moves.Select(m => Path.GetDirectoryName(m.To)!), root);
-        return left;
+        if (!found) left.UnionWith(missing);
+        RemoveEmptyDirs(moves.Where(m => !left.Contains(m)).Select(m => Path.GetDirectoryName(m.To)!), root);
+        return moves.Where(left.Contains).ToList();
     }
 
     private static void Move(string from, string to)

@@ -180,6 +180,54 @@ public sealed class RenameTests : IDisposable
     }
 
     [Fact]
+    public void Undo_never_deletes_the_last_copy()
+    {
+        var src = Path.Combine(_dir, "quelle");
+        Directory.CreateDirectory(src);
+        var a = Path.Combine(src, "a.flac");
+        File.WriteAllText(a, "a");
+        var errors = new List<string>();
+        var dst = Path.Combine(_dir, "ziel");
+        var moves = Renamer.Apply(Renamer.Plan([T(a, "Eins", "Band", "Platte", 1)], src, Renamer.DefaultPattern, targetDir: dst), src, errors, copy: true);
+        File.Delete(a);
+
+        Assert.Equal(moves, Renamer.Undo(moves, dst, errors, copy: true));
+        Assert.Single(errors);
+        Assert.Equal("a", File.ReadAllText(moves[0].To));
+    }
+
+    [Fact]
+    public void Undo_keeps_everything_when_the_drive_or_all_files_are_missing()
+    {
+        var free = Enumerable.Range('D', 23).Select(c => (char)c + @":\").First(d => !Directory.Exists(d));
+        List<RenameMove> gone = [new(free + "alt1.mp3", free + "neu1.mp3"), new(free + "alt2.mp3", free + "neu2.mp3")];
+        var errors = new List<string>();
+        Assert.Equal(gone, Renamer.Undo(gone, free, errors));
+        Assert.Single(errors);
+        // ein anderer Stick unter demselben Buchstaben: nichts davon ist da
+        List<RenameMove> other = [new(Path.Combine(_dir, "alt.mp3"), Path.Combine(_dir, "neu.mp3"))];
+        Assert.Equal(other, Renamer.Undo(other, _dir, errors));
+    }
+
+    [Fact]
+    public void Planned_journal_undoes_a_run_that_broke_off()
+    {
+        var a = Path.Combine(_dir, "a.flac");
+        var b = Path.Combine(_dir, "b.flac");
+        File.WriteAllText(a, "a");
+        File.WriteAllText(b, "b");
+        var plan = Renamer.Plan([T(a, "Eins", "Band", "Platte", 1), T(b, "Zwei", "Band", "Platte", 2)], _dir, Renamer.DefaultPattern);
+        var planned = Renamer.Planned(plan);
+        var errors = new List<string>();
+        // Absturz nach der ersten Datei
+        Renamer.Apply(plan.Take(1), _dir, errors);
+
+        Assert.Empty(Renamer.Undo(planned, _dir, errors));
+        Assert.Empty(errors);
+        Assert.Equal(("a", "b"), (File.ReadAllText(a), File.ReadAllText(b)));
+    }
+
+    [Fact]
     public void Built_in_templates_are_valid_patterns()
     {
         foreach (var t in Renamer.BuiltInTemplates)

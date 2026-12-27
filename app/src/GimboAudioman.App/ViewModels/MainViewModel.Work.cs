@@ -309,12 +309,17 @@ public sealed partial class MainViewModel
         var root = RenameSource.Root;
         var copy = mode == RenameMode.Copy;
         var job = StartJob(title.TrimEnd('?'), SymbolRegular.Rename24);
+        // schon vor dem ersten Verschieben merken: auch nach einem Absturz mittendrin geht der Lauf dann zurück
+        var before = Renamer.LoadJournal(Store.RenameJournal);
+        Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, Renamer.Planned(items), target ?? "", copy));
         List<RenameMove> moves;
         try { moves = await Task.Run(() => Renamer.Apply(items, root, errors, copy, JobProgress(job))); }
         finally { job.End(); }
         if (!copy) Moved(moves, back: false);
         // ein Lauf ganz ohne Erfolg lässt das Rückgängig des vorigen stehen
         if (moves.Count > 0) KeepJournal(new Renamer.Journal(root, moves, target ?? "", copy), errors);
+        else if (before is not null) KeepJournal(before, errors);
+        else DropJournal();
         RefreshRename();
         var n = moves.Count(m => Codecs.IsAudio(m.To));
         Show(errors.Count == 0
