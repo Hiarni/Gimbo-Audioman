@@ -265,6 +265,19 @@ public sealed class RenameTests : IDisposable
     }
 
     [Fact]
+    public void Undo_of_a_finished_copy_keeps_files_changed_since()
+    {
+        string At(string n) => Path.Combine(_dir, n);
+        foreach (var n in new[] { "a.flac", "b.flac" }) File.WriteAllText(At(n), n);
+        var errors = new List<string>();
+        var done = Renamer.Apply([new(At("a.flac"), At("x.flac"), RenameState.Ok), new(At("b.flac"), At("y.flac"), RenameState.Ok)], _dir, errors, copy: true);
+        File.WriteAllText(At("y.flac"), "eigene Datei gleichen Namens");
+        Assert.Equal(At("y.flac"), Assert.Single(Renamer.Undo(done, _dir, errors, copy: true)).To);
+        Assert.Single(errors);
+        Assert.Equal(["a.flac", "b.flac", "y.flac"], Directory.GetFiles(_dir).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
     public void Undo_of_a_broken_off_copy_deletes_only_our_own_copies()
     {
         string At(params string[] p) => Path.Combine([_dir, .. p]);
@@ -280,7 +293,7 @@ public sealed class RenameTests : IDisposable
 
         var errors = new List<string>();
         // auch ein altes Protokoll, das „eins“ noch enthält, löscht das Original nicht
-        var left = Renamer.Undo([new(At("eins.flac"), At("Eins.flac")), .. planned], _dir, errors, copy: true, planned: true);
+        var left = Renamer.Undo([new(At("eins.flac"), At("Eins.flac")), .. planned], _dir, errors, copy: true);
         Assert.Equal(At("Fremd.flac"), Assert.Single(left).To);
         Assert.Single(errors);
         Assert.Equal(["drei.flac", "eins.flac", "Fremd.flac", "zwei.flac"], Directory.GetFiles(_dir).Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase));

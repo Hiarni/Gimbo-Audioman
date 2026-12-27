@@ -227,8 +227,7 @@ public static class Renamer
     /// Rückwärts, Kopien werden gelöscht (nur wenn die Quelle noch da ist). Rückgabe: was scheiterte, aber nachholbar ist:
     /// Datei noch da, Laufwerk abgesteckt oder gar nichts gefunden (falscher Stick unter demselben Buchstaben).
     /// </summary>
-    /// <param name="planned">Protokoll eines abgebrochenen Laufs: ob die Kopie von uns stammt, zeigen erst Größe und Änderungszeit.</param>
-    public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, bool planned = false, IProgress<(int Done, int Total, string Name)>? progress = null)
+    public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         var left = new HashSet<RenameMove>();
         var missing = new List<RenameMove>();
@@ -262,7 +261,8 @@ public static class Renamer
                     // nur Groß/Klein anders: das ist die Quelle selbst
                     if (SamePath(m.From, m.To)) continue;
                     if (!File.Exists(m.From)) throw new IOException(L.T("Die Quelle gibt es nicht mehr, die Kopie bleibt.", "The source no longer exists, the copy stays."));
-                    if (planned && !SameContent(m.From, m.To)) throw new IOException(L.T("Unvollständig oder nicht von hier, bleibt liegen.", "Incomplete or not created here, it stays."));
+                    // seither ersetzt oder bearbeitet, oder der Lauf brach mittendrin ab
+                    if (!SameContent(m.From, m.To)) throw new IOException(L.T("Nicht mehr gleich wie die Quelle, bleibt liegen.", "No longer the same as the source, it stays."));
                     File.Delete(m.To);
                     continue;
                 }
@@ -353,8 +353,8 @@ public static class Renamer
         }
     }
 
-    /// <summary>Der letzte Lauf: Quellordner, Verschiebungen, Zielordner (leer = im Quellordner) und ob kopiert wurde; Planned: vor dem Lauf geschrieben und nie bestätigt (Absturz).</summary>
-    public sealed record Journal(string Root, List<RenameMove> Moves, string Target = "", bool Copy = false, bool Planned = false)
+    /// <summary>Der letzte Lauf: Quellordner, Verschiebungen, Zielordner (leer = im Quellordner) und ob kopiert wurde.</summary>
+    public sealed record Journal(string Root, List<RenameMove> Moves, string Target = "", bool Copy = false)
     {
         /// <summary>Unter diesem Ordner verschwinden nach Rückgängig leere Ordner.</summary>
         public string CleanRoot => Target.Length > 0 ? Target : Root;

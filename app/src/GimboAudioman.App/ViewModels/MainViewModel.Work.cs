@@ -32,7 +32,8 @@ public sealed partial class MainViewModel
     /// <summary>Zeilen, deren Datei es nicht mehr gibt und deren Namen jetzt eine andere trägt: sonst stünde der Pfad doppelt da.</summary>
     internal static void DropOverwritten(ObservableCollection<TrackRow> rows, IReadOnlyDictionary<string, string> map)
     {
-        var targets = map.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // nur Ziele, auf die wirklich eine Zeile zieht: beim Rückgängig stehen auch nie verschobene Dateien in der Liste
+        var targets = rows.Select(r => map.GetValueOrDefault(r.Info.Path)).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var r in rows.Where(r => targets.Contains(r.Info.Path) && !map.ContainsKey(r.Info.Path)).ToList()) rows.Remove(r);
     }
 
@@ -334,7 +335,7 @@ public sealed partial class MainViewModel
         var job = StartJob(title.TrimEnd('?'), SymbolRegular.Rename24);
         // schon vor dem ersten Verschieben merken: auch nach einem Absturz mittendrin geht der Lauf dann zurück
         var before = Renamer.LoadJournal(Store.RenameJournal);
-        if (Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, Renamer.Planned(items, copy), target ?? "", copy, Planned: true)) is not null) DropJournal();
+        if (Renamer.SaveJournal(Store.RenameJournal, new Renamer.Journal(root, Renamer.Planned(items, copy), target ?? "", copy)) is not null) DropJournal();
         List<RenameMove> moves;
         try { moves = await Task.Run(() => Renamer.Apply(items, root, errors, copy, JobProgress(job))); }
         finally { job.End(); }
@@ -386,7 +387,7 @@ public sealed partial class MainViewModel
         var errors = new List<string>();
         var job = StartJob(L.T("Mache das Umbenennen rückgängig", "Undoing the rename"), SymbolRegular.ArrowUndo24);
         List<RenameMove> left;
-        try { left = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, j.Planned, JobProgress(job))); }
+        try { left = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, JobProgress(job))); }
         finally { job.End(); }
         var n = j.Moves.Count(m => Codecs.IsAudio(m.To)) - left.Count(m => Codecs.IsAudio(m.To));
         if (!j.Copy) Moved([.. j.Moves.Except(left)], back: true);
