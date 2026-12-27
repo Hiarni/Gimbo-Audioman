@@ -125,6 +125,8 @@ public sealed partial class MainViewModel : ObservableObject
         ConvertSource.CheckedChanged += UpdateConvertSummary;
         _target = settings.Target;
         _renamePattern = settings.RenamePattern == Renamer.DefaultPattern ? Renamer.Localize(Renamer.DefaultPattern) : settings.RenamePattern;
+        // gleich merken: was vor dem Wiederherstellen dazukommt, ersetzt die gemerkten Ordner sonst
+        if (settings.ReopenLast) LoadedPaths = [.. settings.LibraryPaths];
         LoadTemplates();
         RefreshRecent();
         CanUndoRename = Core.Rename.Renamer.LoadJournal(store.RenameJournal) is not null;
@@ -209,8 +211,7 @@ public sealed partial class MainViewModel : ObservableObject
                 TrackRow.ForgetThumbs();
                 KeepSelection(marked, typed);
             }
-            // beim Wiederherstellen nicht speichern: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
-            if (restoring) LoadedPaths = Settings.LibraryPaths.Count > 0 ? [.. Settings.LibraryPaths] : [.. paths];
+            if (restoring) LoadedPaths = [.. paths];
             else
             {
                 Settings.LibraryPaths = replace ? [.. paths] : [.. LoadedPaths.Union(paths, StringComparer.OrdinalIgnoreCase)];
@@ -228,7 +229,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 Root = Tracks.Count > 0 ? CommonFolder(Tracks.Select(t => t.Info.Path)) : "";
             }
-            ReportRead(rows.Length, unreadable);
+            if (!restoring || rows.Length > 0) ReportRead(rows.Length, unreadable);
             added = rows;
         }
         finally

@@ -130,12 +130,11 @@ public partial class App : Application
         await Vm.ResolveFfmpegAsync();
         if (settings.ReopenLast)
         {
-            // Was zuletzt offen war, wieder laden; verschwundene Ordner und Dateien (abgesteckte Laufwerke) fallen still weg.
-            static Task<List<string>> Still(List<string> p) => Task.Run(() => p.Where(x => Directory.Exists(x) || File.Exists(x)).ToList());
-            var lib = await Still(settings.LibraryPaths.Count > 0 ? settings.LibraryPaths : [settings.LastFolder]);
-            if (lib.Count > 0) await Vm.LoadAsync(lib, replace: true, restoring: true);
-            if (await Still(settings.RenamePaths) is { Count: > 0 } rp) await Vm.RenameSource.LoadAsync(rp, add: false, restoring: true);
-            if (await Still(settings.ConvertPaths) is { Count: > 0 } cp) await Vm.ConvertSource.LoadAsync(cp, add: false, restoring: true);
+            // Was zuletzt offen war, wieder laden. Abgesteckte Laufwerke bleiben gemerkt, eingelesen wird nur, was da ist.
+            if (settings.LibraryPaths.Count > 0) await Vm.LoadAsync([.. settings.LibraryPaths], replace: true, restoring: true);
+            else if (await Task.Run(() => Directory.Exists(settings.LastFolder))) await Vm.LoadAsync([settings.LastFolder], replace: true, restoring: true);
+            await Vm.RenameSource.LoadAsync([.. settings.RenamePaths], add: false, restoring: true);
+            await Vm.ConvertSource.LoadAsync([.. settings.ConvertPaths], add: false, restoring: true);
         }
         await Vm.CheckUpdateAutoAsync();
     }

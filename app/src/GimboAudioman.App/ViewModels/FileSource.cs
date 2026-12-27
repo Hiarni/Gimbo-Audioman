@@ -162,9 +162,11 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
             var known = Rows.Select(r => r.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             added = [.. rows.Where(r => r.Error is null && known.Add(r.Info.Path))];
             foreach (var r in added) Add(r);
-            Root = _paths.Count == 1 && await Task.Run(() => Directory.Exists(paths[0])) ? _paths[0] : Rows.Count > 0 ? MainViewModel.CommonFolder(Rows.Select(r => r.Info.Path)) : "";
-            vm.ReportRead(rows.Length, unreadable);
-            // beim Wiederherstellen nicht merken: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
+            // abgesteckte Laufwerke bleiben gemerkt, zählen hier aber nicht
+            var chosen = _paths.ToList();
+            var folder = await Task.Run(() => chosen.Where(p => Directory.Exists(p) || File.Exists(p)).ToList() is [var only] && Directory.Exists(only) ? only : null);
+            Root = folder ?? (Rows.Count > 0 ? MainViewModel.CommonFolder(Rows.Select(r => r.Info.Path)) : "");
+            if (!restoring || rows.Length > 0) vm.ReportRead(rows.Length, unreadable);
             if (App.Demo is null && !restoring)
             {
                 remember([.. _paths]);
