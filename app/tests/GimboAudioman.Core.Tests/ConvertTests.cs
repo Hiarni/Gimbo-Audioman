@@ -179,6 +179,19 @@ public sealed class ConvertTests : IDisposable
         Assert.Equal(half, r.Error is not null);
     }
 
+    [Theory]
+    [InlineData(96000, ConvertTarget.Mp3, "48000")]
+    [InlineData(176400, ConvertTarget.Mp3, "44100")]
+    [InlineData(192000, ConvertTarget.Aac, "96000")]
+    [InlineData(192000, ConvertTarget.Flac, "192000")]
+    [InlineData(44100, ConvertTarget.Opus, "48000")]
+    public void Normalize_picks_a_rate_the_encoder_can_do(int source, ConvertTarget target, string rate)
+    {
+        var plan = new ConvertPlan(new TrackInfo(@"C:\m\a.flac") { Codec = Codec.Flac, SampleRate = source }, @"C:\m\a.x", ConvertAction.Encode);
+        var args = Converter.Args(plan, target, new AppSettings { NormalizeOnConvert = true }, "o");
+        Assert.Equal(rate, args[args.IndexOf("-ar") + 1]);
+    }
+
     [Fact]
     public void Normalize_adds_loudnorm_and_reencodes_remux()
     {

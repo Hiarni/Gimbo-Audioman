@@ -158,12 +158,22 @@ public static class Converter
             if (s.NormalizeOnConvert)
             {
                 // EBU R128 auf -16 LUFS (Streaming-Lautheit), Spitzen unter -1,5 dB; loudnorm rechnet intern mit 192 kHz, darum Rate zurücksetzen
-                a.AddRange(["-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", target == ConvertTarget.Opus ? "48000" : (plan.Source.SampleRate > 0 ? plan.Source.SampleRate : 44100).ToString()]);
+                a.AddRange(["-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", Rate(plan.Source.SampleRate, target).ToString()]);
             }
         }
         if (target == ConvertTarget.Aac) a.AddRange(["-movflags", "+faststart"]);
         a.Add(output);
         return a;
+    }
+
+    /// <summary>Rate der Quelle, halbiert, bis der Encoder sie kann (MP3 bis 48 kHz, AAC bis 96 kHz).</summary>
+    private static int Rate(int source, ConvertTarget target)
+    {
+        if (target == ConvertTarget.Opus) return 48000;
+        var rate = source > 0 ? source : 44100;
+        var max = target switch { ConvertTarget.Mp3 => 48000, ConvertTarget.Aac => 96000, _ => int.MaxValue };
+        while (rate > max) rate /= 2;
+        return rate;
     }
 
     /// <summary>Wandelt um: erst in eine Zwischendatei neben dem Ziel, Tags und Cover dazu, dann umbenennen. Die Quelle bleibt.</summary>
