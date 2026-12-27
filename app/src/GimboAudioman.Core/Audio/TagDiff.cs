@@ -10,7 +10,7 @@ public static class TagDiff
 {
     public static readonly string[] Fields = ["Title", "Artist", "AlbumArtist", "Album", "Year", "Track", "Disc", "Genre", "Composer", "Comment", "Lyrics"];
 
-    private static string Num(uint n, uint of) => n == 0 ? "" : of > 0 ? $"{n} / {of}" : n.ToString();
+    private static string Num(uint n, uint of) => of > 0 ? $"{(n > 0 ? n : "–")} / {of}" : n > 0 ? n.ToString() : "";
 
     public static List<FieldChange> Changes(TrackInfo f, TagEdit e)
     {

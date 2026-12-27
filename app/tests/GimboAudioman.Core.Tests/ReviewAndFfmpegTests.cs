@@ -18,6 +18,14 @@ public sealed class TagDiffTests
     }
 
     [Fact]
+    public void Count_without_a_number_is_a_change_too()
+    {
+        var c = Assert.Single(TagDiff.Changes(new TrackInfo("a.mp3"), new TagEdit { TrackCount = 12 }));
+        Assert.Equal(("Track", "", "– / 12"), (c.Field, c.Old, c.New));
+        Assert.Equal(12u, TagDiff.Keep(new TagEdit { TrackCount = 12 }, ["Track"]).TrackCount);
+    }
+
+    [Fact]
     public void Keep_drops_unticked_fields_and_counts_go_with_their_number()
     {
         var edit = new TagEdit { Title = "T", Album = "A", Track = 3, TrackCount = 9, Comment = "c" };
