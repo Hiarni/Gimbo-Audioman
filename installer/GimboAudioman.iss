@@ -87,3 +87,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Type: files; Name: "{app}\{#AppExe}.old"
 Type: files; Name: "{app}\{#AppExe}.new"
 Type: files; Name: "{app}\.gimbo-update-*"
+; entpacktes und aktualisiertes ffmpeg (über 100 MB)
+Type: filesandordirs; Name: "{localappdata}\GimboAudioman\ffmpeg"
+Type: filesandordirs; Name: "{localappdata}\GimboAudioman\ffmpeg-update"
+Type: dirifempty; Name: "{localappdata}\GimboAudioman"
