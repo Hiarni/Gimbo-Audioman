@@ -225,7 +225,17 @@ public sealed class SettingsStore
         }
         if (s is null)
             throw new InvalidDataException(L.T("Die Datei ist keine Sicherung der Einstellungen von Gimbo Audioman.", "The file is not a backup of Gimbo Audioman's settings."));
-        File.WriteAllText(PendingRestoreFile, text);
+        // eine fremde Sicherung darf kein ffmpeg nennen, das danach ungefragt startet: nur Ordner, die hier schon gelten
+        var now = TryRead(SettingsFile);
+        if (s.FfmpegMode == Media.FfmpegMode.Custom && !Media.FfmpegSetup.Same(s.FfmpegDir, now?.FfmpegDir)) (s.FfmpegMode, s.FfmpegDir) = (Media.FfmpegMode.Auto, "");
+        (s.FfmpegUpdateDir, s.FfmpegPreviousDir) = (now?.FfmpegUpdateDir ?? "", now?.FfmpegPreviousDir ?? "");
+        File.WriteAllText(PendingRestoreFile, JsonSerializer.Serialize(s, Json));
+    }
+
+    private static AppSettings? TryRead(string file)
+    {
+        try { return File.Exists(file) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(file), Json) : null; }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { return null; }
     }
 
     public void CancelRestore()
