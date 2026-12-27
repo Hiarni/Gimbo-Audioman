@@ -138,12 +138,12 @@ public sealed class ConvertTests : IDisposable
 
     private Task<string> MakeFlacAsync() => MakeAsync("flac");
 
-    private async Task<string> MakeAsync(string ext)
+    private async Task<string> MakeAsync(string ext, int seconds = 1)
     {
         var exe = Ffmpeg.Find();
         Skip.If(exe is null, "ffmpeg nicht gefunden (FFMPEG_DIR setzen)");
         var file = Path.Combine(_dir, $"ton-{Guid.NewGuid().ToString("N")[..4]}.{ext}");
-        var r = await Ffmpeg.RunAsync(exe!, ["-hide_banner", "-nostdin", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-ac", "2", file]);
+        var r = await Ffmpeg.RunAsync(exe!, ["-hide_banner", "-nostdin", "-y", "-f", "lavfi", "-i", $"sine=frequency=440:duration={seconds}", "-ac", "2", file]);
         Assert.True(r.ExitCode == 0, r.StdErr);
         return file;
     }
@@ -163,6 +163,20 @@ public sealed class ConvertTests : IDisposable
         // ohne Ersetzen bleibt das Video liegen: Ton herausziehen geht weiter
         Assert.Equal(ConvertAction.Remux, Converter.Plan(src, ConvertTarget.Aac, new AppSettings(), null).Action);
         Assert.False(TagIo.Read(await MakeAsync("m4a")).HasVideo);
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cut_off_source_is_reported_so_it_is_never_replaced(bool half)
+    {
+        var flac = await MakeAsync("flac", seconds: 10);
+        var plan = Converter.Plan(TagIo.Read(flac), ConvertTarget.Opus, new AppSettings(), null);
+        if (half)
+            using (var f = File.OpenWrite(flac)) f.SetLength(f.Length / 2);
+        var r = await Converter.RunAsync(plan, ConvertTarget.Opus, new AppSettings());
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal(half, r.Error is not null);
     }
 
     [Fact]

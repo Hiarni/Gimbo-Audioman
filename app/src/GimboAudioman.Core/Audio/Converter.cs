@@ -182,6 +182,7 @@ public static class Converter
             var r = await Ffmpeg.RunAsync(exe, Args(plan, target, s, temp), ct).ConfigureAwait(false);
             if (r.ExitCode != 0 || !File.Exists(temp))
                 return new(false, before, 0, LastLine(r.StdErr));
+            var cut = Cut(plan.Source, temp, r.StdErr);
             try
             {
                 TagIo.CopyAll(plan.Source.Path, temp, s.CoverSize);
@@ -194,7 +195,7 @@ public static class Converter
                 return new(true, before, new FileInfo(plan.Target).Length, L.T("Tags nicht übernommen: ", "Tags not copied: ") + ex.Message);
             }
             File.Move(temp, plan.Target);
-            return new(true, before, new FileInfo(plan.Target).Length);
+            return new(true, before, new FileInfo(plan.Target).Length, cut);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
@@ -204,6 +205,17 @@ public static class Converter
         {
             try { if (File.Exists(temp)) File.Delete(temp); } catch { }
         }
+    }
+
+    /// <summary>Beschädigte Quelle oder Lesefehler: ffmpeg endet trotzdem mit 0 und schreibt, was es bekam. Meldung statt null, dann wird die Quelle nie ersetzt.</summary>
+    private static string? Cut(TrackInfo src, string output, string log)
+    {
+        // Dauer von MP3 und .aac ohne Kopfdaten ist nur geschätzt, der Vergleich schlüge falsch an
+        var known = src.Codec != Codec.Mp3 && !src.Path.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) && src.Duration > TimeSpan.Zero;
+        var got = TagIo.TryRead(output, out _).Duration;
+        if (known && src.Duration - got > TimeSpan.FromSeconds(1))
+            return L.T($"Quelle beschädigt: nur {Eta.Clock(got)} von {Eta.Clock(src.Duration)} umgewandelt", $"source damaged: only {Eta.Clock(got)} of {Eta.Clock(src.Duration)} converted");
+        return log.Contains("Error during demuxing", StringComparison.OrdinalIgnoreCase) ? L.T("Lesefehler in der Quelle, Ton evtl. unvollständig", "read error in the source, sound may be incomplete") : null;
     }
 
     // ungefähre Durchschnitts-Bitrate von LAME je VBR-Stufe V0 … V9 (kbit/s)
