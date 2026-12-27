@@ -128,6 +128,9 @@ public sealed class ToolsTests : IDisposable
         var c = Assert.Single(TagDiff.Changes(new TrackInfo("a.mp3"), new TagEdit { Lyrics = "Zeile eins\nZeile zwei\n" }));
         Assert.Equal("Lyrics", c.Field);
         Assert.StartsWith("Zeile eins … (2", c.New);
+        Assert.Equal("", c.Old);
+        // ein vorhandener Text darf nicht als leer erscheinen: er wird überschrieben
+        Assert.NotEqual("", Assert.Single(TagDiff.Changes(new TrackInfo("a.mp3") { HasLyrics = true }, new TagEdit { Lyrics = "x" })).Old);
         Assert.Equal("x", TagDiff.Keep(new TagEdit { Lyrics = "x" }, ["Lyrics"]).Lyrics);
         Assert.Null(TagDiff.Keep(new TagEdit { Lyrics = "x" }, ["Title"]).Lyrics);
     }

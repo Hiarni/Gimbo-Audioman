@@ -35,8 +35,8 @@ public static class TagDiff
         Text("Genre", f.Genre, e.Genre);
         Text("Composer", f.Composer, e.Composer);
         Text("Comment", f.Comment, e.Comment);
-        // TrackInfo kennt den alten Liedtext nicht: bisher bleibt leer, neu ist die erste Zeile mit der Zeilenzahl
-        if (e.Lyrics is { } ly) list.Add(new("Lyrics", "", Short(ly)));
+        // TrackInfo weiß nur, ob ein Liedtext da ist; neu ist die erste Zeile mit der Zeilenzahl
+        if (e.Lyrics is { } ly) list.Add(new("Lyrics", f.HasLyrics ? L.T("vorhanden", "present") : "", Short(ly)));
         return list;
     }
 

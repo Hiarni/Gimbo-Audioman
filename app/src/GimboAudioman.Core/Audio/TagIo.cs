@@ -45,6 +45,7 @@ public sealed record TrackInfo(string Path)
     public long Size { get; init; }
     /// <summary>Musikvideo (.mp4 …): beim Umwandeln bleibt davon nur der Ton.</summary>
     public bool HasVideo { get; init; }
+    public bool HasLyrics { get; init; }
 
     public bool Lossless => Codecs.IsLossless(Codec);
 }
@@ -146,7 +147,23 @@ public static class TagIo
             Covers = t.Pictures?.Length ?? 0,
             Size = f.Length,
             HasVideo = p?.MediaTypes.HasFlag(MediaTypes.Video) == true,
+            HasLyrics = !string.IsNullOrWhiteSpace(t.Lyrics),
         };
+    }
+
+    /// <summary>MP3, deren Kopfdaten die Zahl der Tonblöcke nennen (Xing, VBRI); ohne sie ist die Dauer aus der Größe geschätzt.</summary>
+    public static bool HasExactLength(string mp3)
+    {
+        try
+        {
+            using var f = File.Create(mp3);
+            return f.Properties?.Codecs.OfType<TagLib.Mpeg.AudioHeader>().Any(h => h.XingHeader.Present || h.VBRIHeader.Present) == true;
+        }
+        // TagLib wirft bei kaputten Dateien alles Mögliche
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>Beschädigt oder kein Audio: nur Pfad und Codec nach Endung.</summary>
@@ -223,7 +240,8 @@ public static class TagIo
             var pic = pics.FirstOrDefault(p => p.Type == PictureType.FrontCover) ?? pics.FirstOrDefault();
             return pic?.Data?.Data;
         }
-        catch (Exception ex) when (ex is CorruptFileException or UnsupportedFormatException or IOException or UnauthorizedAccessException)
+        // TagLib wirft bei kaputten Dateien alles Mögliche
+        catch (Exception)
         {
             return null;
         }
