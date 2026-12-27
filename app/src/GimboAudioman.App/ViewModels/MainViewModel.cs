@@ -113,8 +113,8 @@ public sealed partial class MainViewModel : ObservableObject
             _noticeTimer.Stop();
             NoticeOpen = false;
         };
-        RenameSource = new FileSource(this, p => Settings.RenamePaths = p);
-        ConvertSource = new FileSource(this, p => Settings.ConvertPaths = p);
+        RenameSource = new FileSource(this, settings.ReopenLast ? settings.RenamePaths : [], p => Settings.RenamePaths = p);
+        ConvertSource = new FileSource(this, settings.ReopenLast ? settings.ConvertPaths : [], p => Settings.ConvertPaths = p);
         RenameSource.Changed += RefreshRename;
         ConvertSource.Changed += () =>
         {

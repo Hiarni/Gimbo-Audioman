@@ -445,7 +445,9 @@ public sealed partial class MainViewModel
     private bool _convertPlanned;
     /// <summary>Während des Umwandelns wurde die Auswahl neu geladen: danach neu planen.</summary>
     private bool _convertAgain;
-    private (OutputMode, string) _plannedFor;
+    private (OutputMode, string, bool, bool) _plannedFor;
+    /// <summary>Alles, wovon <see cref="Converter.Plan"/> abhängt.</summary>
+    private (OutputMode, string, bool, bool) PlanSettings => (Settings.OutputMode, Settings.OutputFolder, Settings.ConvertLossy, Settings.NormalizeOnConvert);
 
     /// <summary>Im Hintergrund wie <see cref="RefreshRename"/>.</summary>
     public async void RefreshConvert()
@@ -459,7 +461,7 @@ public sealed partial class MainViewModel
         var root = ConvertSource.Root;
         var rows = ConvertSource.Rows.Select(r => (Row: r, r.Info)).ToList();
         var target = Target;
-        _plannedFor = (Settings.OutputMode, Settings.OutputFolder);
+        _plannedFor = PlanSettings;
         List<ConvertPlan> Plan()
         {
             // zwei Quellen mit demselben Ziel (Song.flac und Song.wav): nur die erste wird umgewandelt, die zweite heißt „Ziel vorhanden“

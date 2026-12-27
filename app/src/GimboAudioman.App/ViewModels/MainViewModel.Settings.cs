@@ -132,7 +132,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(OutputText));
         // auch während noch geplant wird (Liste leer): der Plan mischte sonst alte und neue Einstellungen
         if (!Converting && !ConvertSource.IsEmpty) RefreshConvert();
-        else if (Converting && _plannedFor != (Settings.OutputMode, Settings.OutputFolder)) _convertAgain = true;
+        else if (Converting && _plannedFor != PlanSettings) _convertAgain = true;
     }
 
     [RelayCommand]

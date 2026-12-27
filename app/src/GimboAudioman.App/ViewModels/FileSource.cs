@@ -7,9 +7,10 @@ using GimboAudioman.Core.Util;
 namespace GimboAudioman.App.ViewModels;
 
 /// <summary>Eigene Auswahl von Ordnern und Dateien für Umbenennen und Konvertieren.</summary>
-public sealed partial class FileSource(MainViewModel vm, Action<List<string>> remember) : ObservableObject
+/// <param name="remembered">Zuletzt Geöffnetes, das gleich noch eingelesen wird: was vorher dazukommt, ersetzt es sonst.</param>
+public sealed partial class FileSource(MainViewModel vm, List<string> remembered, Action<List<string>> remember) : ObservableObject
 {
-    private readonly List<string> _paths = [];
+    private readonly List<string> _paths = [.. remembered];
     private bool _filledOnce;
 
     public ObservableCollection<TrackRow> Rows { get; } = [];
@@ -126,7 +127,7 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
     /// <summary>Beim ersten Öffnen der Seite: leer, aber die Bibliothek hat etwas, dann das nehmen.</summary>
     public async Task FillOnceAsync()
     {
-        if (_filledOnce || !IsEmpty || vm.Writing) return;
+        if (_filledOnce || !IsEmpty || _paths.Count > 0 || vm.Writing) return;
         _filledOnce = true;
         if (vm.Tracks.Count > 0) await FromLibrary();
     }
