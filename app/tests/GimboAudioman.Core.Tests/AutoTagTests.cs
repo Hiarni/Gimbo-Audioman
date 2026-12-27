@@ -218,6 +218,18 @@ public sealed class LookupTests
         Assert.Empty((await new Deezer(http).GetAlbumAsync("dz:1")).Tracks);
     }
 
+    [Fact]
+    public async Task Deezer_error_answers_are_retried_or_reported_as_request_error()
+    {
+        var asked = 0;
+        using var busy = new HttpClient(new FakeWeb(_ => FakeWeb.Json(asked++ == 0 ? "{\"error\":{\"code\":4,\"message\":\"Quota\"}}" : "{\"data\":[]}")));
+        Assert.Empty(await new Deezer(busy).SearchTracksAsync("Band", "Lied"));
+        Assert.True(asked > 1);
+        using var gone = new HttpClient(new FakeWeb(_ => FakeWeb.Json("{\"error\":{\"code\":800,\"message\":\"no data\"}}")));
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => new Deezer(gone).GetAlbumAsync("dz:1"));
+        Assert.Contains("no data", ex.Message);
+    }
+
     [Theory]
     [InlineData("null")]
     [InlineData("[]")]

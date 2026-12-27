@@ -35,13 +35,15 @@ public sealed class Deezer(HttpClient http)
                 }
                 // Fehler kommen mit Status 200 als {"error":{…}}; Code 4 = zu viele Anfragen: kurz warten, noch einmal
                 if (!doc.RootElement.TryGetProperty("error", out var err)) return doc;
+                // vor dem Freigeben auslesen: danach wirft jeder Zugriff
+                var (code, message) = (Int(err, "code"), Str(err, "message"));
                 doc.Dispose();
-                if (Int(err, "code") == 4 && attempt < 2)
+                if (code == 4 && attempt < 2)
                 {
                     await Task.Delay(2000, ct).ConfigureAwait(false);
                     continue;
                 }
-                throw new HttpRequestException("Deezer: " + Str(err, "message"));
+                throw new HttpRequestException("Deezer: " + message);
             }
         }
         finally
