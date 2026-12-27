@@ -12,6 +12,52 @@
 
 </div>
 
+## 1.4.0
+
+- New interface in the style of Gimbo Bench, dark and light
+- Start page: how complete the library is, what is missing, recently opened folders
+- Sidebar with labels or icons only
+- Notification area: a click shows a card with the status, a double click opens the window
+- Own notices when a run is done or an update is available (can be turned off)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-28.svg" alt="28 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Updates from within the program work again, so far every new version was rejected |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A stalled download no longer blocks the program and can be cancelled |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The automatic update waits for unsaved tags; if the new version does not start, the current one stays |
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | Damaged and cut-off sources are detected, “Replace source” keeps them |
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | “Replace source” leaves music videos alone instead of keeping only their sound |
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | “Even out volume” also works for sources above 48 kHz (MP3) and 96 kHz (AAC) |
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | Sort names and ReplayGain are kept when converting |
+| <picture><img src="https://img.shields.io/badge/Convert-0EA5E9?style=flat-square" alt="Convert"></picture> | A second “Convert” only does the rest; switches changed meanwhile apply afterwards |
+| <picture><img src="https://img.shields.io/badge/Rename-EC4899?style=flat-square" alt="Rename"></picture> | Undo deletes a copy only if its source still exists and the copy has not been changed since |
+| <picture><img src="https://img.shields.io/badge/Rename-EC4899?style=flat-square" alt="Rename"></picture> | Undo waits for unplugged drives and also works after a crash in the middle of renaming |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Typed tags are no longer lost when changing rows, loading or exiting, the program asks first |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | If saving breaks off while the file is swapped, the track is kept |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Saving also works while the track is playing |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | The number of tracks or discs can be saved without a number |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | The review window shows that lyrics already exist |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | The filters “Incomplete”, “No cover” and “Lossy” work right away |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | F5 reloads all added folders instead of only the first and keeps the selection and typed tags |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Folders on unplugged drives stay remembered |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Slow drives no longer freeze the window |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | “Tag automatically” also compares lengths and prefers the studio over the live version |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | Albums with the same name are no longer mixed up; if Deezer has no image, it comes from iTunes |
+| <picture><img src="https://img.shields.io/badge/Online_search-8B5CF6?style=flat-square" alt="Online search"></picture> | An error from Deezer no longer stops the search |
+| <picture><img src="https://img.shields.io/badge/Tools-14B8A6?style=flat-square" alt="Tools"></picture> | ReplayGain is written to .aac files too |
+| <picture><img src="https://img.shields.io/badge/Interface-F59E0B?style=flat-square" alt="Interface"></picture> | Folders can be dropped over text boxes too, F5 works right after switching pages |
+| <picture><img src="https://img.shields.io/badge/Interface-F59E0B?style=flat-square" alt="Interface"></picture> | The mouse wheel scrolls the page on when the list ends |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | A backup from another PC no longer sets a foreign ffmpeg folder |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | C:\ffmpeg is no longer used unasked, choose your own folder in the settings |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | Uninstalling also removes the unpacked ffmpeg (over 100 MB) |
+
+</details>
+
 ## 1.3.2
 
 - Normalize loudness writes R128_TRACK_GAIN for Opus, the value Opus players read

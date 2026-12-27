@@ -36,6 +36,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG and more · tags and covers from iTunes and D
 
 | Area | What it does |
 |---|---|
+| **Start** | How complete the library is, what is missing, recently opened folders |
 | **Library** | Reads folders, quality at a glance, search, sorting, filters (Incomplete, No cover, Lossy, Duplicates), preview |
 | **Tags and covers** | One or many files at once; covers as standard JPEG that every device shows |
 | **Search online** | Find the album on iTunes and Deezer and give each file its track |
@@ -43,11 +44,12 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG and more · tags and covers from iTunes and D
 | **Tools** | Tags from file names, edit text, lyrics, even out volume (ReplayGain), playlist |
 | **Rename** | By pattern or template, with preview and undo; images move along |
 | **Convert** | To Opus, AAC, MP3, FLAC or WAV, with tags and covers; free choice of target |
+| **Notification area** | Runs in the background on request, with a status card and a notice when something is done |
 | **Updates** | Signed and verified, automatic on request; changelog built in |
 
 ## What works, what doesn’t
 
-- **Formats:** MP3, AAC/M4A, ALAC, FLAC, Opus, Ogg, WAV, AIFF, APE, WavPack and WMA. ReplayGain only for FLAC, Ogg, Opus, MP3 and M4A.
+- **Formats:** MP3, AAC/M4A, ALAC, FLAC, Opus, Ogg, WAV, AIFF, APE, WavPack and WMA. ReplayGain only for FLAC, Ogg, Opus, MP3, AAC and M4A.
 - **Lossy stays lossy:** MP3 and AAC are not compressed again by default; a switch allows it for devices that only play one format. FLAC from MP3 brings no quality back.
 - **Online:** It finds what iTunes or Deezer know. Your own compilations and rare recordings stay open and can be tagged by hand.
 
@@ -57,7 +59,7 @@ Gimbo Audioman writes nothing you have not seen first.
 
 - Every change to tags and covers is shown in the review window first and can be unticked one by one.
 - Tags are written via a copy; a full or unplugged stick does not damage the file.
-- Converting always writes a new file and keeps the source, unless you choose “Replace source” (recycle bin).
+- Converting always writes a new file and keeps the source, unless you choose “Replace source” (recycle bin). Damaged sources are reported and never replaced.
 - Renaming can be undone, even after a restart.
 - No account, no telemetry. Connects only to GitHub (updates, ffmpeg update) and, on request or when tagging automatically, to Apple’s iTunes search, Deezer and their image servers, and LRCLIB (lyrics). Only search terms are sent.
 
@@ -65,16 +67,20 @@ Gimbo Audioman writes nothing you have not seen first.
 
 <table>
 <tr>
+<td width="50%"><img src="docs/screenshots/en/start.png" alt="Start"><br><sub><b>Start</b></sub></td>
 <td width="50%"><img src="docs/screenshots/en/suchen.png" alt="Search online"><br><sub><b>Search online and assign</b></sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/screenshots/en/pruefen.png" alt="Review changes"><br><sub><b>Review first, then write</b></sub></td>
-</tr>
-<tr>
 <td width="50%"><img src="docs/screenshots/en/umbenennen.png" alt="Rename"><br><sub><b>Rename with preview</b></sub></td>
-<td width="50%"><img src="docs/screenshots/en/konvertieren.png" alt="Convert"><br><sub><b>Convert</b></sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/en/einstellungen.png" alt="Settings"><br><sub><b>Settings</b></sub></td>
-<td><img src="docs/screenshots/en/bibliothek-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/konvertieren.png" alt="Convert"><br><sub><b>Convert</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/einstellungen.png" alt="Settings"><br><sub><b>Settings</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/start-schmal.png" alt="Narrow sidebar"><br><sub><b>Sidebar with icons only</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/bibliothek-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
 </tr>
 </table>
 

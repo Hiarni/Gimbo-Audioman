@@ -12,6 +12,52 @@
 
 </div>
 
+## 1.4.0
+
+- Neue Oberfläche im Stil von Gimbo Bench, dunkel und hell
+- Startseite: wie vollständig die Bibliothek ist, was fehlt, zuletzt geöffnete Ordner
+- Seitenleiste mit Beschriftung oder nur mit Symbolen
+- Infobereich: Klick zeigt eine Karte mit dem Stand, Doppelklick öffnet das Fenster
+- Eigene Hinweise, wenn ein Lauf fertig oder ein Update da ist (abschaltbar)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-28.svg" alt="28 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Updates aus dem Programm klappen wieder, bisher wurde jede neue Version abgelehnt |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein hängender Download sperrt das Programm nicht mehr und lässt sich abbrechen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Das automatische Update wartet auf ungespeicherte Tags; startet die neue Version nicht, bleibt die bisherige |
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | Beschädigte und abgeschnittene Quellen werden erkannt, „Quelle ersetzen“ behält sie |
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | „Quelle ersetzen“ lässt Musikvideos in Ruhe, statt nur ihren Ton zu behalten |
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | „Lautstärke angleichen“ klappt auch bei Quellen über 48 kHz (MP3) und 96 kHz (AAC) |
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | Sortiernamen und ReplayGain bleiben beim Umwandeln erhalten |
+| <picture><img src="https://img.shields.io/badge/Konvertieren-0EA5E9?style=flat-square" alt="Konvertieren"></picture> | Ein zweites „Umwandeln“ macht nur den Rest; Schalter, die währenddessen geändert werden, gelten danach |
+| <picture><img src="https://img.shields.io/badge/Umbenennen-EC4899?style=flat-square" alt="Umbenennen"></picture> | Rückgängig löscht eine Kopie nur, wenn die Quelle noch da ist und die Kopie seither nicht geändert wurde |
+| <picture><img src="https://img.shields.io/badge/Umbenennen-EC4899?style=flat-square" alt="Umbenennen"></picture> | Rückgängig wartet auf abgesteckte Laufwerke und geht auch nach einem Absturz mitten im Umbenennen |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Getippte Tags gehen beim Wechseln der Zeile, Laden und Beenden nicht mehr verloren, das Programm fragt nach |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Bricht das Speichern beim Tausch der Datei ab, bleibt das Lied erhalten |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Speichern klappt auch, während der Titel gerade läuft |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Die Titel- oder CD-Anzahl lässt sich auch ohne Nummer speichern |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Das Prüffenster zeigt, dass schon ein Liedtext da ist |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Die Filter „Unvollständig“, „Ohne Cover“ und „Verlustbehaftet“ wirken sofort |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | F5 lädt alle hinzugefügten Ordner statt nur des ersten und behält Auswahl und getippte Tags |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Ordner auf abgesteckten Laufwerken bleiben gemerkt |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Langsame Laufwerke halten das Fenster nicht mehr an |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | „Automatisch taggen“ vergleicht auch die Längen und nimmt die Studio- vor der Live-Fassung |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | Gleichnamige Alben werden nicht mehr verwechselt; fehlt das Bild bei Deezer, kommt es von iTunes |
+| <picture><img src="https://img.shields.io/badge/Online--Suche-8B5CF6?style=flat-square" alt="Online-Suche"></picture> | Eine Fehlerantwort von Deezer bricht die Suche nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Werkzeuge-14B8A6?style=flat-square" alt="Werkzeuge"></picture> | ReplayGain wird auch in .aac-Dateien geschrieben |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-F59E0B?style=flat-square" alt="Oberfläche"></picture> | Ordner lassen sich auch über Textfeldern fallen lassen, F5 wirkt gleich nach dem Seitenwechsel |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-F59E0B?style=flat-square" alt="Oberfläche"></picture> | Das Mausrad scrollt die Seite weiter, wenn die Liste zu Ende ist |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Eine Sicherung von einem anderen PC stellt keinen fremden ffmpeg-Ordner mehr ein |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | C:\ffmpeg wird nicht mehr ungefragt genutzt, eigener Ordner in den Einstellungen |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Das Deinstallieren entfernt auch das entpackte ffmpeg (über 100 MB) |
+
+</details>
+
 ## 1.3.2
 
 - Lautstärke angleichen schreibt bei Opus R128_TRACK_GAIN, den Wert, den Opus-Player lesen

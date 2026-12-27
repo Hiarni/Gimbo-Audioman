@@ -182,7 +182,7 @@ public sealed partial class MainViewModel
         rows = rows.Where(r => Loudness.CanWrite(r.Info.Codec)).ToList();
         if (rows.Count == 0)
         {
-            Show(L.T("ReplayGain geht nur bei FLAC, Ogg, Opus, MP3 und M4A.", "ReplayGain only works with FLAC, Ogg, Opus, MP3 and M4A."), UiTone.Warn);
+            Show(L.T("ReplayGain geht nur bei FLAC, Ogg, Opus, MP3, AAC und M4A.", "ReplayGain only works with FLAC, Ogg, Opus, MP3, AAC and M4A."), UiTone.Warn);
             return;
         }
         using var cts = new CancellationTokenSource();

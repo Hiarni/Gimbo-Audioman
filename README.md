@@ -36,6 +36,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von iTunes und Dee
 
 | Bereich | Was es tut |
 |---|---|
+| **Start** | Wie vollständig die Bibliothek ist, was fehlt, zuletzt geöffnete Ordner |
 | **Bibliothek** | Ordner einlesen, Qualität auf einen Blick, Suche, Sortieren, Filter (Unvollständig, Ohne Cover, Verlustbehaftet, Doppelte), Reinhören |
 | **Tags und Cover** | Eine oder viele Dateien auf einmal; Cover als Standard-JPEG, das jedes Gerät zeigt |
 | **Online suchen** | Album bei iTunes und Deezer finden und jeder Datei ihren Titel zuordnen |
@@ -43,11 +44,12 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von iTunes und Dee
 | **Werkzeuge** | Tags aus Dateinamen, Text bearbeiten, Liedtexte, Lautstärke angleichen (ReplayGain), Wiedergabeliste |
 | **Umbenennen** | Nach Muster oder Vorlage, mit Vorschau und Rückgängig; Bilder ziehen mit um |
 | **Konvertieren** | Nach Opus, AAC, MP3, FLAC oder WAV, mit Tags und Cover; Ziel frei wählbar |
+| **Infobereich** | Läuft auf Wunsch im Hintergrund, mit Karte zum Stand und Hinweis, wenn etwas fertig ist |
 | **Updates** | Signiert und geprüft, auf Wunsch automatisch; Changelog eingebaut |
 
 ## Was geht, was nicht
 
-- **Formate:** MP3, AAC/M4A, ALAC, FLAC, Opus, Ogg, WAV, AIFF, APE, WavPack und WMA. ReplayGain nur bei FLAC, Ogg, Opus, MP3 und M4A.
+- **Formate:** MP3, AAC/M4A, ALAC, FLAC, Opus, Ogg, WAV, AIFF, APE, WavPack und WMA. ReplayGain nur bei FLAC, Ogg, Opus, MP3, AAC und M4A.
 - **Verlustbehaftet bleibt verlustbehaftet:** MP3 und AAC werden von sich aus nicht noch einmal komprimiert; ein Schalter erlaubt es für Geräte, die nur ein Format abspielen. FLAC aus MP3 bringt keine Qualität zurück.
 - **Online:** Gefunden wird, was iTunes oder Deezer kennen. Eigene Sampler und seltene Aufnahmen bleiben offen und lassen sich von Hand taggen.
 
@@ -57,7 +59,7 @@ Gimbo Audioman schreibt nichts, was du nicht vorher gesehen hast.
 
 - Jede Änderung an Tags und Cover steht vorher im Prüffenster und lässt sich einzeln abwählen.
 - Tags werden über eine Kopie geschrieben; ein voller oder abgezogener Stick beschädigt die Datei nicht.
-- Konvertieren schreibt immer eine neue Datei, die Quelle bleibt, außer du wählst „Quelle ersetzen“ (Papierkorb).
+- Konvertieren schreibt immer eine neue Datei, die Quelle bleibt, außer du wählst „Quelle ersetzen“ (Papierkorb). Beschädigte Quellen werden gemeldet und nie ersetzt.
 - Umbenennen lässt sich zurücknehmen, auch nach einem Neustart.
 - Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates, ffmpeg-Update) und auf Knopfdruck oder beim automatischen Taggen mit der iTunes-Suche von Apple, Deezer und deren Bildservern sowie mit LRCLIB (Liedtexte). Gesendet werden nur Suchbegriffe.
 
@@ -65,16 +67,20 @@ Gimbo Audioman schreibt nichts, was du nicht vorher gesehen hast.
 
 <table>
 <tr>
+<td width="50%"><img src="docs/screenshots/start.png" alt="Start"><br><sub><b>Start</b></sub></td>
 <td width="50%"><img src="docs/screenshots/suchen.png" alt="Online suchen"><br><sub><b>Online suchen und zuordnen</b></sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/screenshots/pruefen.png" alt="Änderungen prüfen"><br><sub><b>Erst prüfen, dann schreiben</b></sub></td>
-</tr>
-<tr>
 <td width="50%"><img src="docs/screenshots/umbenennen.png" alt="Umbenennen"><br><sub><b>Umbenennen mit Vorschau</b></sub></td>
-<td width="50%"><img src="docs/screenshots/konvertieren.png" alt="Konvertieren"><br><sub><b>Konvertieren</b></sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/einstellungen.png" alt="Einstellungen"><br><sub><b>Einstellungen</b></sub></td>
-<td><img src="docs/screenshots/bibliothek-hell.png" alt="Helles Design"><br><sub><b>Helles Design</b></sub></td>
+<td width="50%"><img src="docs/screenshots/konvertieren.png" alt="Konvertieren"><br><sub><b>Konvertieren</b></sub></td>
+<td width="50%"><img src="docs/screenshots/einstellungen.png" alt="Einstellungen"><br><sub><b>Einstellungen</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/start-schmal.png" alt="Schmale Seitenleiste"><br><sub><b>Seitenleiste nur mit Symbolen</b></sub></td>
+<td width="50%"><img src="docs/screenshots/bibliothek-hell.png" alt="Helles Design"><br><sub><b>Helles Design</b></sub></td>
 </tr>
 </table>
 

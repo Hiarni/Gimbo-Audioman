@@ -80,7 +80,7 @@ public static partial class Loudness
                     mp4.SetDashBox("com.apple.iTunes", "replaygain_track_peak", peak);
                     break;
                 default:
-                    throw new NotSupportedException(L.T("ReplayGain geht nur bei FLAC, Ogg, Opus, MP3 und M4A.", "ReplayGain only works with FLAC, Ogg, Opus, MP3 and M4A."));
+                    throw new NotSupportedException(L.T("ReplayGain geht nur bei FLAC, Ogg, Opus, MP3, AAC und M4A.", "ReplayGain only works with FLAC, Ogg, Opus, MP3, AAC and M4A."));
             }
         });
     }
