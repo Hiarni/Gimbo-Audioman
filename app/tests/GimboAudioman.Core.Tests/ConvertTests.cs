@@ -111,7 +111,7 @@ public sealed class ConvertTests : IDisposable
         Assert.Equal(("Komponistin K", "Live"), (dst.Composer, dst.Comment));
         // umgewandelte Dateien bekommen das Cover geräte-sicher als Standard-JPEG
         Assert.True(CoverImage.IsBaselineJpeg(TagIo.ReadCover(plan.Target)!));
-        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(plan.Target)!, "*.gimbo-tmp*"));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(plan.Target)!, "*.gimbo-*"));
     }
 
     [SkippableFact]
@@ -186,6 +186,41 @@ public sealed class ConvertTests : IDisposable
         var plan = Converter.Plan(TagIo.Read(flac), ConvertTarget.Opus, new AppSettings(), null);
         if (half)
             using (var f = File.OpenWrite(flac)) f.SetLength(f.Length / 2);
+        var r = await Converter.RunAsync(plan, ConvertTarget.Opus, new AppSettings());
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal(half, r.Error is not null);
+    }
+
+    [SkippableTheory]
+    [InlineData("flac", ConvertTarget.Opus)]
+    [InlineData("m4a", ConvertTarget.Opus)]
+    [InlineData("flac", ConvertTarget.Aac)]
+    public async Task Damage_in_the_middle_is_reported_although_the_length_fits(string ext, ConvertTarget target)
+    {
+        var src = await MakeAsync(ext, seconds: 20);
+        var plan = Converter.Plan(TagIo.Read(src), target, new AppSettings { ConvertLossy = true }, null);
+        using (var f = File.OpenWrite(src))
+        {
+            f.Position = f.Length * 2 / 5;
+            f.Write(new byte[f.Length / 5]);
+        }
+        var r = await Converter.RunAsync(plan, target, new AppSettings());
+        Assert.True(r.Ok, r.Error);
+        Assert.NotNull(r.Error);
+    }
+
+    [SkippableTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cut_off_vbr_mp3_is_reported(bool half)
+    {
+        var vbr = await Converter.RunAsync(Converter.Plan(TagIo.Read(await MakeAsync("flac", seconds: 20)), ConvertTarget.Mp3, new AppSettings { Mp3Kbps = 0 }, null), ConvertTarget.Mp3, new AppSettings { Mp3Kbps = 0 });
+        Assert.True(vbr.Ok, vbr.Error);
+        var mp3 = Directory.GetFiles(_dir, "*.mp3", SearchOption.AllDirectories).Single();
+        Assert.True(TagIo.HasExactLength(mp3));
+        var plan = Converter.Plan(TagIo.Read(mp3), ConvertTarget.Opus, new AppSettings { ConvertLossy = true }, null);
+        if (half)
+            using (var f = File.OpenWrite(mp3)) f.SetLength(f.Length / 2);
         var r = await Converter.RunAsync(plan, ConvertTarget.Opus, new AppSettings());
         Assert.True(r.Ok, r.Error);
         Assert.Equal(half, r.Error is not null);

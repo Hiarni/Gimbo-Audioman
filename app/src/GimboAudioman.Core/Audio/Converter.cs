@@ -222,13 +222,17 @@ public static class Converter
     /// <summary>Beschädigte Quelle oder Lesefehler: ffmpeg endet trotzdem mit 0 und schreibt, was es bekam. Meldung statt null, dann wird die Quelle nie ersetzt.</summary>
     private static string? Cut(TrackInfo src, string output, string log)
     {
-        // Dauer von MP3 und .aac ohne Kopfdaten ist nur geschätzt, der Vergleich schlüge falsch an
-        var known = src.Codec != Codec.Mp3 && !src.Path.EndsWith(".aac", StringComparison.OrdinalIgnoreCase) && src.Duration > TimeSpan.Zero;
+        // Dauer von MP3 und .aac ohne Kopfdaten ist nur geschätzt, bei Videos zählt das Bild mit: der Vergleich schlüge falsch an
+        var known = src.Duration > TimeSpan.Zero && !src.HasVideo && !src.Path.EndsWith(".aac", StringComparison.OrdinalIgnoreCase)
+                    && (src.Codec != Codec.Mp3 || TagIo.HasExactLength(src.Path));
         var got = TagIo.TryRead(output, out _).Duration;
         if (known && src.Duration - got > TimeSpan.FromSeconds(1))
             return L.T($"Quelle beschädigt: nur {Eta.Clock(got)} von {Eta.Clock(src.Duration)} umgewandelt", $"source damaged: only {Eta.Clock(got)} of {Eta.Clock(src.Duration)} converted");
-        return log.Contains("Error during demuxing", StringComparison.OrdinalIgnoreCase) ? L.T("Lesefehler in der Quelle, Ton evtl. unvollständig", "read error in the source, sound may be incomplete") : null;
+        // Schaden mittendrin: die Zeitstempel behalten die Lücke, die Dauer stimmt also trotzdem
+        return ReadErrors.Any(e => log.Contains(e, StringComparison.OrdinalIgnoreCase)) ? L.T("Lesefehler in der Quelle, Ton evtl. unvollständig", "read error in the source, sound may be incomplete") : null;
     }
+
+    private static readonly string[] ReadErrors = ["Error during demuxing", "Invalid data found when processing input", "Error while decoding"];
 
     // ungefähre Durchschnitts-Bitrate von LAME je VBR-Stufe V0 … V9 (kbit/s)
     private static readonly int[] Mp3VbrKbps = [245, 225, 190, 175, 165, 130, 115, 100, 85, 65];
