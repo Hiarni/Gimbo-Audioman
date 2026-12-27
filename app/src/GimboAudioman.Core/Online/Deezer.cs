@@ -28,6 +28,11 @@ public sealed class Deezer(HttpClient http)
                 using var resp = await http.GetAsync(Api + query, ct).ConfigureAwait(false);
                 resp.EnsureSuccessStatusCode();
                 var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    doc.Dispose();
+                    throw new JsonException("Deezer: ?");
+                }
                 // Fehler kommen mit Status 200 als {"error":{…}}; Code 4 = zu viele Anfragen: kurz warten, noch einmal
                 if (!doc.RootElement.TryGetProperty("error", out var err)) return doc;
                 doc.Dispose();
@@ -51,7 +56,7 @@ public sealed class Deezer(HttpClient http)
     private async Task<JsonDocument> SearchAsync(string path, string strict, string loose, CancellationToken ct)
     {
         var doc = await GetAsync($"{path}?limit=25&q=" + Uri.EscapeDataString(strict.Trim()), ct).ConfigureAwait(false);
-        if (doc.RootElement.TryGetProperty("data", out var d) && d.GetArrayLength() > 0 || string.IsNullOrWhiteSpace(loose)) return doc;
+        if (Arr(doc.RootElement).Any() || string.IsNullOrWhiteSpace(loose)) return doc;
         doc.Dispose();
         return await GetAsync($"{path}?limit=25&q=" + Uri.EscapeDataString(loose.Trim()), ct).ConfigureAwait(false);
     }
@@ -64,13 +69,11 @@ public sealed class Deezer(HttpClient http)
     }
 
     public static List<OnlineTrack> ParseTracks(JsonElement root) =>
-        root.TryGetProperty("data", out var data)
-            ? data.EnumerateArray().Select(t =>
-            {
-                var album = Obj(t, "album");
-                return new OnlineTrack(Prefix + Long(t, "id"), Str(t, "title"), Str(Obj(t, "artist"), "name"), Prefix + Long(album, "id"), Str(album, "title"), Str(album, "cover_xl"));
-            }).ToList()
-            : [];
+        Arr(root).Select(t =>
+        {
+            var album = Obj(t, "album");
+            return new OnlineTrack(Prefix + Long(t, "id"), Str(t, "title"), Str(Obj(t, "artist"), "name"), Prefix + Long(album, "id"), Str(album, "title"), Str(album, "cover_xl"));
+        }).ToList();
 
     /// <summary>Score = Ähnlichkeit zu Album und Interpret der Suche.</summary>
     public async Task<List<ReleaseHit>> SearchAlbumsAsync(string artist, string album, CancellationToken ct = default)
@@ -81,15 +84,13 @@ public sealed class Deezer(HttpClient http)
     }
 
     public static List<ReleaseHit> ParseAlbumHits(JsonElement root, string artist, string album) =>
-        root.TryGetProperty("data", out var data)
-            ? data.EnumerateArray().Select(a =>
-            {
-                var hitArtist = Str(Obj(a, "artist"), "name");
-                var score = (int)Math.Round(100 * Math.Min(Match.Same(album, Str(a, "title")), artist.Length > 0 ? Match.Same(artist, hitArtist) : 1));
-                return new ReleaseHit(Prefix + Long(a, "id"), Str(a, "title"), hitArtist, "", "", Int(a, "nb_tracks"), "Deezer", score)
-                    { Cover = Str(a, "cover_xl") };
-            }).ToList()
-            : [];
+        Arr(root).Select(a =>
+        {
+            var hitArtist = Str(Obj(a, "artist"), "name");
+            var score = (int)Math.Round(100 * Math.Min(Match.Same(album, Str(a, "title")), artist.Length > 0 ? Match.Same(artist, hitArtist) : 1));
+            return new ReleaseHit(Prefix + Long(a, "id"), Str(a, "title"), hitArtist, "", "", Int(a, "nb_tracks"), "Deezer", score)
+                { Cover = Str(a, "cover_xl") };
+        }).ToList();
 
     /// <summary>Nummer und CD aus /album/{id}/tracks.</summary>
     public async Task<Release> GetAlbumAsync(string id, CancellationToken ct = default)
@@ -103,18 +104,15 @@ public sealed class Deezer(HttpClient http)
     public static Release ParseAlbum(JsonElement a, JsonElement tracks)
     {
         var list = new List<ReleaseTrack>();
-        if (tracks.TryGetProperty("data", out var data))
+        var i = 0;
+        foreach (var t in Arr(tracks))
         {
-            var i = 0;
-            foreach (var t in data.EnumerateArray())
-            {
-                i++;
-                var disc = Int(t, "disk_number") is > 0 and var d ? d : 1;
-                var nr = Int(t, "track_position") is > 0 and var p ? p : i;
-                list.Add(new ReleaseTrack(disc, nr, Str(t, "title"), Str(Obj(t, "artist"), "name"), TimeSpan.FromSeconds(Int(t, "duration")), Prefix + Long(t, "id")));
-            }
+            i++;
+            var disc = Int(t, "disk_number") is > 0 and var d ? d : 1;
+            var nr = Int(t, "track_position") is > 0 and var p ? p : i;
+            list.Add(new ReleaseTrack(disc, nr, Str(t, "title"), Str(Obj(t, "artist"), "name"), TimeSpan.FromSeconds(Int(t, "duration")), Prefix + Long(t, "id")));
         }
-        var genre = Obj(a, "genres") is { ValueKind: JsonValueKind.Object } g && g.TryGetProperty("data", out var gd) && gd.GetArrayLength() > 0 ? Str(gd[0], "name") : "";
+        var genre = Str(Arr(Obj(a, "genres")).FirstOrDefault(), "name");
         return new Release(Prefix + Long(a, "id"), Str(a, "title"), Str(Obj(a, "artist"), "name"), Str(a, "release_date"), genre,
             list, Math.Max(1, list.Select(t => t.Disc).DefaultIfEmpty(1).Max())) { Cover = Str(a, "cover_xl") };
     }
@@ -122,6 +120,10 @@ public sealed class Deezer(HttpClient http)
     /// <summary>Deezer-Bilder gibt es in jeder Größe: „1000x1000“ in der Adresse ersetzen (0 = so lassen).</summary>
     public static string CoverUrl(string coverXl, int size) =>
         size > 0 && coverXl.Contains("/1000x1000") ? coverXl.Replace("/1000x1000", $"/{size}x{size}") : coverXl;
+
+    /// <summary>Die Liste unter „data“; leer, wenn sie fehlt oder keine ist.</summary>
+    private static IEnumerable<JsonElement> Arr(JsonElement e) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty("data", out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray() : [];
 
     private static JsonElement Obj(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Object ? v : default;

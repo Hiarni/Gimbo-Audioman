@@ -42,11 +42,34 @@ public static partial class AutoTag
             .OrderByDescending(h => h.Score)
             .FirstOrDefault();
 
-    /// <summary>Jeder Titel (sonst Dateiname) ähnelt dem Album-Titel; reine Nummern („Track01“) vertrauen der Reihenfolge.</summary>
-    public static bool Sure(IReadOnlyList<TrackInfo> files, IReadOnlyDictionary<TrackInfo, ReleaseTrack> match) =>
-        files.All(f => match.TryGetValue(f, out var t)
-                       && (Match.Same(f.Title.Length > 0 ? f.Title : Guess(f).Title, t.Title) >= 0.6
-                           || AlbumMatch.PlainNumber(f)));
+    /// <summary>
+    /// Jeder Titel (sonst Dateiname) ähnelt dem Album-Titel, und die Längen sprechen nicht mehrheitlich dagegen.
+    /// Reine Nummern („Track01“) verraten nichts: dort muss jede Länge passen, sonst wäre jedes gleichnamige Album recht.
+    /// </summary>
+    public static bool Sure(IReadOnlyList<TrackInfo> files, IReadOnlyDictionary<TrackInfo, ReleaseTrack> match)
+    {
+        if (!files.All(match.ContainsKey)) return false;
+        int known = 0, off = 0;
+        foreach (var f in files)
+        {
+            var t = match[f];
+            var same = SameLength(f, t);
+            if (AlbumMatch.PlainNumber(f) ? same != true : Match.Same(f.Title.Length > 0 ? f.Title : Guess(f).Title, t.Title) < 0.6) return false;
+            if (same is not null) known++;
+            if (same == false) off++;
+        }
+        return off * 2 <= known;
+    }
+
+    /// <summary>Auf 5 s gleich lang; null, wenn eine der beiden Längen fehlt.</summary>
+    private static bool? SameLength(TrackInfo f, ReleaseTrack t) =>
+        f.Duration <= TimeSpan.Zero || t.Length <= TimeSpan.Zero ? null : (f.Duration - t.Length).Duration() <= TimeSpan.FromSeconds(5);
+
+    /// <summary>Bester passender Treffer: genau gleicher Titel vor „… (Live)“, dann genau gleicher Interpret, dann die Reihenfolge des Dienstes.</summary>
+    public static OnlineTrack? Best(IEnumerable<OnlineTrack> hits, string artist, string title) =>
+        hits.Where(t => Match.Same(title, t.Title) >= 0.85 && Match.Same(artist, t.Artist) >= 0.7)
+            .OrderByDescending(t => Match.Same(title, t.Title)).ThenByDescending(t => Match.Same(artist, t.Artist))
+            .FirstOrDefault();
 
     /// <summary>Aus den Tags, fehlt etwas, aus dem Dateinamen („01 - Interpret - Titel“, „Interpret - Titel“).</summary>
     public static (string Artist, string Title) Guess(TrackInfo f)
@@ -92,16 +115,15 @@ public static partial class AutoTag
     {
         var (artist, title) = Guess(f);
         if (title.Length == 0 || artist.Length == 0) return null;
-        bool Fits(string a, string t) => Match.Same(title, t) >= 0.85 && Match.Same(artist, a) >= 0.7;
-
         var others = new Func<Task<List<OnlineTrack>>>[] { () => new ITunes(http).SearchTracksAsync(artist, title, ct), () => new Deezer(http).SearchTracksAsync(artist, title, ct) };
         for (var i = 0; i < others.Length; i++)
         {
             try
             {
-                if ((await others[i]().ConfigureAwait(false)).FirstOrDefault(t => Fits(t.Artist, t.Title) && !t.AlbumId.EndsWith(":0", StringComparison.Ordinal) && t.AlbumId.Length > 3) is not { } hit) continue;
+                if (Best((await others[i]().ConfigureAwait(false)).Where(t => !t.AlbumId.EndsWith(":0", StringComparison.Ordinal) && t.AlbumId.Length > 3), artist, title) is not { } hit) continue;
                 var release = await Lookup.GetReleaseAsync(http, hit.AlbumId, ct).ConfigureAwait(false);
-                if (release.Tracks.FirstOrDefault(t => t.Id == hit.Id) is { } track) return (release, track);
+                // „Lied“ gegen „Lied (Live)“ und andere Länge: eine andere Aufnahme, kein Treffer
+                if (release.Tracks.FirstOrDefault(t => t.Id == hit.Id) is { } track && (Match.Same(title, track.Title) >= 1 || SameLength(f, track) != false)) return (release, track);
             }
             catch (Exception ex) when (i < others.Length - 1 && (ex is HttpRequestException or System.Text.Json.JsonException || ex is TaskCanceledException && !ct.IsCancellationRequested))
             {
@@ -168,12 +190,12 @@ public static class Lookup
             try
             {
                 string? url = null;
-                if (f.Album.Length > 0)
+                // ohne Interpret gäbe es zu „Greatest Hits“ das Bild irgendeines Albums
+                if (f.Album.Length > 0 && artist.Length > 0)
                     url = (await sources[i].Albums().ConfigureAwait(false)).Where(h => h.Score >= 80).OrderByDescending(h => h.Score).FirstOrDefault()?.Cover;
-                else if (g.Title.Length > 0)
-                    url = (await sources[i].Tracks().ConfigureAwait(false))
-                        .FirstOrDefault(t => Match.Same(g.Title, t.Title) >= 0.85 && Match.Same(g.Artist, t.Artist) >= 0.7)?.Cover;
-                if (!string.IsNullOrEmpty(url)) return await DownloadAsync(http, url, size, ct).ConfigureAwait(false);
+                else if (f.Album.Length == 0 && g.Title.Length > 0)
+                    url = AutoTag.Best(await sources[i].Tracks().ConfigureAwait(false), g.Artist, g.Title)?.Cover;
+                if (!string.IsNullOrEmpty(url) && await DownloadAsync(http, url, size, ct).ConfigureAwait(false) is { } image) return image;
             }
             catch (Exception ex) when (i < sources.Length - 1 && (ex is HttpRequestException or System.Text.Json.JsonException || ex is TaskCanceledException && !ct.IsCancellationRequested))
             {

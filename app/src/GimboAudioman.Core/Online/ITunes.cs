@@ -102,7 +102,7 @@ public sealed partial class ITunes(HttpClient http)
     private static string Cover(JsonElement e) => Str(e, "artworkUrl100").Replace("/100x100bb", "/1000x1000bb");
 
     private static IEnumerable<JsonElement> Results(JsonElement root) =>
-        root.TryGetProperty("results", out var r) && r.ValueKind == JsonValueKind.Array ? r.EnumerateArray() : [];
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty("results", out var r) && r.ValueKind == JsonValueKind.Array ? r.EnumerateArray() : [];
 
     private static string Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";

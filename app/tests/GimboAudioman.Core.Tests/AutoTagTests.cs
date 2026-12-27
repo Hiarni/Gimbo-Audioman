@@ -36,8 +36,34 @@ public sealed class AutoTagTests
         Assert.False(AutoTag.Sure(files, AlbumMatch.Match(files, Rel("Morgenlicht", "Völlig anders"))));
         var three = files.Append(F("3", title: "Zugabe", nr: 9)).ToList();
         Assert.False(AutoTag.Sure(three, AlbumMatch.Match(three, Rel("Morgenlicht", "Nachtzug"))));
-        var untitled = new List<TrackInfo> { F(@"D:\A\01.wav"), F(@"D:\A\02.wav") };
-        Assert.True(AutoTag.Sure(untitled, AlbumMatch.Match(untitled, Rel("Morgenlicht", "Nachtzug"))));
+        // reine Nummern: nur wenn jede Länge passt, sonst wäre jedes gleichnamige Album mit gleicher Titelzahl recht
+        var rel = Rel("Morgenlicht", "Nachtzug");
+        rel = rel with { Tracks = [rel.Tracks[0] with { Length = TimeSpan.FromSeconds(200) }, rel.Tracks[1] with { Length = TimeSpan.FromSeconds(300) }] };
+        List<TrackInfo> Untitled(int a, int b) => [F(@"D:\A\01.wav") with { Duration = TimeSpan.FromSeconds(a) }, F(@"D:\A\02.wav") with { Duration = TimeSpan.FromSeconds(b) }];
+        bool Sure(List<TrackInfo> f) => AutoTag.Sure(f, AlbumMatch.Match(f, rel));
+        Assert.True(Sure(Untitled(202, 297)));
+        Assert.False(Sure(Untitled(202, 240)));
+        Assert.False(Sure(Untitled(0, 0)));
+    }
+
+    [Fact]
+    public void Titled_files_with_mostly_other_lengths_are_not_sure()
+    {
+        var rel = Rel("Intro", "Lied", "Outro");
+        rel = rel with { Tracks = rel.Tracks.Select(t => t with { Length = TimeSpan.FromSeconds(200) }).ToList() };
+        List<TrackInfo> Files(params int[] sec) => sec.Select((s, i) => F($"{i}", title: rel.Tracks[i].Title, nr: (uint)i + 1) with { Duration = TimeSpan.FromSeconds(s) }).ToList();
+        bool Sure(List<TrackInfo> f) => AutoTag.Sure(f, AlbumMatch.Match(f, rel));
+        Assert.True(Sure(Files(200, 201, 260)));
+        Assert.False(Sure(Files(200, 150, 260)));
+    }
+
+    [Fact]
+    public void Best_prefers_the_exact_title_over_a_live_version()
+    {
+        OnlineTrack H(string id, string title, string artist = "Band") => new(id, title, artist, "it:9", "", "");
+        Assert.Equal("studio", AutoTag.Best([H("live", "Lied (Live in Berlin)"), H("cover", "Lied", "Band Tribute"), H("studio", "Lied")], "Band", "Lied")?.Id);
+        Assert.Equal("live", AutoTag.Best([H("live", "Lied (Live in Berlin)")], "Band", "Lied")?.Id);
+        Assert.Null(AutoTag.Best([H("x", "Anders")], "Band", "Lied"));
     }
 }
 
@@ -161,16 +187,65 @@ public sealed class LookupTests
     }
 
     [Fact]
-    public void Sure_checks_file_names_without_title_tags_but_trusts_plain_numbers()
+    public void Sure_checks_file_names_without_title_tags_and_lengths_for_plain_numbers()
     {
         var rel = new Release("it:1", "A", "B", "2020", "", [new(1, 1, "Apfel", "B", TimeSpan.Zero, "t1"), new(1, 2, "Zebra", "B", TimeSpan.Zero, "t2")], 1);
         TrackInfo F(string name) => new(@"C:\m\" + name) { Album = "A" };
         var named = new[] { F("Band - Zebra.mp3"), F("Band - Apfel.mp3") };
         Assert.True(AutoTag.Sure(named, AlbumMatch.Match(named, rel)));
-        var numbered = new[] { F("Track01.mp3"), F("Track02.mp3") };
-        Assert.True(AutoTag.Sure(numbered, AlbumMatch.Match(numbered, rel)));
+        var timed = rel with { Tracks = rel.Tracks.Select(t => t with { Length = TimeSpan.FromSeconds(180) }).ToList() };
+        var numbered = new[] { F("Track01.mp3"), F("Track02.mp3") }.Select(f => f with { Duration = TimeSpan.FromSeconds(181) }).ToArray();
+        Assert.True(AutoTag.Sure(numbered, AlbumMatch.Match(numbered, timed)));
         var wrong = new[] { F("Band - Kirsche.mp3"), F("Band - Birne.mp3") };
         Assert.False(AutoTag.Sure(wrong, AlbumMatch.Match(wrong, rel)));
+    }
+
+    /// <summary>Antwortet nach Adresse statt aus dem Netz.</summary>
+    internal sealed class FakeWeb(Func<string, HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) => Task.FromResult(answer(r.RequestUri!.ToString()));
+        public static HttpResponseMessage Json(string s) => new(System.Net.HttpStatusCode.OK) { Content = new StringContent(s) };
+    }
+
+    [Theory]
+    [InlineData("""{"data":null}""")]
+    [InlineData("""{"data":{}}""")]
+    [InlineData("{}")]
+    public async Task Odd_deezer_answers_mean_no_hits(string json)
+    {
+        using var http = new HttpClient(new FakeWeb(_ => FakeWeb.Json(json)));
+        Assert.Empty(await new Deezer(http).SearchTracksAsync("Band", "Lied"));
+        Assert.Empty((await new Deezer(http).GetAlbumAsync("dz:1")).Tracks);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[null]")]
+    public async Task Odd_roots_never_throw_anything_unexpected(string json)
+    {
+        using var http = new HttpClient(new FakeWeb(_ => FakeWeb.Json(json)));
+        await Assert.ThrowsAsync<System.Text.Json.JsonException>(() => new Deezer(http).SearchTracksAsync("Band", "Lied"));
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Empty(ITunes.ParseTracks(doc.RootElement));
+        Assert.Null(await Lyrics.GetAsync(http, new TrackInfo(@"C:\m\Band - Lied.mp3"), default));
+    }
+
+    [Fact]
+    public async Task Cover_falls_back_to_itunes_when_the_deezer_image_is_gone_and_needs_an_artist()
+    {
+        var asked = 0;
+        using var http = new HttpClient(new FakeWeb(url =>
+        {
+            asked++;
+            if (url.StartsWith(Deezer.Api)) return FakeWeb.Json("""{"data":[{"id":1,"title":"Platte","cover_xl":"https://bild/dz.jpg","artist":{"name":"Band"}}]}""");
+            if (url.StartsWith(ITunes.Api)) return FakeWeb.Json("""{"results":[{"wrapperType":"collection","collectionId":2,"collectionName":"Platte","artistName":"Band","artworkUrl100":"https://bild/it.png"}]}""");
+            return url.EndsWith("it.png") ? new(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(ConvertTests.Png) } : new(System.Net.HttpStatusCode.NotFound);
+        }));
+        Assert.NotNull(await Lookup.FindCoverAsync(http, new TrackInfo(@"C:\m\x.mp3") { Album = "Platte", Artist = "Band" }, 600));
+        asked = 0;
+        Assert.Null(await Lookup.FindCoverAsync(http, new TrackInfo(@"C:\m\x.mp3") { Album = "Platte" }, 600));
+        Assert.Equal(0, asked);
     }
 
     [Fact]

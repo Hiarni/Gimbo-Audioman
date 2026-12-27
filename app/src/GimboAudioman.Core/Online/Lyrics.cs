@@ -33,8 +33,9 @@ public static class Lyrics
         }
 
         using var hits = JsonDocument.Parse(await http.GetStringAsync($"{Api}search?track_name={E(title)}&artist_name={E(artist)}", ct).ConfigureAwait(false));
-        foreach (var h in hits.RootElement.EnumerateArray())
+        foreach (var h in hits.RootElement.ValueKind == JsonValueKind.Array ? hits.RootElement.EnumerateArray() : default)
         {
+            if (h.ValueKind != JsonValueKind.Object) continue;
             var d = h.TryGetProperty("duration", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
             // eine Instrumentalfassung gleicher Länge beendet die Suche nicht
             if ((sec == 0 || Math.Abs(d - sec) <= 3) && From(h) is { } r) return r;
@@ -44,6 +45,7 @@ public static class Lyrics
 
     private static LyricsResult? From(JsonElement e)
     {
+        if (e.ValueKind != JsonValueKind.Object) return null;
         string S(string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
         if (e.TryGetProperty("instrumental", out var i) && i.ValueKind == JsonValueKind.True) return null;
         var r = new LyricsResult(S("plainLyrics"), S("syncedLyrics"));
