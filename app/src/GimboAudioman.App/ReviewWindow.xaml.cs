@@ -34,13 +34,13 @@ public partial class ReviewWindow : Wpf.Ui.Controls.FluentWindow
             CoverBox.Visibility = Visibility.Visible;
         }
         var view = new ListCollectionView(items);
-        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ReviewItem.Group)));
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ReviewItem.Proposal)));
         List.ItemsSource = view;
         Update();
     }
 
     /// <summary>Zeigt das Fenster über dem Hauptfenster; null = abgebrochen oder nichts zu tun.</summary>
-    public static List<Accepted>? Show(string heading, string detail, IEnumerable<Proposal> proposals, string okText, string? note = null)
+    public static List<Accepted>? Show(string heading, string detail, IReadOnlyCollection<Proposal> proposals, string okText, string? note = null)
     {
         var items = ReviewItem.From(proposals);
         if (items.Count == 0) return [];

@@ -12,7 +12,8 @@ public partial class SourceBar : UserControl
     /// <summary>Für die ganze Seite: abgelegte Ordner/Dateien ersetzen die Auswahl, mit Strg kommen sie dazu.</summary>
     public static void DropOn(FileSource source, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
-            _ = source.LoadAsync(paths, add: (e.KeyStates & DragDropKeyStates.ControlKey) != 0);
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
+        e.Handled = true;
+        _ = source.LoadAsync(paths, add: (e.KeyStates & DragDropKeyStates.ControlKey) != 0);
     }
 }

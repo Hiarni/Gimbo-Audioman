@@ -33,6 +33,9 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
     // Cover im selben Album zeigt in der Liste das des Albums. Je Datei laden, falls das stört.
     private static readonly Dictionary<string, Task<System.Windows.Media.ImageSource?>> ThumbCache = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Beim Neuladen: Cover können außerhalb geändert worden sein.</summary>
+    public static void ForgetThumbs() => ThumbCache.Clear();
+
     private string ThumbKey => Info.Album.Length > 0 ? Path.GetDirectoryName(Info.Path) + "|" + Info.Album : Info.Path;
 
     /// <summary>Kleines Cover für die Liste; wird erst geladen, wenn die Zeile sichtbar wird (Liste virtualisiert).</summary>
@@ -62,27 +65,8 @@ public sealed partial class TrackRow(TrackInfo info, string? error = null) : Obs
     private static async Task<System.Windows.Media.ImageSource?> ReadThumbAsync(string path)
     {
         await ThumbGate.WaitAsync();
-        try { return await Task.Run(() => TagIo.ReadCover(path) is { } bytes ? Small(bytes) : null); }
+        try { return await Task.Run(() => (System.Windows.Media.ImageSource?)Picture.Decode(TagIo.ReadCover(path), 64)?.Image); }
         finally { ThumbGate.Release(); }
-    }
-
-    private static System.Windows.Media.Imaging.BitmapImage? Small(byte[] bytes)
-    {
-        try
-        {
-            var b = new System.Windows.Media.Imaging.BitmapImage();
-            b.BeginInit();
-            b.StreamSource = new MemoryStream(bytes);
-            b.DecodePixelWidth = 64;
-            b.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-            b.EndInit();
-            b.Freeze();
-            return b;
-        }
-        catch (Exception ex) when (ex is NotSupportedException or ArgumentException or IOException or InvalidOperationException)
-        {
-            return null;
-        }
     }
 
     [ObservableProperty]
@@ -178,7 +162,8 @@ public sealed class RenameRow(RenameItem item, string root, TrackRow track, stri
     private static string Rel(string path, string root)
     {
         var r = Path.GetRelativePath(root, path);
-        return r.StartsWith("..", StringComparison.Ordinal) ? path : r;
+        // Ordner dürfen selbst mit Punkten beginnen („...Baby One More Time“)
+        return r == ".." || r.StartsWith(@"..\", StringComparison.Ordinal) || Path.IsPathRooted(r) ? path : r;
     }
 }
 

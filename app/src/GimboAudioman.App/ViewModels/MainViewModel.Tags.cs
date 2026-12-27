@@ -92,7 +92,6 @@ public sealed partial class MainViewModel
     private string _selectionText = "";
 
     public bool HasSelection => Selected.Count > 0;
-    public bool SingleSelection => Selected.Count == 1;
 
     [ObservableProperty]
     private bool _online;
@@ -125,27 +124,59 @@ public sealed partial class MainViewModel
         };
         LoadCover();
         OnPropertyChanged(nameof(HasSelection));
-        OnPropertyChanged(nameof(SingleSelection));
     }
 
-    private void LoadCover()
+    private int _coverRead;
+    private Task _coverLoad = Task.CompletedTask;
+    private readonly SemaphoreSlim _coverGate = new(1);
+
+    private void LoadCover() => _coverLoad = LoadCoverAsync();
+
+    /// <summary>Im Hintergrund (NAS, USB); nur die neueste Auswahl zählt.</summary>
+    private async Task LoadCoverAsync()
     {
-        Cover = null;
+        var my = ++_coverRead;
         if (Selected.Count == 0)
         {
+            Cover = null;
             CoverInfo = "";
             return;
         }
-        var counts = Selected.Select(r => r.Info.Covers).Distinct().ToList();
-        if (Selected[0].Info.Covers == 0)
+        var differ = Selected.Select(r => r.Info.Covers).Distinct().Count() > 1;
+        var more = Selected.Count > 1 && differ ? L.T(" · nicht bei allen", " · not on all") : "";
+        var info = Selected[0].Info;
+        if (info.Covers == 0)
         {
-            CoverInfo = counts.Count > 1 ? L.T("Cover unterschiedlich", "Covers differ") : L.T("Kein Cover", "No cover");
+            Cover = null;
+            CoverInfo = differ ? L.T("Cover unterschiedlich", "Covers differ") : L.T("Kein Cover", "No cover");
             return;
         }
-        var bytes = App.Demo?.CoverFor(Selected[0].Info) ?? TagIo.ReadCover(Selected[0].Info.Path);
-        Cover = ToImage(bytes);
-        CoverInfo = Cover is null ? L.T("Cover nicht lesbar", "Cover unreadable")
-            : $"{Cover.PixelWidth} × {Cover.PixelHeight} · {Fmt(bytes!.Length)}" + (Selected.Count > 1 && counts.Count > 1 ? L.T(" · nicht bei allen", " · not on all") : "");
+        (Picture? Picture, int Bytes) read;
+        if (App.Demo is { } demo) read = Decode(demo.CoverFor(info));
+        else
+        {
+            var load = ReadCoverAsync(my, info.Path);
+            // langsames Laufwerk: so lange nicht das Cover des vorigen Titels zeigen
+            if (await Task.WhenAny(load, Task.Delay(150)) != load && my == _coverRead)
+            {
+                Cover = null;
+                CoverInfo = "";
+            }
+            read = await load;
+            if (my != _coverRead) return;
+        }
+        Cover = read.Picture?.Image;
+        CoverInfo = read.Picture is { } p ? $"{p.Width} × {p.Height} · {Fmt(read.Bytes)}" + more : L.T("Cover nicht lesbar", "Cover unreadable");
+    }
+
+    private static (Picture?, int) Decode(byte[]? bytes) => (Picture.Decode(bytes, 400), bytes?.Length ?? 0);
+
+    private async Task<(Picture?, int)> ReadCoverAsync(int my, string path)
+    {
+        await _coverGate.WaitAsync();
+        // beim schnellen Blättern überholte Titel gar nicht erst lesen
+        try { return my == _coverRead ? await Task.Run(() => Decode(TagIo.ReadCover(path))) : default; }
+        finally { _coverGate.Release(); }
     }
 
     private static string Describe(List<TrackInfo> infos)
@@ -169,24 +200,7 @@ public sealed partial class MainViewModel
 
     internal static string Fmt(long bytes) => bytes >= 1L << 30 ? $"{bytes / 1073741824.0:0.0} GB" : bytes >= 1 << 20 ? $"{bytes / 1048576.0:0.0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
 
-    public static BitmapSource? ToImage(byte[]? bytes)
-    {
-        if (bytes is null || bytes.Length == 0) return null;
-        try
-        {
-            var img = new BitmapImage();
-            img.BeginInit();
-            img.CacheOption = BitmapCacheOption.OnLoad;
-            img.StreamSource = new MemoryStream(bytes);
-            img.EndInit();
-            img.Freeze();
-            return img;
-        }
-        catch (Exception ex) when (ex is NotSupportedException or FileFormatException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
+    public static BitmapSource? ToImage(byte[]? bytes) => Picture.Decode(bytes)?.Image;
 
     private TagEdit EditFromFields()
     {
@@ -245,6 +259,8 @@ public sealed partial class MainViewModel
         var progress = new Progress<int>(i => job.Update((double)i / list.Count, L.T($"{i} von {list.Count}", $"{i} of {list.Count}"), list[Math.Min(i, list.Count - 1)].Row.FileName));
         try
         {
+        // das Cover wird vielleicht gerade noch gelesen: die Datei wäre gesperrt
+        await _coverLoad;
         await Task.Run(() =>
         {
             for (var i = 0; i < list.Count; i++)

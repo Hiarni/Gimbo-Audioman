@@ -10,12 +10,12 @@
     ScrollViewer.CanContentScroll="False"
     AllowDrop="True"
     b:DropHint.Enabled="True"
-    Drop="OnDrop">
+    PreviewDrop="OnDrop">
     <Page.InputBindings>
         <KeyBinding Key="F5" Command="{Binding ConvertSource.RefreshCommand}" />
     </Page.InputBindings>
     <!-- Fenster niedriger als die Seite braucht: die ganze Seite scrollt, die Liste behält Platz (sonst drücken die Karten sie auf null) -->
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer b:Wheel.ScrollPage="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <Border Height="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" MinHeight="760">
     <Grid Margin="24,16,24,20" MaxWidth="{StaticResource PageWide}">
         <Grid.RowDefinitions>

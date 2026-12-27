@@ -45,11 +45,23 @@ public partial class MainWindow : FluentWindow
             RootNavigation.PaneOpened += (_, _) => RememberSidebar(true);
             RootNavigation.PaneClosed += (_, _) => RememberSidebar(false);
         };
+        RootNavigation.Navigated += (_, e) => _page = e.Page as System.Windows.Controls.Page;
         Closing += OnClosing;
         StateChanged += (_, _) =>
         {
             if (WindowState == WindowState.Minimized && TrayOn && App.Vm.Settings.MinimizeToTray) ToTray();
         };
+    }
+
+    private System.Windows.Controls.Page? _page;
+
+    /// <summary>F5 und Strg+S gelten auch, wenn der Fokus noch auf dem Menü liegt statt in der Seite.</summary>
+    protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || _page?.InputBindings.OfType<System.Windows.Input.KeyBinding>().FirstOrDefault(b => b.Gesture.Matches(_page, e)) is not { Command: { } cmd } || !cmd.CanExecute(null)) return;
+        cmd.Execute(null);
+        e.Handled = true;
     }
 
     private void OnExitClick(object sender, RoutedEventArgs e) => Exit();
@@ -139,11 +151,13 @@ public partial class MainWindow : FluentWindow
         if (p.Maximized) WindowState = WindowState.Maximized;
     }
 
-    /// <summary>Ursprüngliche Größe, mittig auf dem Arbeitsbereich, nicht maximiert (Karte „Fenstergröße“).</summary>
+    /// <summary>Ursprüngliche Größe, mittig auf dem Bildschirm, auf dem es gerade ist, nicht maximiert (Karte „Fenstergröße“).</summary>
     public void ResetPlace()
     {
         WindowState = WindowState.Normal;
-        var area = SystemParameters.WorkArea;
+        var px = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        var area = new Rect(px.X / dpi.DpiScaleX, px.Y / dpi.DpiScaleY, px.Width / dpi.DpiScaleX, px.Height / dpi.DpiScaleY);
         Width = Math.Min(DefaultWidth, area.Width);
         Height = Math.Min(DefaultHeight, area.Height);
         Left = area.Left + (area.Width - Width) / 2;

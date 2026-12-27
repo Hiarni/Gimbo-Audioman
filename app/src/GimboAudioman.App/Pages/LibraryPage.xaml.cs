@@ -105,8 +105,9 @@ public partial class LibraryPage : Page
 
     private async void OnDrop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths && paths.Length > 0)
-            await App.Vm.LoadAsync(paths, replace: paths.Length == 1 && Directory.Exists(paths[0]));
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
+        e.Handled = true;
+        await App.Vm.LoadAsync(paths, replace: paths.Length == 1 && Directory.Exists(paths[0]));
     }
 
     /// <summary>Für den Bildschirmfoto-Modus: eine Zeile markieren, Werkzeuge ins Bild holen.</summary>

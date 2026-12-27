@@ -10,7 +10,7 @@
     ScrollViewer.CanContentScroll="False"
     AllowDrop="True"
     b:DropHint.Enabled="True"
-    Drop="OnDrop">
+    PreviewDrop="OnDrop">
     <Page.InputBindings>
         <KeyBinding Key="F5" Command="{Binding ReloadCommand}" />
         <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveTagsCommand}" />

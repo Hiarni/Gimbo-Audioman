@@ -49,6 +49,7 @@ public sealed class OnlineAndSettingsTests : IDisposable
         var single = new TrackInfo(@"C:\x\abendrot.mp3");
         var m2 = AlbumMatch.Match([one, single], Rel() with { Tracks = Rel().Tracks.Take(3).ToList() });
         Assert.Equal("Abendrot", m2[single].Title);
+        Assert.Equal("Über den Dächern", m2[one].Title);
     }
 
     [Fact]

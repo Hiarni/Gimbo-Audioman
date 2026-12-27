@@ -21,8 +21,10 @@ public sealed partial class ReviewItem(Proposal p, string field, string label, s
     public string New { get; } = neu.Length > 0 ? neu : L.T("(leer)", "(empty)");
     public bool OldEmpty => old.Length == 0;
     public BitmapSource? Image { get; } = image;
+    /// <summary>Nur bei gleichnamigen Dateien aus verschiedenen Ordnern gesetzt.</summary>
+    private string _folder = "";
     /// <summary>Gruppenkopf: Datei und Herkunft.</summary>
-    public string Group { get; } = p.Row.FileName + (p.Source.Length > 0 ? "   ·   " + p.Source : "");
+    public string Group => Proposal.Row.FileName + (_folder.Length > 0 ? "   ·   " + _folder : "") + (Proposal.Source.Length > 0 ? "   ·   " + Proposal.Source : "");
 
     [ObservableProperty]
     private bool _isChecked = true;
@@ -44,10 +46,10 @@ public sealed partial class ReviewItem(Proposal p, string field, string label, s
     };
 
     /// <summary>Alle sichtbaren Änderungen der Vorschläge; Dateien ohne Änderung fallen weg.</summary>
-    public static List<ReviewItem> From(IEnumerable<Proposal> proposals)
+    public static List<ReviewItem> From(IReadOnlyCollection<Proposal> proposals)
     {
         var list = new List<ReviewItem>();
-        var images = new Dictionary<byte[], BitmapSource?>(ReferenceEqualityComparer.Instance);
+        var images = new Dictionary<byte[], Picture?>(ReferenceEqualityComparer.Instance);
         foreach (var p in proposals)
         {
             foreach (var c in TagDiff.Changes(p.Row.Info, p.Edit))
@@ -55,13 +57,15 @@ public sealed partial class ReviewItem(Proposal p, string field, string label, s
             var had = p.Row.Info.Covers > 0 ? L.T("vorhanden", "present") : "";
             if (p.Cover is { } bytes)
             {
-                if (!images.TryGetValue(bytes, out var img)) images[bytes] = img = MainViewModel.ToImage(bytes);
-                var size = img is null ? "" : $"{img.PixelWidth} × {img.PixelHeight} · ";
-                list.Add(new ReviewItem(p, "Cover", "Cover", had, size + MainViewModel.Fmt(bytes.Length) + (had.Length > 0 ? L.T(", ersetzt das alte", ", replaces the old one") : ""), img));
+                if (!images.TryGetValue(bytes, out var img)) images[bytes] = img = Picture.Decode(bytes, 256);
+                var size = img is null ? "" : $"{img.Width} × {img.Height} · ";
+                list.Add(new ReviewItem(p, "Cover", "Cover", had, size + MainViewModel.Fmt(bytes.Length) + (had.Length > 0 ? L.T(", ersetzt das alte", ", replaces the old one") : ""), img?.Image));
             }
             else if (p.RemoveCover && p.Row.Info.Covers > 0)
                 list.Add(new ReviewItem(p, "Cover", "Cover", had, L.T("entfernen", "remove")));
         }
+        var twice = proposals.GroupBy(p => p.Row.FileName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var i in list.Where(i => twice.Contains(i.Proposal.Row.FileName))) i._folder = System.IO.Path.GetDirectoryName(i.Proposal.Row.Info.Path) ?? "";
         return list;
     }
 

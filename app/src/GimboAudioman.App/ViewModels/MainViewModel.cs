@@ -196,7 +196,11 @@ public sealed partial class MainViewModel : ObservableObject
             if (replace) Tracks.Clear();
             var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
-            if (replace) KeepSelection();
+            if (replace)
+            {
+                TrackRow.ForgetThumbs();
+                KeepSelection();
+            }
             // beim Wiederherstellen nicht speichern: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
             if (restoring) LoadedPaths = Settings.LibraryPaths.Count > 0 ? [.. Settings.LibraryPaths] : [.. paths];
             else

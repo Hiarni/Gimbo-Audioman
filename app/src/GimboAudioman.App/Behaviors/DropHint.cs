@@ -19,14 +19,20 @@ public static class DropHint
     private static void OnEnabled(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not FrameworkElement el || !(bool)e.NewValue) return;
-        el.PreviewDragEnter += (_, a) => el.SetValue(IsDragOverProperty, a.Data.GetDataPresent(DataFormats.FileDrop));
-        el.PreviewDragOver += (_, a) => el.SetValue(IsDragOverProperty, a.Data.GetDataPresent(DataFormats.FileDrop));
-        // Wechsel zwischen inneren Elementen meldet auch „verlassen“: nur ausblenden, wenn die Maus wirklich draußen ist
-        el.PreviewDragLeave += (_, a) =>
-        {
-            var p = a.GetPosition(el);
-            if (p.X <= 0 || p.Y <= 0 || p.X >= el.ActualWidth || p.Y >= el.ActualHeight) el.SetValue(IsDragOverProperty, false);
-        };
-        el.PreviewDrop += (_, _) => el.SetValue(IsDragOverProperty, false);
+        el.PreviewDragEnter += OnOver;
+        el.PreviewDragOver += OnOver;
+        // beim Wechsel zwischen inneren Elementen folgt sofort wieder „betreten“; eine brauchbare Mausposition gibt es hier nicht (Esc)
+        el.PreviewDragLeave += (_, _) => el.SetValue(IsDragOverProperty, false);
+        el.AddHandler(DragDrop.PreviewDropEvent, new DragEventHandler((_, _) => el.SetValue(IsDragOverProperty, false)), handledEventsToo: true);
+    }
+
+    // schon hier annehmen: Textfelder lehnen Dateien sonst ab
+    private static void OnOver(object sender, DragEventArgs e)
+    {
+        var files = e.Data.GetDataPresent(DataFormats.FileDrop);
+        ((DependencyObject)sender).SetValue(IsDragOverProperty, files);
+        if (!files) return;
+        e.Effects = DragDropEffects.Copy;
+        e.Handled = true;
     }
 }
