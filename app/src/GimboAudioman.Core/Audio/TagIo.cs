@@ -42,6 +42,8 @@ public sealed record TrackInfo(string Path)
     public int Covers { get; init; }
     /// <summary>Byte, 0 = unbekannt.</summary>
     public long Size { get; init; }
+    /// <summary>Musikvideo (.mp4 …): beim Umwandeln bleibt davon nur der Ton.</summary>
+    public bool HasVideo { get; init; }
 
     public bool Lossless => Codecs.IsLossless(Codec);
 }
@@ -142,6 +144,7 @@ public static class TagIo
             Codec = Codecs.Detect(path, p?.Description),
             Covers = t.Pictures?.Length ?? 0,
             Size = f.Length,
+            HasVideo = p?.MediaTypes.HasFlag(MediaTypes.Video) == true,
         };
     }
 

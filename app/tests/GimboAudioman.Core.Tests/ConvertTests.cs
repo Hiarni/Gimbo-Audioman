@@ -148,6 +148,23 @@ public sealed class ConvertTests : IDisposable
         return file;
     }
 
+    [SkippableFact]
+    public async Task Music_video_is_never_replaced_by_its_sound()
+    {
+        var exe = Ffmpeg.Find();
+        Skip.If(exe is null, "ffmpeg nicht gefunden (FFMPEG_DIR setzen)");
+        var mp4 = Path.Combine(_dir, "Konzert.mp4");
+        var r = await Ffmpeg.RunAsync(exe!, ["-hide_banner", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=10", "-f", "lavfi", "-i", "sine=duration=1", "-c:v", "mpeg4", "-c:a", "aac", "-shortest", mp4]);
+        Assert.True(r.ExitCode == 0, r.StdErr);
+        var src = TagIo.Read(mp4);
+        Assert.True(src.HasVideo);
+        var plan = Converter.Plan(src, ConvertTarget.Aac, new AppSettings { OutputMode = OutputMode.Replace }, null);
+        Assert.Equal((ConvertAction.Skip, SkipReason.HasVideo), (plan.Action, plan.Reason));
+        // ohne Ersetzen bleibt das Video liegen: Ton herausziehen geht weiter
+        Assert.Equal(ConvertAction.Remux, Converter.Plan(src, ConvertTarget.Aac, new AppSettings(), null).Action);
+        Assert.False(TagIo.Read(await MakeAsync("m4a")).HasVideo);
+    }
+
     [Fact]
     public void Normalize_adds_loudnorm_and_reencodes_remux()
     {

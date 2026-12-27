@@ -29,6 +29,7 @@ public enum SkipReason
     LossyToLossless,
     Unknown,
     TargetExists,
+    HasVideo,
 }
 
 public enum OutputMode
@@ -106,6 +107,8 @@ public static class Converter
         exists ??= File.Exists;
         var dest = TargetPath(src.Path, target, s, root);
         if (src.Codec == Codec.Other) return new(src, dest, ConvertAction.Skip, SkipReason.Unknown);
+        // aus dem Video bliebe nur der Ton: herausziehen ja, das Video dafür löschen nie
+        if (src.HasVideo && s.OutputMode == OutputMode.Replace) return new(src, dest, ConvertAction.Skip, SkipReason.HasVideo);
 
         ConvertPlan plan;
         if (src.Codec == CodecOf(target))
@@ -129,6 +132,7 @@ public static class Converter
         SkipReason.LossyToLossless => L.T("verlustbehaftet, wird nur größer (Schalter oben)", "lossy, only gets bigger (switch above)"),
         SkipReason.Unknown => L.T("Format unbekannt", "unknown format"),
         SkipReason.TargetExists => L.T("Ziel vorhanden", "target exists"),
+        SkipReason.HasVideo => L.T("enthält ein Video, wird nicht ersetzt", "contains a video, is not replaced"),
         _ => "",
     };
 
