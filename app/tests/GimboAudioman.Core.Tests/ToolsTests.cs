@@ -127,6 +127,7 @@ public sealed class ToolsTests : IDisposable
     [InlineData("mp3")]
     [InlineData("m4a")]
     [InlineData("opus")]
+    [InlineData("aac")]
     public async Task Replay_gain_is_measured_and_written(string ext)
     {
         var file = await MakeAsync(ext);
@@ -139,7 +140,7 @@ public sealed class ToolsTests : IDisposable
         using var f = TagLib.File.Create(file);
         var text = ext switch
         {
-            "mp3" => TagLib.Id3v2.UserTextInformationFrame.Get((TagLib.Id3v2.Tag)f.GetTag(TagLib.TagTypes.Id3v2), "REPLAYGAIN_TRACK_GAIN", false).Text[0],
+            "mp3" or "aac" => TagLib.Id3v2.UserTextInformationFrame.Get((TagLib.Id3v2.Tag)f.GetTag(TagLib.TagTypes.Id3v2), "REPLAYGAIN_TRACK_GAIN", false).Text[0],
             "m4a" => ((TagLib.Mpeg4.AppleTag)f.GetTag(TagLib.TagTypes.Apple)).GetDashBox("com.apple.iTunes", "replaygain_track_gain"),
             "opus" => ((TagLib.Ogg.XiphComment)f.GetTag(TagLib.TagTypes.Xiph)).GetFirstField("R128_TRACK_GAIN"),
             _ => ((TagLib.Ogg.XiphComment)f.GetTag(TagLib.TagTypes.Xiph)).GetFirstField("REPLAYGAIN_TRACK_GAIN"),

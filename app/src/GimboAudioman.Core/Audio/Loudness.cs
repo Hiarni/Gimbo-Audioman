@@ -68,7 +68,7 @@ public static partial class Loudness
                     x.SetField("REPLAYGAIN_TRACK_GAIN", gain);
                     x.SetField("REPLAYGAIN_TRACK_PEAK", peak);
                     break;
-                case TagLib.Mpeg.AudioFile:
+                case TagLib.Mpeg.AudioFile or TagLib.Aac.File:
                     var id3 = (TagLib.Id3v2.Tag)f.GetTag(TagTypes.Id3v2, true);
                     // ohne Groß/klein: foobar2000 schreibt die Namen klein, sonst stünden sie doppelt drin
                     TagLib.Id3v2.UserTextInformationFrame.Get(id3, "REPLAYGAIN_TRACK_GAIN", TagLib.Id3v2.Tag.DefaultEncoding, true, false).Text = [gain];
