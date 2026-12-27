@@ -1,3 +1,4 @@
+using GimboAudioman.Core.Util;
 using TagLib;
 using File = TagLib.File;
 
@@ -249,7 +250,8 @@ public static class TagIo
     }
 
     /// <summary>Über eine versteckte Kopie und Tausch: ist der Stick voll oder wird abgezogen, bleibt das Original heil (TagLib schreibt sonst direkt).</summary>
-    internal static void Modify(string path, Action<File> change)
+    /// <param name="swap">Nur für Tests: der Tausch (Kopie, Original).</param>
+    public static void Modify(string path, Action<File> change, Action<string, string>? swap = null)
     {
         var tmp = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path))!,
             System.IO.Path.GetFileName(path) + ".gimbo-" + Guid.NewGuid().ToString("N")[..8] + ".tmp");
@@ -264,16 +266,35 @@ public static class TagIo
                 change(f);
                 f.Save();
             }
-            try { System.IO.File.Replace(tmp, path, null); }
-            catch (Exception ex) when (ex is IOException or PlatformNotSupportedException) { System.IO.File.Move(tmp, path, overwrite: true); }
+            (swap ?? Swap)(tmp, path);
             // Replace bzw. Move kann das Versteckt-Merkmal der Kopie mitnehmen
             System.IO.File.SetAttributes(path, attrs);
         }
-        catch
+        catch (Exception ex)
         {
-            try { if (System.IO.File.Exists(tmp)) System.IO.File.Delete(tmp); } catch { }
-            throw;
+            if (!System.IO.File.Exists(tmp)) throw;
+            if (System.IO.File.Exists(path))
+            {
+                try { System.IO.File.Delete(tmp); } catch { }
+                throw;
+            }
+            // der Tausch hat das Original schon entfernt und scheiterte dann: die Kopie ist das Lied, nie löschen
+            try { System.IO.File.SetAttributes(tmp, attrs); } catch { }
+            throw new IOException(L.T($"{ex.Message} Das Lied liegt jetzt hier: {tmp}", $"{ex.Message} The track is now here: {tmp}"), ex);
         }
+    }
+
+    private static void Swap(string tmp, string path)
+    {
+        try { System.IO.File.Replace(tmp, path, null); }
+        catch (Exception ex) when (ex is IOException or PlatformNotSupportedException) { System.IO.File.Move(tmp, path, overwrite: true); }
+    }
+
+    /// <summary>Liegen gebliebene Kopie von <see cref="Modify"/>, deren Original fehlt: sie ist das einzige Exemplar.</summary>
+    public static bool IsOnlyCopy(string tmp)
+    {
+        var at = tmp.LastIndexOf(".gimbo-", StringComparison.Ordinal);
+        return at > 0 && tmp.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && !System.IO.File.Exists(tmp[..at]);
     }
 
     // WAV und AIFF haben oft keinen Tag-Bereich: ID3v2 anlegen, sonst ginge das Schreiben ins Leere

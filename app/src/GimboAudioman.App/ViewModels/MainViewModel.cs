@@ -246,7 +246,7 @@ public sealed partial class MainViewModel : ObservableObject
             // Ist sie älter als eine Stunde, blieb sie nach einem Absturz liegen und wird weggeräumt; jüngere schreibt gerade jemand.
             // Beide Zeiten: eine frische Kopie beim Speichern trägt das alte Änderungsdatum des Lieds, aber ein neues Erstelldatum.
             var old = DateTime.UtcNow.AddHours(-1);
-            try { if (File.GetLastWriteTimeUtc(f) < old && File.GetCreationTimeUtc(f) < old) File.Delete(f); }
+            try { if (File.GetLastWriteTimeUtc(f) < old && File.GetCreationTimeUtc(f) < old && !TagIo.IsOnlyCopy(f)) File.Delete(f); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }

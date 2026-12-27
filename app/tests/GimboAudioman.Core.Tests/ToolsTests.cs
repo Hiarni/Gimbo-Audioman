@@ -122,6 +122,23 @@ public sealed class ToolsTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(_dir).Length);
     }
 
+    [SkippableFact]
+    public async Task Broken_swap_never_deletes_the_only_copy()
+    {
+        var flac = await MakeAsync("flac");
+        var ex = Assert.Throws<IOException>(() => TagIo.Modify(flac, f => f.Tag.Title = "Neu", (_, original) =>
+        {
+            File.Delete(original);
+            throw new IOException("abgezogen");
+        }));
+        var copy = Assert.Single(Directory.GetFiles(_dir));
+        Assert.Contains(copy, ex.Message);
+        Assert.True(TagIo.IsOnlyCopy(copy));
+        File.Copy(copy, flac);
+        Assert.Equal("Neu", TagIo.Read(flac).Title);
+        Assert.False(TagIo.IsOnlyCopy(copy));
+    }
+
     [SkippableTheory]
     [InlineData("flac")]
     [InlineData("mp3")]
