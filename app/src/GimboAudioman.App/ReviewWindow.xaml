@@ -1,31 +1,22 @@
-<ui:FluentWindow
+<c:FramedWindow
     x:Class="GimboAudioman.App.ReviewWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:b="clr-namespace:GimboAudioman.App.Behaviors"
+    xmlns:c="clr-namespace:GimboAudioman.App.Controls"
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="{l:T 'Änderungen prüfen', 'Review changes'}"
     MinWidth="760"
-    MinHeight="420"
-    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-    ExtendsContentIntoTitleBar="True"
-    ShowInTaskbar="False"
-    TextOptions.TextFormattingMode="Display"
-    WindowBackdropType="None"
-    Background="{DynamicResource ApplicationBackgroundBrush}"
-    WindowCornerPreference="Round"
-    WindowStartupLocation="CenterOwner">
+    MinHeight="420">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ui:TitleBar Title="{l:T 'Änderungen prüfen', 'Review changes'}" ShowMinimize="False" />
 
-        <Grid Grid.Row="1" Margin="24,4,24,12">
+        <Grid Margin="24,4,24,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -36,19 +27,19 @@
                 </Border.Background>
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock x:Name="Detail" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                <TextBlock x:Name="Heading" Style="{StaticResource H2}" FontSize="20" TextWrapping="Wrap" />
+                <TextBlock x:Name="Detail" Margin="0,4,0,0" Foreground="{DynamicResource Text2}" TextWrapping="Wrap" />
                 <TextBlock x:Name="Note" Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource Ui.Warn}" TextWrapping="Wrap" Visibility="Collapsed" />
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="2" Margin="24,0" Padding="4" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+        <Border Grid.Row="1" Margin="24,0" Padding="12" Style="{StaticResource Panel}">
             <DockPanel>
                 <DockPanel Margin="12,8,8,6" DockPanel.Dock="Top">
                     <CheckBox x:Name="AllBox" Margin="0,0,10,0" AutomationProperties.Name="{l:T 'Alle wählen', 'Select all'}" Click="OnAll" Style="{StaticResource RowCheck}" ToolTip="{l:T 'Alle oder keine', 'All or none'}" />
-                    <TextBlock x:Name="Count" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="Count" VerticalAlignment="Center" Foreground="{DynamicResource Text2}" />
                 </DockPanel>
-                <Grid Margin="16,0,24,4" DockPanel.Dock="Top" TextElement.FontWeight="SemiBold">
+                <Grid Margin="16,0,24,4" DockPanel.Dock="Top" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource Text3}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="170" />
@@ -70,7 +61,7 @@
                         <GroupStyle>
                             <GroupStyle.HeaderTemplate>
                                 <DataTemplate>
-                                    <TextBlock Margin="12,12,0,4" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Items[0].Group}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Margin="12,12,0,4" FontWeight="SemiBold" Foreground="{DynamicResource Text1}" Text="{Binding Items[0].Group}" TextTrimming="CharacterEllipsis" />
                                 </DataTemplate>
                             </GroupStyle.HeaderTemplate>
                         </GroupStyle>
@@ -96,9 +87,9 @@
                                     <ColumnDefinition Width="1.2*" />
                                 </Grid.ColumnDefinitions>
                                 <CheckBox VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}" Click="OnItem" IsChecked="{Binding IsChecked}" Style="{StaticResource RowCheck}" />
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="T" Grid.Column="2" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Old}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Old}" />
-                                <ui:SymbolIcon Grid.Column="3" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Symbol="ArrowRight24" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{DynamicResource Text2}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="T" Grid.Column="2" VerticalAlignment="Center" Foreground="{DynamicResource Text2}" Text="{Binding Old}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Old}" />
+                                <ui:SymbolIcon Grid.Column="3" Foreground="{DynamicResource Text3}" Symbol="ArrowRight24" />
                                 <StackPanel Grid.Column="4" Orientation="Horizontal">
                                     <Image Width="44" Height="44" Margin="0,2,10,2" Source="{Binding Image}" Visibility="{Binding Image, Converter={StaticResource Vis}, FallbackValue=Collapsed, TargetNullValue=Collapsed}" />
                                     <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding New}" TextTrimming="CharacterEllipsis" ToolTip="{Binding New}" />
@@ -107,7 +98,7 @@
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding OldEmpty}" Value="True">
                                     <Setter TargetName="T" Property="FontStyle" Value="Italic" />
-                                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <Setter TargetName="T" Property="Foreground" Value="{DynamicResource Text3}" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -116,11 +107,11 @@
             </DockPanel>
         </Border>
 
-        <DockPanel Grid.Row="3" Margin="24,14,24,20" LastChildFill="False">
-            <TextBlock x:Name="Hint" MaxWidth="520" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+        <DockPanel Grid.Row="2" Margin="24,14,24,20" LastChildFill="False">
+            <TextBlock x:Name="Hint" MaxWidth="520" VerticalAlignment="Center" Style="{StaticResource Faint}" TextWrapping="Wrap"
                        Text="{l:T 'Nur angehakte Änderungen werden geschrieben. Haken weg: dieses Feld bleibt, wie es ist.', 'Only ticked changes are written. Untick: this field stays as it is.'}" />
-            <ui:Button DockPanel.Dock="Right" Click="OnCancel" Content="{l:T 'Abbrechen', 'Cancel'}" IsCancel="True" />
-            <ui:Button x:Name="OkButton" Margin="0,0,8,0" DockPanel.Dock="Right" Appearance="Primary" Click="OnOk" Icon="{ui:SymbolIcon Checkmark24}" />
+            <ui:Button x:Name="OkButton" DockPanel.Dock="Right" Appearance="Primary" Click="OnOk" Icon="{ui:SymbolIcon Checkmark24}" />
+            <ui:Button Margin="0,0,10,0" DockPanel.Dock="Right" Click="OnCancel" Content="{l:T 'Abbrechen', 'Cancel'}" IsCancel="True" />
         </DockPanel>
     </Grid>
-</ui:FluentWindow>
+</c:FramedWindow>

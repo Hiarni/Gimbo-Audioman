@@ -7,7 +7,7 @@ using GimboAudioman.Core.Media;
 using GimboAudioman.Core.Settings;
 using GimboAudioman.Core.Util;
 using ThemeMode = GimboAudioman.Core.Settings.ThemeMode;
-using Wpf.Ui.Controls;
+using GimboAudioman.App.Controls;
 
 namespace GimboAudioman.App.ViewModels;
 
@@ -104,11 +104,33 @@ public sealed partial class MainViewModel
     public bool NormalizeOnConvert { get => Settings.NormalizeOnConvert; set => Set(() => Settings.NormalizeOnConvert = value, nameof(NormalizeOnConvert)); }
     public bool LyricsSynced { get => Settings.LyricsSynced; set => Set(() => Settings.LyricsSynced = value, nameof(LyricsSynced)); }
     public static List<Choice> UpdateChoices { get; } =
-        [new(L.T("Nur per Knopf", "Only on request"), (int)UpdateMode.Manual),
-         new(L.T("Suchen und Bescheid geben", "Check and notify"), (int)UpdateMode.Notify),
-         new(L.T("Automatisch installieren", "Install automatically"), (int)UpdateMode.Automatic)];
+        [new(L.T("Automatisch installieren", "Install automatically"), (int)UpdateMode.Automatic),
+         new(L.T("Nur Bescheid geben", "Only notify"), (int)UpdateMode.Notify),
+         new(L.T("Nur von Hand", "By hand"), (int)UpdateMode.Manual)];
+
+    public static List<Choice> SidebarChoices { get; } = [new(L.T("Mit Beschriftung", "With labels"), 1), new(L.T("Nur Symbole", "Icons only"), 0)];
 
     public int UpdateValue { get => (int)Settings.Updates; set => Set(() => Settings.Updates = (UpdateMode)value); }
+
+    /// <summary>Auch der kleine Knopf in der Seitenleiste schaltet hier um.</summary>
+    public bool SidebarLabels
+    {
+        get => Settings.SidebarLabels;
+        set
+        {
+            if (Settings.SidebarLabels == value) return;
+            Settings.SidebarLabels = value;
+            if (App.Demo is null) SaveSettings();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SidebarValue));
+        }
+    }
+
+    public int SidebarValue { get => SidebarLabels ? 1 : 0; set => SidebarLabels = value == 1; }
+
+    public bool Hints { get => Settings.Hints; set => Set(() => Settings.Hints = value, nameof(Hints)); }
+    public bool HintRuns { get => Settings.HintRuns; set => Set(() => Settings.HintRuns = value); }
+    public bool HintUpdates { get => Settings.HintUpdates; set => Set(() => Settings.HintUpdates = value); }
 
     public bool StartWithWindows { get => Settings.StartWithWindows; set => Set(() => Settings.StartWithWindows = value, nameof(StartWithWindows)); }
     public bool StartMinimized { get => Settings.StartMinimized; set => Set(() => Settings.StartMinimized = value); }
@@ -128,11 +150,14 @@ public sealed partial class MainViewModel
         SaveSettings();
         foreach (var p in also) OnPropertyChanged(p);
         ShellSettingsChanged?.Invoke();
-        OnPropertyChanged(nameof(TargetHint));
+        OnPropertyChanged(nameof(OpusHint));
+        OnPropertyChanged(nameof(AacHint));
+        OnPropertyChanged(nameof(Mp3Hint));
         OnPropertyChanged(nameof(OutputText));
         // auch während noch geplant wird (Liste leer): der Plan mischte sonst alte und neue Einstellungen
-        if (!Converting && !ConvertSource.IsEmpty) RefreshConvert();
-        else if (Converting && _plannedFor != PlanSettings) _convertAgain = true;
+        if (_plannedFor == PlanSettings) UpdateConvertSummary();
+        else if (Converting) _convertAgain = true;
+        else if (!ConvertSource.IsEmpty) RefreshConvert();
     }
 
     [RelayCommand]
@@ -161,11 +186,11 @@ public sealed partial class MainViewModel
         try
         {
             SettingsStore.Export(dlg.FileName, Settings);
-            Show(L.T("Einstellungen gesichert.", "Settings backed up."), InfoBarSeverity.Success);
+            Show(L.T("Einstellungen gesichert.", "Settings backed up."), UiTone.Ok);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Show(ex.Message, InfoBarSeverity.Error);
+            Show(ex.Message, UiTone.Error);
         }
     }
 
@@ -173,7 +198,7 @@ public sealed partial class MainViewModel
     private async Task RestoreSettings()
     {
         // der Neustart danach bräche laufendes Speichern oder Umbenennen mittendrin ab
-        if (Waiting()) return;
+        if (Waiting() || !await MayDiscardAsync()) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Einstellungen wiederherstellen", "Restore settings"), Filter = "JSON|*.json" };
         if (dlg.ShowDialog() != true) return;
         try
@@ -182,18 +207,13 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            Show(ex.Message, InfoBarSeverity.Error);
+            Show(ex.Message, UiTone.Error);
             return;
         }
-        var answer = await new Wpf.Ui.Controls.MessageBox
-        {
-            Title = L.T("Einstellungen wiederherstellen", "Restore settings"),
-            Content = L.T("Gimbo Audioman startet dafür neu. Der bisherige Stand bleibt als settings.vor-wiederherstellung.json erhalten.",
-                          "Gimbo Audioman restarts for this. The current state is kept as settings.vor-wiederherstellung.json."),
-            PrimaryButtonText = L.T("Neu starten", "Restart"),
-            CloseButtonText = L.T("Abbrechen", "Cancel"),
-        }.ShowDialogAsync();
-        if (answer != Wpf.Ui.Controls.MessageBoxResult.Primary)
+        if (!await Ask.YesAsync(L.T("Einstellungen wiederherstellen?", "Restore settings?"),
+                L.T("Gimbo Audioman startet dafür neu. Der bisherige Stand bleibt als settings.vor-wiederherstellung.json erhalten.",
+                    "Gimbo Audioman restarts for this. The current state is kept as settings.vor-wiederherstellung.json."),
+                L.T("Neu starten", "Restart")))
         {
             Store.CancelRestore();
             return;
@@ -257,10 +277,11 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Der Neustart verwürfe ungespeicherte Tag-Eingaben und was in einem offenen Dialog wartet (Prüffenster, Rückfrage, Suche).</summary>
-    private bool MayRestart => !HasChanges && !Online && !Busy && !_reviewing
-        && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible);
+    private bool MayRestart => !HasChanges && !Online && !Busy && !_reviewing && _waitingToReview == 0
+        && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible || w is Views.Toast or Views.TrayFlyout);
 
     private bool _installing;
+    private string _hinted = "";
 
     [RelayCommand]
     public async Task CheckUpdate()
@@ -279,7 +300,20 @@ public sealed partial class MainViewModel
             UpdatePoints = _release?.Points ?? [];
             UpdateText = newer && _release is null ? L.T($"Version {r!.VersionText}: ", $"Version {r!.VersionText}: ") + AppUpdate.NotSignedText
                 : _release is null ? L.T("Aktuell.", "Up to date.") : L.T($"Version {_release.VersionText} ist da.", $"Version {_release.VersionText} is available.");
-            if (_release is not null && Settings.Updates != UpdateMode.Automatic) Show(UpdateText + L.T(" Einstellungen → Allgemein → Updates.", " Settings → General → Updates."));
+            if (_release is not null && Settings.Updates != UpdateMode.Automatic) 
+            {
+                Show(UpdateText + L.T(" Einstellungen → Allgemein → Updates.", " Settings → General → Updates."));
+                // je Version nur einmal, gesucht wird alle 6 Stunden
+                if (_hinted != _release.VersionText)
+                    Notify(new Hint(UiTone.Info, UpdateText.TrimEnd('.'), L.T($"Installiert ist {App.VersionText}.", $"Installed is {App.VersionText}."),
+                        new HintButton(L.T("Später", "Later"), () => { }), new HintButton(L.T("Aktualisieren", "Update"), () =>
+                        {
+                            // muss es noch warten, steht der Grund im Fenster
+                            App.Open("Settings");
+                            InstallUpdateCommand.Execute(null);
+                        }, Primary: true)), run: false);
+                _hinted = _release.VersionText;
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)
         {
@@ -296,7 +330,7 @@ public sealed partial class MainViewModel
         void Later()
         {
             UpdateText = L.T("Das Update wartet: erst die Eingaben im Tag-Bereich speichern oder verwerfen und offene Fenster schließen.", "The update is waiting: first save or discard the entries in the tag pane and close open windows.");
-            if (!automatic) Show(UpdateText, InfoBarSeverity.Warning);
+            if (!automatic) Show(UpdateText, UiTone.Warn);
         }
         if (!MayRestart)
         {
@@ -339,7 +373,7 @@ public sealed partial class MainViewModel
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             UpdateText = ex.Message;
-            Show(L.T("Update gescheitert: ", "Update failed: ") + ex.Message, InfoBarSeverity.Error);
+            Show(L.T("Update gescheitert: ", "Update failed: ") + ex.Message, UiTone.Error);
         }
         finally
         {

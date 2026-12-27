@@ -1,17 +1,20 @@
 using System.ComponentModel;
 using System.Windows;
+using GimboAudioman.App.Controls;
 using GimboAudioman.App.Pages;
 using GimboAudioman.Core.Settings;
 using GimboAudioman.Core.Util;
-using Wpf.Ui.Controls;
 
 namespace GimboAudioman.App;
 
-public partial class MainWindow : FluentWindow
+public partial class MainWindow : Window
 {
     private const double DefaultWidth = 1320, DefaultHeight = 860;
     private bool _closeConfirmed;
     private bool _reallyClose;
+    private bool _askingToClose;
+    /// <summary>Normal oder maximiert, wie es vor dem Minimieren war.</summary>
+    private WindowState _shownState;
 
     /// <summary>Fenster in den Infobereich versteckt (für den einmaligen Hinweis).</summary>
     public event Action? HiddenToTray;
@@ -24,7 +27,7 @@ public partial class MainWindow : FluentWindow
         DataContext = App.Vm;
         if (App.Offscreen)
         {
-            // Prüfbilder ohne sichtbares Fenster: weit außerhalb, ohne Fokus und Taskleiste; Mica gibt es dort nicht.
+            // Prüfbilder ohne sichtbares Fenster: weit außerhalb, ohne Fokus und Taskleiste.
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = -32000;
             Top = -32000;
@@ -35,43 +38,53 @@ public partial class MainWindow : FluentWindow
         {
             RestorePlace(App.Vm.Settings.Window);
         }
-        if (App.Demo is not null) WindowBackdropType = WindowBackdropType.None;
-        // Startseite bewusst nicht gespeichert: immer die Bibliothek.
-        Loaded += (_, _) =>
-        {
-            RootNavigation.Navigate(typeof(LibraryPage));
-            if (App.Demo is not null) return;
-            RootNavigation.IsPaneOpen = App.Vm.Settings.SidebarOpen;
-            RootNavigation.PaneOpened += (_, _) => RememberSidebar(true);
-            RootNavigation.PaneClosed += (_, _) => RememberSidebar(false);
-        };
-        RootNavigation.Navigated += (_, e) => _page = e.Page as System.Windows.Controls.Page;
+        InitShell();
+        // Startseite bewusst nicht gespeichert: immer der Überblick.
+        ShowPage(typeof(StartPage));
         Closing += OnClosing;
+        _shownState = WindowState;
         StateChanged += (_, _) =>
         {
+            if (WindowState != WindowState.Minimized) _shownState = WindowState;
             if (WindowState == WindowState.Minimized && TrayOn && App.Vm.Settings.MinimizeToTray) ToTray();
         };
     }
-
-    private System.Windows.Controls.Page? _page;
 
     /// <summary>F5 und Strg+S gelten auch, wenn der Fokus noch auf dem Menü liegt statt in der Seite.</summary>
     protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Handled || _page?.InputBindings.OfType<System.Windows.Input.KeyBinding>().FirstOrDefault(b => b.Gesture.Matches(_page, e)) is not { Command: { } cmd } || !cmd.CanExecute(null)) return;
+        if (e.Handled || Host.Content is not UIElement page) return;
+        if (page.InputBindings.OfType<System.Windows.Input.KeyBinding>().FirstOrDefault(b => b.Gesture.Matches(page, e)) is not { Command: { } cmd } || !cmd.CanExecute(null)) return;
         cmd.Execute(null);
         e.Handled = true;
     }
-
-    private void OnExitClick(object sender, RoutedEventArgs e) => Exit();
 
     /// <summary>Wirklich beenden (Knopf „Beenden“, Menü im Infobereich), nicht nur in den Infobereich.</summary>
     public void Exit()
     {
         _reallyClose = true;
-        if (!IsVisible) Show();
+        // gleich kommt eine Rückfrage: die muss man sehen
+        if (App.Vm.HasChanges || App.Vm.HasJob) ((App)Application.Current).ShowMainWindow();
+        else if (!IsVisible) Show();
         Close();
+    }
+
+    /// <summary>Aus der Taskleiste zurück, maximiert, wenn es das vorher war.</summary>
+    public void Restore()
+    {
+        if (WindowState == WindowState.Minimized) WindowState = _shownState;
+    }
+
+    /// <summary>Vor dem Neustart: ohne Rückfrage und nicht in den Infobereich.</summary>
+    public void CloseForRestart() => _reallyClose = _closeConfirmed = true;
+
+    /// <summary>Solange gefragt wird, öffnet ein weiteres „Beenden“ aus dem Infobereich keine zweite Rückfrage.</summary>
+    private async Task<bool> AskToClose(Task<bool> question)
+    {
+        _askingToClose = true;
+        try { return await question; }
+        finally { _askingToClose = false; }
     }
 
     private void ToTray()
@@ -82,6 +95,11 @@ public partial class MainWindow : FluentWindow
 
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_askingToClose && !_closeConfirmed)
+        {
+            e.Cancel = true;
+            return;
+        }
         if (!_reallyClose && TrayOn && App.Vm.Settings.CloseToTray)
         {
             e.Cancel = true;
@@ -90,24 +108,26 @@ public partial class MainWindow : FluentWindow
             ToTray();
             return;
         }
+        if (!_closeConfirmed && App.Vm.HasChanges && App.Demo is null)
+        {
+            e.Cancel = true;
+            if (await AskToClose(App.Vm.MayDiscardAsync())) Close();
+            else _reallyClose = false;
+            return;
+        }
         if (!_closeConfirmed && App.Vm.Jobs.FirstOrDefault() is { } job)
         {
             e.Cancel = true;
             // Speichern, Umbenennen und Updates lassen sich nicht abbrechen: mittendrin beenden könnte Dateien beschädigen
             if (App.Vm.Jobs.Any(j => !j.CanCancel))
             {
-                App.Vm.Show(L.T($"Bitte kurz warten, bis „{job.Title}“ fertig ist, dann beenden.", $"Please wait a moment until “{job.Title}” is done, then exit."), Wpf.Ui.Controls.InfoBarSeverity.Warning);
+                App.Vm.Show(L.T($"Bitte kurz warten, bis „{job.Title}“ fertig ist, dann beenden.", $"Please wait a moment until “{job.Title}” is done, then exit."), UiTone.Warn);
                 _reallyClose = false;
                 return;
             }
-            var answer = await new Wpf.Ui.Controls.MessageBox
-            {
-                Title = "Gimbo Audioman",
-                Content = L.T($"Es läuft noch: {job.Title}. Abbrechen und beenden? Fertige Dateien bleiben.", $"Still running: {job.Title}. Cancel and exit? Finished files are kept."),
-                PrimaryButtonText = L.T("Beenden", "Exit"),
-                CloseButtonText = L.T("Weiterlaufen lassen", "Keep running"),
-            }.ShowDialogAsync();
-            if (answer != Wpf.Ui.Controls.MessageBoxResult.Primary)
+            if (!await AskToClose(Ask.YesAsync(L.T("Beenden?", "Exit?"),
+                    L.T($"Es läuft noch: {job.Title}. Abbrechen und beenden? Fertige Dateien bleiben.", $"Still running: {job.Title}. Cancel and exit? Finished files are kept."),
+                    L.T("Beenden", "Exit"), L.T("Weiterlaufen lassen", "Keep running"), danger: true)))
             {
                 _reallyClose = false;
                 return;
@@ -121,19 +141,10 @@ public partial class MainWindow : FluentWindow
         if (App.Demo is null && IsLoaded) App.Vm.Settings.Window = CurrentPlace();
     }
 
-    public void NavigateTo(Type page) => RootNavigation.Navigate(page);
-
-    private static void RememberSidebar(bool open)
-    {
-        if (App.Vm.Settings.SidebarOpen == open) return;
-        App.Vm.Settings.SidebarOpen = open;
-        App.Vm.SaveSettings();
-    }
-
     private WindowPlace CurrentPlace()
     {
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-        return new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, Maximized = WindowState == WindowState.Maximized };
+        return new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, Maximized = _shownState == WindowState.Maximized };
     }
 
     // shortcut: prüft nur gegen die Fläche aller Bildschirme zusammen, nicht je Bildschirm; reicht für abgesteckte Zweitbildschirme.

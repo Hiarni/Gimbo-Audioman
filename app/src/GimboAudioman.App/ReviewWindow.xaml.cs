@@ -1,12 +1,13 @@
 using System.Windows;
 using System.Windows.Data;
+using GimboAudioman.App.Controls;
 using GimboAudioman.App.ViewModels;
 using GimboAudioman.Core.Util;
 
 namespace GimboAudioman.App;
 
 /// <summary>Vorschau vor dem Schreiben: je Datei jedes Feld bisher → neu (auch Cover), einzeln abwählbar.</summary>
-public partial class ReviewWindow : Wpf.Ui.Controls.FluentWindow
+public partial class ReviewWindow : FramedWindow
 {
     private readonly List<ReviewItem> _items;
     private readonly string _okText;

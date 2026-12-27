@@ -85,7 +85,13 @@ public sealed class AppSettings
     public List<string> LibraryPaths { get; set; } = [];
     public List<string> RenamePaths { get; set; } = [];
     public List<string> ConvertPaths { get; set; } = [];
-    public bool SidebarOpen { get; set; }
+    /// <summary>Namen unter den Symbolen der Seitenleiste; aus: nur Symbole, schmaler.</summary>
+    public bool SidebarLabels { get; set; } = true;
+
+    /// <summary>Eigene Hinweiskarten unten rechts, wenn das Fenster nicht zu sehen ist.</summary>
+    public bool Hints { get; set; } = true;
+    public bool HintRuns { get; set; } = true;
+    public bool HintUpdates { get; set; } = true;
     public double TagPaneWidth { get; set; } = 440;
 
     /// <summary>Neueste zuerst, höchstens 6; für die leere Bibliothek.</summary>

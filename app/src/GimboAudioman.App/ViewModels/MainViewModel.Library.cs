@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GimboAudioman.Core.Audio;
 using GimboAudioman.Core.Util;
-using Wpf.Ui.Controls;
+using GimboAudioman.App.Controls;
 
 namespace GimboAudioman.App.ViewModels;
 
@@ -70,6 +70,7 @@ public sealed partial class MainViewModel
         LossyCount = Tracks.Count(r => !r.Info.Lossless && r.Error is null);
         if (LibFilter == "Duplicates") MarkDuplicates();
         else DuplicateCount = Duplicates.Find(Tracks.Where(t => t.Error is null).Select(t => t.Info)).Sum(x => x.Count);
+        HomeChanged();
     }
 
     /// <summary>Sortierte Spalte und Richtung („Album“, „-Album“) oder "" für die Lade-Reihenfolge.</summary>
@@ -97,7 +98,7 @@ public sealed partial class MainViewModel
     public async void RefreshRecent()
     {
         var all = Settings.RecentFolders;
-        var there = await Task.Run(() => all.Where(Directory.Exists).Select(p => new RecentFolder(p)).ToList());
+        var there = await Task.Run(() => all.Where(p => App.Demo is not null || Directory.Exists(p)).Select(p => new RecentFolder(p)).ToList());
         if (!ReferenceEquals(all, Settings.RecentFolders)) return;
         RecentFolders = there;
         OnPropertyChanged(nameof(RecentFolders));
@@ -125,7 +126,7 @@ public sealed partial class MainViewModel
         var rows = Selected.Count > 0 ? shown.Where(Selected.Contains).ToList() : shown;
         if (rows.Count == 0)
         {
-            Show(L.T("Keine Titel für eine Wiedergabeliste.", "No tracks for a playlist."), InfoBarSeverity.Warning);
+            Show(L.T("Keine Titel für eine Wiedergabeliste.", "No tracks for a playlist."), UiTone.Warn);
             return;
         }
         var dlg = new Microsoft.Win32.SaveFileDialog
@@ -147,11 +148,11 @@ public sealed partial class MainViewModel
             Show(L.T($"Wiedergabeliste mit {rows.Count} Titeln gespeichert: {dlg.FileName}", $"Playlist with {rows.Count} tracks saved: {dlg.FileName}")
                  + (lost > 0 ? L.T($". Achtung: {lost} Titel haben Zeichen, die .m3u nicht kann; ältere Geräte finden sie nicht. Dafür .m3u8 wählen.",
                                    $". Caution: {lost} tracks have characters .m3u cannot hold; older devices will not find them. Choose .m3u8 for these.") : ""),
-                lost > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+                lost > 0 ? UiTone.Warn : UiTone.Ok);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Show(L.T("Wiedergabeliste nicht gespeichert: ", "Playlist not saved: ") + ex.Message, InfoBarSeverity.Error);
+            Show(L.T("Wiedergabeliste nicht gespeichert: ", "Playlist not saved: ") + ex.Message, UiTone.Error);
         }
     }
 
@@ -178,7 +179,7 @@ public sealed partial class MainViewModel
             {
                 StopPlay();
                 Show(L.T("Wiedergabe nicht möglich: ", "Cannot play: ") + e.ErrorException.Message
-                     + L.T(" (für Opus/OGG braucht Windows die „Webmedienerweiterungen“ aus dem Store)", " (Opus/OGG need the “Web Media Extensions” from the Store)"), InfoBarSeverity.Warning);
+                     + L.T(" (für Opus/OGG braucht Windows die „Webmedienerweiterungen“ aus dem Store)", " (Opus/OGG need the “Web Media Extensions” from the Store)"), UiTone.Warn);
             };
         }
         _player.Open(new Uri(row.Info.Path));

@@ -1,11 +1,14 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
+using GimboAudioman.App.Controls;
 using GimboAudioman.App.Services;
 using GimboAudioman.App.ViewModels;
+using GimboAudioman.App.Views;
 using GimboAudioman.Core.Media;
 using GimboAudioman.Core.Settings;
 using GimboAudioman.Core.Util;
+using Microsoft.Win32;
 using ThemeMode = GimboAudioman.Core.Settings.ThemeMode;
 
 namespace GimboAudioman.App;
@@ -36,7 +39,13 @@ public partial class App : Application
         DispatcherUnhandledException += (_, ex) =>
         {
             ex.Handled = true;
-            Vm?.Show(L.T("Unerwarteter Fehler: ", "Unexpected error: ") + ex.Exception.Message, Wpf.Ui.Controls.InfoBarSeverity.Error);
+            if (ScreenshotFolder is not null)
+            {
+                // Bildschirmfotos laufen unbeaufsichtigt: aufschreiben und enden statt auf einen Klick zu warten
+                File.WriteAllText(Path.Combine(ScreenshotFolder, "FEHLER.txt"), ex.Exception.ToString());
+                Environment.Exit(1);
+            }
+            Vm?.Show(L.T("Unerwarteter Fehler: ", "Unexpected error: ") + ex.Exception.Message, UiTone.Error);
             if (Vm is null) System.Windows.MessageBox.Show(ex.Exception.Message, "Gimbo Audioman");
         };
         TaskScheduler.UnobservedTaskException += (_, ex) => ex.SetObserved();
@@ -84,20 +93,28 @@ public partial class App : Application
         Thread.CurrentThread.CurrentUICulture = L.Culture;
 
         Vm = new MainViewModel(store, settings);
+        // Farben vor dem ersten Fenster, sonst blitzt das falsche Design auf
+        ThemeHelper.Apply(settings.Theme);
         var window = new MainWindow();
         MainWindow = window;
-        ThemeHelper.Apply(settings.Theme);
-        window.Loaded += (_, _) => ThemeHelper.Apply(Vm.Settings.Theme);
         window.HiddenToTray += () =>
         {
             if (_trayHintShown) return;
             _trayHintShown = true;
-            _tray?.Balloon("Gimbo Audioman", L.T("Läuft im Infobereich weiter.", "Keeps running in the notification area."));
+            if (Vm.Settings.Hints)
+                Toast.Show(new Hint(UiTone.Info, L.T("Läuft im Infobereich weiter", "Keeps running in the notification area"),
+                    L.T("Klick aufs Symbol zeigt den Stand, „Beenden“ beendet wirklich.", "Click the icon for the status, “Exit” really quits.")), ShowMainWindow);
         };
 
         if (Demo is null)
         {
-            _tray = new Tray(Vm, ShowMainWindow, page => { ShowMainWindow(); window.NavigateTo(page); }, () => window.Exit());
+            ThemeHelper.Watch();
+            _tray = new Tray(Vm, Open, window.Exit);
+            Vm.Hinted += hint =>
+            {
+                if (window is not { IsVisible: true, IsActive: true } || window.WindowState == WindowState.Minimized) Toast.Show(hint, ShowMainWindow);
+            };
+            window.Activated += (_, _) => Toast.CloseAll();
             ApplyShellSettings();
             Vm.ShellSettingsChanged += ApplyShellSettings;
         }
@@ -125,7 +142,7 @@ public partial class App : Application
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Vm.Show(L.T("Eingebautes ffmpeg ließ sich nicht entpacken: ", "Built-in ffmpeg could not be unpacked: ") + ex.Message, Wpf.Ui.Controls.InfoBarSeverity.Error);
+            Vm.Show(L.T("Eingebautes ffmpeg ließ sich nicht entpacken: ", "Built-in ffmpeg could not be unpacked: ") + ex.Message, UiTone.Error);
         }
         await Vm.ResolveFfmpegAsync();
         if (settings.ReopenLast)
@@ -144,11 +161,18 @@ public partial class App : Application
     {
         if (MainWindow is not { } w) return;
         if (!w.IsVisible) w.Show();
-        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+        (w as MainWindow)?.Restore();
         w.Activate();
         w.Topmost = true;
         w.Topmost = false;
         w.Focus();
+    }
+
+    /// <summary>Fenster nach vorn, auf Wunsch gleich mit einer Seite („Library“, „Rename“, „Convert“, „Settings“).</summary>
+    public static void Open(string? page)
+    {
+        (Current as App)?.ShowMainWindow();
+        if (page is not null) Vm.GoToCommand.Execute(page);
     }
 
     private void ApplyShellSettings()
@@ -161,6 +185,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _updateTimer.Stop();
+        ThemeHelper.Unwatch();
         _tray?.Dispose();
         _single?.Dispose();
         if (!_skipSave && Demo is null && Vm is not null) Vm.SaveSettings();
@@ -175,41 +200,35 @@ public partial class App : Application
         // Neue Fassung wartet auf das Ende dieser (Einzelinstanz); lief das Fenster nicht sichtbar, startet sie wieder im Infobereich.
         var args = afterUpdate ? "--nach-update" + (Current.MainWindow is { IsVisible: true } ? "" : " --tray") : "--nach-update";
         if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false });
+        (Current.MainWindow as MainWindow)?.CloseForRestart();
         Current.Shutdown();
     }
 }
 
+/// <summary>Dunkel, hell oder wie Windows. Bei „System“ zieht das Programm mit, wenn Windows umschaltet.</summary>
 public static class ThemeHelper
 {
+    private static ThemeMode _mode;
+
     public static void Apply(ThemeMode mode)
     {
-        Controls.ThemeBrushes.Ensure();
-        // Beobachten geht erst, wenn das Fenster geladen ist; OnStartup ruft Apply dafür nach Loaded noch einmal
-        var window = Application.Current?.MainWindow is { IsLoaded: true } w ? w : null;
-        Wpf.Ui.Appearance.ApplicationTheme theme;
-        if (mode == ThemeMode.System)
-        {
-            if (window is not null) Wpf.Ui.Appearance.SystemThemeWatcher.Watch(window);
-            theme = Wpf.Ui.Appearance.ApplicationThemeManager.GetSystemTheme() == Wpf.Ui.Appearance.SystemTheme.Dark
-                ? Wpf.Ui.Appearance.ApplicationTheme.Dark : Wpf.Ui.Appearance.ApplicationTheme.Light;
-        }
-        else
-        {
-            if (window is not null) Wpf.Ui.Appearance.SystemThemeWatcher.UnWatch(window);
-            theme = mode == ThemeMode.Light ? Wpf.Ui.Appearance.ApplicationTheme.Light : Wpf.Ui.Appearance.ApplicationTheme.Dark;
-        }
-        Apply(theme);
+        _mode = mode;
+        var light = mode == ThemeMode.Light || mode == ThemeMode.System && WindowsIsLight;
+        Design.Apply(light);
     }
 
-    /// <summary>Im Bildschirmfoto-Modus immer das Gimbo-Türkis als Akzent, damit die README-Bilder überall gleich aussehen.</summary>
-    public static void Apply(Wpf.Ui.Appearance.ApplicationTheme theme)
+    public static void Watch() => SystemEvents.UserPreferenceChanged += OnWindowsChanged;
+    public static void Unwatch() => SystemEvents.UserPreferenceChanged -= OnWindowsChanged;
+
+    private static void OnWindowsChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (App.Demo is null)
+        if (e.Category != UserPreferenceCategory.General || _mode != ThemeMode.System) return;
+        Application.Current?.Dispatcher.BeginInvoke(() =>
         {
-            Wpf.Ui.Appearance.ApplicationThemeManager.Apply(theme);
-            return;
-        }
-        Wpf.Ui.Appearance.ApplicationAccentColorManager.Apply(System.Windows.Media.Color.FromRgb(0x00, 0xB7, 0xC3), theme);
-        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(theme, updateAccent: false);
+            if (_mode == ThemeMode.System && Design.IsLight != WindowsIsLight) Apply(_mode);
+        });
     }
+
+    private static bool WindowsIsLight =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is not 0;
 }

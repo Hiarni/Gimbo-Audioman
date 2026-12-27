@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using CommunityToolkit.Mvvm.Input;
+using GimboAudioman.App.Controls;
 using GimboAudioman.Core.Audio;
 using GimboAudioman.Core.Media;
 using GimboAudioman.Core.Online;
@@ -17,8 +18,8 @@ public sealed partial class MainViewModel
     private List<TrackRow>? ToolRows()
     {
         var rows = Selected.Where(r => r.Error is null).ToList();
-        if (rows.Count > 0 && App.Demo is null && !Waiting()) return rows;
-        if (rows.Count == 0) Show(L.T("Erst Titel markieren.", "Mark tracks first."), InfoBarSeverity.Warning);
+        if (rows.Count > 0 && (App.Demo is null || Ask.Capture is not null) && !Waiting()) return rows;
+        if (rows.Count == 0) Show(L.T("Erst Titel markieren.", "Mark tracks first."), UiTone.Warn);
         return null;
     }
 
@@ -158,7 +159,7 @@ public sealed partial class MainViewModel
         }
         if (proposals.Count == 0)
         {
-            Show(L.T("Keine Liedtexte gefunden.", "No lyrics found.") + (stopped.Length > 0 ? $" ({stopped})" : ""), InfoBarSeverity.Warning);
+            Show(L.T("Keine Liedtexte gefunden.", "No lyrics found.") + (stopped.Length > 0 ? $" ({stopped})" : ""), UiTone.Warn);
             return;
         }
         var note = missing.Count > 0 ? L.T($"Ohne Treffer: {string.Join(", ", missing.Take(8))}{(missing.Count > 8 ? " …" : "")}", $"No match: {string.Join(", ", missing.Take(8))}{(missing.Count > 8 ? " …" : "")}") : null;
@@ -174,14 +175,14 @@ public sealed partial class MainViewModel
         if (ToolRows() is not { } rows) return;
         if (Ffmpeg.Find() is not { } exe)
         {
-            Show(L.T("ffmpeg fehlt: Einstellungen → ffmpeg.", "ffmpeg is missing: Settings → ffmpeg."), InfoBarSeverity.Error);
+            Show(L.T("ffmpeg fehlt: Einstellungen → ffmpeg.", "ffmpeg is missing: Settings → ffmpeg."), UiTone.Error);
             return;
         }
         var skipped = rows.Count(r => !Loudness.CanWrite(r.Info.Codec));
         rows = rows.Where(r => Loudness.CanWrite(r.Info.Codec)).ToList();
         if (rows.Count == 0)
         {
-            Show(L.T("ReplayGain geht nur bei FLAC, Ogg, Opus, MP3 und M4A.", "ReplayGain only works with FLAC, Ogg, Opus, MP3 and M4A."), InfoBarSeverity.Warning);
+            Show(L.T("ReplayGain geht nur bei FLAC, Ogg, Opus, MP3 und M4A.", "ReplayGain only works with FLAC, Ogg, Opus, MP3 and M4A."), UiTone.Warn);
             return;
         }
         using var cts = new CancellationTokenSource();
@@ -210,7 +211,7 @@ public sealed partial class MainViewModel
         if (ok.Count == 0)
         {
             Show(silent == results.Length ? L.T("Alle Titel sind still, es gibt nichts anzugleichen.", "All tracks are silent, nothing to even out.")
-                                          : L.T("Lautheit ließ sich nicht messen.", "Loudness could not be measured."), InfoBarSeverity.Warning);
+                                          : L.T("Lautheit ließ sich nicht messen.", "Loudness could not be measured."), UiTone.Warn);
             return;
         }
         var gains = ok.Select(x => Loudness.Gain(x.R!.Lufs)).ToList();
@@ -244,6 +245,6 @@ public sealed partial class MainViewModel
         Show(errors.Count == 0
                 ? L.T($"ReplayGain in {ok.Count} Dateien geschrieben.", $"ReplayGain written to {ok.Count} files.")
                 : L.T($"{ok.Count - errors.Count} geschrieben, {errors.Count} Fehler: ", $"{ok.Count - errors.Count} written, {errors.Count} errors: ") + string.Join("; ", errors.Take(3)),
-            errors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+            errors.Count == 0 ? UiTone.Ok : UiTone.Warn);
     }
 }

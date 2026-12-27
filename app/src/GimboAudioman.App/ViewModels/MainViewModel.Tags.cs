@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GimboAudioman.App.Controls;
 using GimboAudioman.Core.Audio;
 using GimboAudioman.Core.Online;
 using GimboAudioman.Core.Util;
@@ -223,13 +224,25 @@ public sealed partial class MainViewModel
     }
 
     private bool _reviewing;
+    private int _waitingToReview;
+
+    private static bool WindowOpen => System.Windows.Application.Current.MainWindow is { IsVisible: true } w && w.WindowState != System.Windows.WindowState.Minimized;
 
     /// <summary>Prüffenster zeigen (bisher → neu, abwählbar) und nur das Angehakte schreiben.</summary>
     private async Task ReviewAndWriteAsync(string heading, string detail, IReadOnlyList<Proposal> proposals, string ok, string? note = null, bool wait = false, bool fromFields = false)
     {
         // nach langer Suche: läuft gerade etwas anderes, auf dessen Ende warten statt die Funde zu verwerfen
-        if (wait && (_reviewing || Waiting()))
-            while (_reviewing || !Idle) await Task.Delay(300);
+        // und liegt das Fenster im Infobereich oder in der Taskleiste, bis es wieder offen ist
+        if (wait)
+        {
+            _waitingToReview++;
+            try
+            {
+                if (!_reviewing) Waiting();
+                while (_reviewing || !Idle || !WindowOpen) await Task.Delay(300);
+            }
+            finally { _waitingToReview--; }
+        }
         else if (Waiting()) return;
         List<Accepted>? accepted;
         _reviewing = true;
@@ -242,7 +255,7 @@ public sealed partial class MainViewModel
         }
         if (accepted.Count == 0)
         {
-            Show(L.T("Nichts zu ändern: die Dateien haben diese Werte schon.", "Nothing to change: the files already have these values."), InfoBarSeverity.Success);
+            Show(L.T("Nichts zu ändern: die Dateien haben diese Werte schon.", "Nothing to change: the files already have these values."), UiTone.Ok);
             return;
         }
         await WriteAcceptedAsync(accepted, fromFields);
@@ -292,9 +305,9 @@ public sealed partial class MainViewModel
         RefreshConvert();
         var ok = list.Count - errors.Count;
         if (errors.Count > 0)
-            Show(L.T($"{ok} von {list.Count} Dateien gespeichert. Nicht gespeichert: ", $"{ok} of {list.Count} files saved. Not saved: ") + string.Join("; ", errors.Take(3)) + (errors.Count > 3 ? " …" : ""), InfoBarSeverity.Error);
+            Show(L.T($"{ok} von {list.Count} Dateien gespeichert. Nicht gespeichert: ", $"{ok} of {list.Count} files saved. Not saved: ") + string.Join("; ", errors.Take(3)) + (errors.Count > 3 ? " …" : ""), UiTone.Error);
         else
-            Show(L.T($"Gespeichert: {changes} Änderungen in {ok} Dateien.", $"Saved: {changes} changes in {ok} files."), InfoBarSeverity.Success);
+            Show(L.T($"Gespeichert: {changes} Änderungen in {ok} Dateien.", $"Saved: {changes} changes in {ok} files."), UiTone.Ok);
     }
 
     [RelayCommand]
@@ -305,7 +318,7 @@ public sealed partial class MainViewModel
         {
             // „von“ allein sagt nichts: das Feld davor nennen
             var name = bad == FTrackCount ? FTrack.Label + " " + bad.Label : bad == FDiscCount ? FDisc.Label + " " + bad.Label : bad.Label;
-            Show(L.T($"{name}: bitte nur eine Zahl eingeben (leer = Feld leeren).", $"{name}: please enter a number only (empty = clear the field)."), InfoBarSeverity.Warning);
+            Show(L.T($"{name}: bitte nur eine Zahl eingeben (leer = Feld leeren).", $"{name}: please enter a number only (empty = clear the field)."), UiTone.Warn);
             return;
         }
         var edit = EditFromFields();
@@ -318,6 +331,24 @@ public sealed partial class MainViewModel
         await ReviewAndWriteAsync(L.T("Tags speichern", "Save tags"),
             L.T($"Deine Eingaben im Tag-Bereich für {Selected.Count} Titel.", $"Your entries in the tag pane for {Selected.Count} tracks."),
             Selected.Select(r => new Proposal(r, edit)).ToList(), L.T("Speichern", "Save"), fromFields: true);
+    }
+
+    /// <summary>Getippte, noch nicht gespeicherte Tags gingen gleich verloren: zurück, verwerfen oder erst speichern. false = der Schritt unterbleibt.</summary>
+    public async Task<bool> MayDiscardAsync()
+    {
+        if (!HasChanges || App.Demo is not null) return true;
+        switch (await Ask.ChooseAsync(L.T("Änderungen an den Tags speichern?", "Save the changes to the tags?"),
+                    ChangedText + L.T(", aber noch nicht gespeichert.", " but not saved yet."), L.T("Zurück", "Back"), L.T("Verwerfen", "Discard"), L.T("Speichern …", "Save …")))
+        {
+            case 1:
+                SetSelection(Selected);
+                return true;
+            case 2:
+                await SaveTags();
+                return !HasChanges;
+            default:
+                return false;
+        }
     }
 
     [RelayCommand]
@@ -341,7 +372,7 @@ public sealed partial class MainViewModel
         }
         catch (Exception ex) when (ex is NotSupportedException or FileFormatException or ArgumentException or IOException or UnauthorizedAccessException)
         {
-            Show(L.T("Das Bild lässt sich nicht lesen.", "The image cannot be read."), InfoBarSeverity.Error);
+            Show(L.T("Das Bild lässt sich nicht lesen.", "The image cannot be read."), UiTone.Error);
             return;
         }
         await ReviewAndWriteAsync(L.T("Cover einbetten", "Embed cover"), L.T("Eigenes Bild: ", "Own image: ") + dlg.FileName,
@@ -411,7 +442,7 @@ public sealed partial class MainViewModel
         if (images.Count == 0)
         {
             Show(stopped + L.T("Kein Cover gefunden (Deezer und iTunes). Album und Interpret prüfen, „Online suchen“ nehmen oder ein Bild wählen.", "No cover found (Deezer and iTunes). Check album and artist, use “Search online” or choose an image.") + problems,
-                failed > 0 ? InfoBarSeverity.Error : InfoBarSeverity.Warning);
+                failed > 0 ? UiTone.Error : UiTone.Warn);
             return;
         }
         await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),

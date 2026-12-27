@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GimboAudioman.App.Controls;
 using GimboAudioman.Core.Media;
 using GimboAudioman.Core.Util;
 using Wpf.Ui.Controls;
@@ -34,7 +35,7 @@ public sealed partial class MainViewModel
     public ObservableCollection<FfmpegRow> FfmpegRows { get; } = [];
 
     [ObservableProperty] private string _ffmpegText = L.T("ffmpeg wird gesucht …", "Looking for ffmpeg …");
-    [ObservableProperty] private bool _ffmpegOk;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FfmpegShort))] private bool _ffmpegOk;
     [ObservableProperty] private string _ffmpegUpdateText = L.T("Noch nicht gesucht.", "Not checked yet.");
     [ObservableProperty] private bool _ffmpegUpdateReady;
     [ObservableProperty] private bool _ffmpegUpdating;
@@ -107,6 +108,7 @@ public sealed partial class MainViewModel
         foreach (var c in all.OrderByDescending(c => c.Parsed ?? new Version(0, 0)).ThenByDescending(c => c.Bundled))
             FfmpegRows.Add(new FfmpegRow(c, c == active));
         FfmpegOk = active is not null;
+        OnPropertyChanged(nameof(FfmpegShort));
         var fallback = active is not null && Settings.FfmpegMode == FfmpegMode.Custom && !FfmpegSetup.Same(active.Folder, Settings.FfmpegDir);
         FfmpegText = active is null
             ? L.T("Kein ffmpeg gefunden: Konvertieren geht nicht. Tags, Cover und Umbenennen gehen trotzdem.", "No ffmpeg found: converting does not work. Tags, covers and renaming still work.")
@@ -115,7 +117,7 @@ public sealed partial class MainViewModel
               + (fallback ? L.T("\nDer eigene Ordner startet nicht, deshalb automatisch gewählt.", "\nThe own folder does not start, so chosen automatically.") : "");
         OnPropertyChanged(nameof(FfmpegModeHint));
         OnPropertyChanged(nameof(CanFfmpegRollback));
-        if (announce && active is not null) Show(L.T($"ffmpeg {active.Version} ist jetzt aktiv.", $"ffmpeg {active.Version} is now active."), InfoBarSeverity.Success);
+        if (announce && active is not null) Show(L.T($"ffmpeg {active.Version} ist jetzt aktiv.", $"ffmpeg {active.Version} is now active."), UiTone.Ok);
     }
 
     /// <summary>Nicht, solange etwas läuft: Umwandeln und Lautheitsmessung benutzen ffmpeg gerade.</summary>
@@ -152,7 +154,7 @@ public sealed partial class MainViewModel
         if (folder.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) folder = Path.GetDirectoryName(folder) ?? folder;
         if (await FfmpegSetup.ProbeAsync(folder, bundled: false) is not { } c)
         {
-            Show(L.T($"In „{folder}“ liegt kein ffmpeg.exe, das startet.", $"“{folder}” has no ffmpeg.exe that starts."), InfoBarSeverity.Error);
+            Show(L.T($"In „{folder}“ liegt kein ffmpeg.exe, das startet.", $"“{folder}” has no ffmpeg.exe that starts."), UiTone.Error);
             return;
         }
         Settings.FfmpegDir = folder;
@@ -160,7 +162,7 @@ public sealed partial class MainViewModel
         SaveSettings();
         OnPropertyChanged(nameof(FfmpegModeValue));
         await ResolveFfmpegAsync(announce: true);
-        if (!c.Complete) Show(L.T($"ffmpeg {c.Version} ist aktiv, ihm fehlen aber Encoder (Opus oder MP3).", $"ffmpeg {c.Version} is active but lacks encoders (Opus or MP3)."), InfoBarSeverity.Warning);
+        if (!c.Complete) Show(L.T($"ffmpeg {c.Version} ist aktiv, ihm fehlen aber Encoder (Opus oder MP3).", $"ffmpeg {c.Version} is active but lacks encoders (Opus or MP3)."), UiTone.Warn);
     }
 
     [RelayCommand]
@@ -233,7 +235,7 @@ public sealed partial class MainViewModel
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
             FfmpegUpdateText = (ex is InvalidOperationException ? "" : L.T("Update fehlgeschlagen: ", "Update failed: ")) + ex.Message;
-            Show(FfmpegUpdateText, InfoBarSeverity.Error);
+            Show(FfmpegUpdateText, UiTone.Error);
         }
         finally
         {

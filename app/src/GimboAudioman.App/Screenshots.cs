@@ -1,8 +1,12 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using GimboAudioman.App.Controls;
 using GimboAudioman.App.Pages;
+using GimboAudioman.App.Services;
 using GimboAudioman.App.ViewModels;
+using GimboAudioman.App.Views;
+using GimboAudioman.Core.Settings;
 using GimboAudioman.Core.Util;
 
 namespace GimboAudioman.App;
@@ -23,9 +27,10 @@ public static class Screenshots
             // zeigt das Markieren: die drei Rohaufnahmen bleiben liegen
             foreach (var r in vm.ConvertSource.Rows.Where(r => r.Info.Path.Contains("Rip 2019"))) r.IsChecked = false;
             vm.FfmpegText = L.T("Eingebaut · 8.0.1-full_build-shared\n%LOCALAPPDATA%\\GimboAudioman\\ffmpeg\\8.0.1-full_build-shared", "Built-in · 8.0.1-full_build-shared\n%LOCALAPPDATA%\\GimboAudioman\\ffmpeg\\8.0.1-full_build-shared");
-            vm.FfmpegOk = true;
             vm.FfmpegRows.Add(new FfmpegRow(new Core.Media.FfmpegCandidate(@"%LOCALAPPDATA%\GimboAudioman\ffmpeg\8.0.1-full_build-shared", "8.0.1-full_build-shared", true, true), true));
             vm.FfmpegRows.Add(new FfmpegRow(new Core.Media.FfmpegCandidate(@"C:\ffmpeg\bin", "7.1-essentials_build", false, true), false));
+            vm.FfmpegOk = true;
+            vm.Settings.RecentFolders = [@"D:\Musik\Neu", @"D:\Musik\Rip 2019", @"E:\Autoradio"];
             vm.FfmpegUpdateText = L.T("Aktuell (eingebaut 8.0.1, neueste 8.0.1).", "Up to date (built-in 8.0.1, newest 8.0.1).");
             vm.UpdateText = L.T("Aktuell.", "Up to date.");
             window.Height = 1000;   // etwas höher als der Standard, damit der Tag-Bereich ganz aufs Bild passt
@@ -33,17 +38,25 @@ public static class Screenshots
             if (Environment.GetEnvironmentVariable("GIMBO_SHOT_SIZE")?.Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh))
                 (window.Width, window.Height) = (ww, hh);
 
-            // ohne Seitenübergang: bei ausgelastetem Rechner war die neue Seite sonst mitunter noch unsichtbar (leere Bilder)
-            if (FindChild<Wpf.Ui.Controls.NavigationView>(window) is { } nav) nav.Transition = Wpf.Ui.Animations.Transition.None;
-
-            foreach (var (theme, suffix) in new[] { (Wpf.Ui.Appearance.ApplicationTheme.Light, "-hell"), (Wpf.Ui.Appearance.ApplicationTheme.Dark, "") })
+            foreach (var (theme, suffix) in new[] { (Core.Settings.ThemeMode.Light, "-hell"), (Core.Settings.ThemeMode.Dark, "") })
             {
                 ThemeHelper.Apply(theme);
-                await Settle();
+                window.ShowPage(typeof(StartPage));
+                await Save(window, folder, "start" + suffix);
+                // Seitenleiste nur mit Symbolen (nur zum Prüfen)
+                vm.SidebarLabels = false;
+                await Save(window, folder, "start-schmal" + suffix);
+                vm.SidebarLabels = true;
+                await SaveEmpty(window, folder, "start-leer" + suffix);
+                await SaveFloating(folder, suffix);
 
-                window.NavigateTo(typeof(LibraryPage));
+                window.ShowPage(typeof(LibraryPage));
                 await Settle();
-                if (FindChild<LibraryPage>(window) is { } lib) lib.Select(0, 5);
+                if (FindChild<LibraryPage>(window) is { } lib) 
+                {
+                    lib.ShowTools(false);
+                    lib.Select(0, 5);
+                }
                 await Settle();
                 vm.FGenre.Text = "Indie Pop";   // zeigt ein geändertes Feld
                 await Save(window, folder, "bibliothek" + suffix);
@@ -56,7 +69,7 @@ public static class Screenshots
                     lib2.Select(0, 0);
                     lib2.SelectPath(vm.Tracks.Last().Info.Path);
                     await Settle();
-                    lib2.ShowTools();
+                    lib2.ShowTools(true);
                 }
                 await Save(window, folder, "bibliothek-werkzeuge" + suffix);
                 vm.LibFilter = "All";
@@ -64,10 +77,10 @@ public static class Screenshots
 
                 // ohne Auswahl: Umbenennen und Konvertieren planen die ganze Bibliothek, das zeigt Änderungen und Übersprungenes
                 vm.SetSelection([]);
-                window.NavigateTo(typeof(RenamePage));
+                window.ShowPage(typeof(RenamePage));
                 await Save(window, folder, "umbenennen" + suffix);
 
-                window.NavigateTo(typeof(ConvertPage));
+                window.ShowPage(typeof(ConvertPage));
                 await Save(window, folder, "konvertieren" + suffix);
                 // laufendes Umwandeln nur zum Prüfen der Fortschrittsanzeige (nicht in der README)
                 var work = vm.ConvertRows.Where(r => r.Track.IsChecked && r.Plan.Action != Core.Audio.ConvertAction.Skip).ToList();
@@ -75,11 +88,15 @@ public static class Screenshots
                 vm.Converting = true;
                 var job = ViewModels.Job.Demo(vm.Jobs, L.T($"Wandle {work.Count} Dateien nach Opus um", $"Converting {work.Count} files to Opus"), Wpf.Ui.Controls.SymbolRegular.ArrowSwap24,
                     TimeSpan.FromSeconds(84), 0.42, L.T($"3 von {work.Count}", $"3 of {work.Count}"), string.Join(", ", work.Skip(3).Take(2).Select(r => r.Name)));
-                job.SetExtra(L.T("Tempo", "Speed"), L.T("8,9× Echtzeit", "8.9× real time"));
+                job.SetExtra(L.T("Gespart", "Saved"), "61 MB");
                 await Save(window, folder, "konvertieren-laeuft" + suffix);
+                window.ShowPage(typeof(StartPage));
+                await Save(window, folder, "start-laeuft" + suffix);
+                await SaveCard(folder, "infobereich-laeuft" + suffix);
+                SaveMenu(folder, "infobereich-menue-laeuft" + suffix);
                 // Cover-Suche in der Bibliothek, nur zum Prüfen der Karte
                 job.End();
-                window.NavigateTo(typeof(LibraryPage));
+                window.ShowPage(typeof(LibraryPage));
                 var cover = ViewModels.Job.Demo(vm.Jobs, L.T("Sucht Cover für 12 Alben bzw. Titel", "Searching covers for 12 albums or tracks"), Wpf.Ui.Controls.SymbolRegular.Image24,
                     TimeSpan.FromSeconds(23), 0.58, L.T("8 von 12", "8 of 12"), "Sommer Mix 2024");
                 cover.SetExtra(L.T("Gefunden", "Found"), "6");
@@ -88,7 +105,9 @@ public static class Screenshots
                 vm.Converting = false;
                 vm.RefreshConvert();
 
-                window.NavigateTo(typeof(SettingsPage));
+                window.ShowPage(typeof(SettingsPage));
+                await Settle();
+                foreach (var sv in All<System.Windows.Controls.ScrollViewer>(window)) sv.ScrollToHome();
                 await Save(window, folder, "einstellungen" + suffix);
                 // die übrigen Reiter nur zum Prüfen (nicht in der README)
                 if (FindChild<System.Windows.Controls.TabControl>(window) is { } tabs)
@@ -135,7 +154,63 @@ public static class Screenshots
         Application.Current.Shutdown();
     }
 
-    private static Task Settle() => Task.Delay(600);
+    private static Task Settle() => Task.Delay(500);
+
+    /// <summary>Startseite ohne geladene Musik.</summary>
+    private static async Task SaveEmpty(Window window, string folder, string name)
+    {
+        var vm = App.Vm;
+        var tracks = vm.Tracks.ToList();
+        vm.Tracks.Clear();
+        await Save(window, folder, name);
+        foreach (var t in tracks) vm.Tracks.Add(t);
+    }
+
+    /// <summary>Alles, was über dem Fenster schwebt: Karte und Menü am Infobereich, Hinweiskarten, Rückfragen.</summary>
+    private static async Task SaveFloating(string folder, string suffix)
+    {
+        await SaveCard(folder, "infobereich" + suffix);
+        SaveMenu(folder, "infobereich-menue" + suffix);
+        Hint[] hints =
+        [
+            new(UiTone.Ok, L.T("Umwandeln fertig", "Converting done"), L.T("6 Dateien nach Opus umgewandelt, 61 MB gespart.", "6 files converted to Opus, 61 MB saved."), new HintButton(L.T("Ordner zeigen", "Show folder"), () => { }), new HintButton(L.T("Öffnen", "Open"), () => { }, true)),
+            new(UiTone.Error, L.T("Umwandeln mit Fehlern", "Converting with errors"), L.T("5 fertig, 1 fehlgeschlagen. Die Quelle bleibt unverändert.", "5 done, 1 failed. The source stays unchanged."), new HintButton(L.T("Ansehen", "View"), () => { }, true)),
+            new(UiTone.Info, L.T("Läuft im Infobereich weiter", "Keeps running in the notification area"), L.T("Klick aufs Symbol zeigt den Stand, „Beenden“ beendet wirklich.", "Click the icon for the status, “Exit” really quits.")),
+        ];
+        for (var i = 0; i < hints.Length; i++) await SaveOff(new Toast(hints[i], () => { }), folder, $"hinweis-{i + 1}{suffix}");
+
+        var dialogs = new List<Window>();
+        Ask.Capture = dialogs.Add;
+        _ = Ask.ChooseAsync(L.T("Änderungen an den Tags speichern?", "Save the changes to the tags?"), L.T("2 Felder geändert, aber noch nicht gespeichert.", "2 fields changed but not saved yet."), L.T("Zurück", "Back"), L.T("Verwerfen", "Discard"), L.T("Speichern …", "Save …"));
+        _ = Ask.YesAsync(L.T("Beenden?", "Exit?"), L.T("Es läuft noch: Umwandeln. Abbrechen und beenden? Fertige Dateien bleiben.", "Still running: converting. Cancel and exit? Finished files are kept."), L.T("Beenden", "Exit"), L.T("Weiterlaufen lassen", "Keep running"), danger: true);
+        _ = Ask.TextAsync(L.T("Vorlage speichern", "Save template"), L.T("Name der Vorlage", "Name of the template"), "Autoradio", L.T("Speichern", "Save"));
+        App.Vm.SetSelection(App.Vm.Tracks.Take(3));
+        App.Vm.EditTextCommand.Execute(null);
+        App.Vm.SetSelection([]);
+        Ask.Capture = null;
+        for (var i = 0; i < dialogs.Count; i++) await SaveOff(dialogs[i], folder, $"dialog-{i + 1}{suffix}");
+    }
+
+    private static Task SaveCard(string folder, string name) => SaveOff(new TrayFlyout(App.Vm, _ => { }), folder, name);
+
+    /// <summary>Ein Menü öffnet Windows nur am Bildschirm: hier ohne Popup gezeichnet.</summary>
+    private static void SaveMenu(string folder, string name)
+    {
+        var menu = Tray.BuildMenu(App.Vm, _ => { }, () => { });
+        menu.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        menu.Arrange(new Rect(menu.DesiredSize));
+        menu.UpdateLayout();
+        Render(menu, folder, name, Brushes.Transparent);
+    }
+
+    private static async Task SaveOff(Window w, string folder, string name)
+    {
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        (w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (-32000, -32000, false, false);
+        w.Show();
+        await Save(w, folder, name);
+        w.Close();
+    }
 
     /// <summary>Prüffenster mit einem Album aus den Demodaten: neue Tags und Cover, so wie „Übernehmen“ es zeigt.</summary>
     private static async Task SaveReview(Window owner, string folder, string name)
@@ -178,13 +253,18 @@ public static class Screenshots
     private static async Task Save(Window window, string folder, string name)
     {
         await Settle();
-        if (window.Content is not FrameworkElement root) return;
+        // das ganze Fenster samt eigener Titelleiste, die bei FramedWindow in der Vorlage steckt
+        if (VisualTreeHelper.GetChildrenCount(window) == 0 || VisualTreeHelper.GetChild(window, 0) is not FrameworkElement root) return;
         window.UpdateLayout();
+        Render(root, folder, name, window.AllowsTransparency ? Brushes.Transparent : Design.Brush("Bg0"));
+    }
+
+    private static void Render(FrameworkElement root, string folder, string name, Brush bg)
+    {
         int w = (int)Math.Ceiling(root.ActualWidth), h = (int)Math.Ceiling(root.ActualHeight);
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
-            var bg = window.TryFindResource("ApplicationBackgroundBrush") as Brush ?? Brushes.Black;
             dc.DrawRectangle(bg, null, new Rect(0, 0, w, h));
             dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(0, 0, w, h));
         }
@@ -192,8 +272,8 @@ public static class Screenshots
         rtb.Render(dv);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(rtb));
-        CheckContrast(root, folder, name, window.TryFindResource("ApplicationBackgroundBrush") as Brush ?? Brushes.Black);
-        await using var fs = File.Create(Path.Combine(folder, name + ".png"));
+        CheckContrast(root, folder, name, Design.Brush("Bg0"));
+        using var fs = File.Create(Path.Combine(folder, name + ".png"));
         enc.Save(fs);
     }
 
@@ -225,8 +305,14 @@ public static class Screenshots
     private static Color? Behind(DependencyObject d, Brush windowBg)
     {
         var layers = new List<(Color C, double A)>();
-        for (var p = VisualTreeHelper.GetParent(d); p is not null and not Window; p = VisualTreeHelper.GetParent(p))
+        var child = d;
+        for (var p = VisualTreeHelper.GetParent(d); p is not null and not Window; child = p, p = VisualTreeHelper.GetParent(p))
         {
+            // Knöpfe malen ihre Fläche als Geschwister unter dem Text
+            if (p is System.Windows.Controls.Grid)
+                for (var i = VisualTreeHelper.GetChildrenCount(p) - 1; i >= 0; i--)
+                    if (VisualTreeHelper.GetChild(p, i) is System.Windows.Controls.Border { Name: "Bd", Background: SolidColorBrush { Color.A: > 0 } fill } under && under != child)
+                        layers.Add((fill.Color, fill.Color.A / 255.0 * fill.Opacity));
             if (p is UIElement { Opacity: < 0.9 }) return null;
             // nur Border und Panel malen ihre Fläche selbst; Control.Background malt erst die Vorlage (ihr Border steht im Baum)
             var b = p switch { System.Windows.Controls.Border x => x.Background, System.Windows.Controls.Panel x => x.Background, _ => null };

@@ -1,6 +1,7 @@
 using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GimboAudioman.App.Controls;
 using GimboAudioman.Core.Audio;
 using GimboAudioman.Core.Online;
 using GimboAudioman.Core.Util;
@@ -38,14 +39,14 @@ public sealed partial class MainViewModel
         var list = rows.Where(r => r.Error is null).ToList();
         if (list.Count == 0)
         {
-            Show(L.T("Nichts markiert.", "Nothing marked."), InfoBarSeverity.Warning);
+            Show(L.T("Nichts markiert.", "Nothing marked."), UiTone.Warn);
             return;
         }
         var rowOf = list.GroupBy(r => r.Info.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var todo = list.Select(r => r.Info).Where(f => !Core.Online.AutoTag.Complete(f)).ToList();
         if (todo.Count == 0)
         {
-            Show(L.T($"Alle {list.Count} Titel sind schon vollständig getaggt, mit Cover.", $"All {list.Count} tracks are already fully tagged, with covers."), InfoBarSeverity.Success);
+            Show(L.T($"Alle {list.Count} Titel sind schon vollständig getaggt, mit Cover.", $"All {list.Count} tracks are already fully tagged, with covers."), UiTone.Ok);
             return;
         }
         // Alben als Ganzes (auch ihre schon vollständigen Titel, damit die Titelzahl stimmt), Titel ohne Album einzeln.
@@ -101,9 +102,10 @@ public sealed partial class MainViewModel
         if (lastError.Length > 0) stopped += L.T($"Manche Abfragen nicht erreichbar ({lastError}). ", $"Some lookups not reachable ({lastError}). ");
         if (n.Found.Count == 0)
         {
-            Show(stopped + Report(n), n.NotFound > 0 || stopped.Length > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+            Finished(L.T("Automatisches Taggen fertig", "Automatic tagging done"), stopped + Report(n), n.NotFound > 0 || stopped.Length > 0 ? UiTone.Warn : UiTone.Ok, OpenButton("Library"));
             return;
         }
+        Notify(new Hint(UiTone.Info, L.T("Tags gefunden, bitte prüfen", "Tags found, please review"), stopped + Report(n), OpenButton("Library", L.T("Ansehen", "View"))), run: true);
         await ReviewAndWriteAsync(L.T("Automatisch gefunden", "Found automatically"), stopped + Report(n), n.Found, L.T("Übernehmen", "Apply"),
             n.NotFound > 0 ? L.T($"Nicht eindeutig gefunden, bleiben unverändert (von Hand mit „Online suchen“): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}",
                                  $"Not found clearly, stay unchanged (by hand with “Search online”): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}") : null, wait: true);

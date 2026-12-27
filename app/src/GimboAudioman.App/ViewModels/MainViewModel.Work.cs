@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
@@ -6,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using GimboAudioman.Core.Audio;
 using GimboAudioman.Core.Rename;
 using GimboAudioman.Core.Util;
+using GimboAudioman.App.Controls;
 using Wpf.Ui.Controls;
 
 namespace GimboAudioman.App.ViewModels;
@@ -125,7 +127,7 @@ public sealed partial class MainViewModel
         Settings.RenameTemplates[Settings.RenameTemplates.IndexOf(CurrentTemplate)] = new RenameTemplate(name, RenamePattern);
         SaveSettings();
         LoadTemplates(name);
-        Show(L.T($"Vorlage „{name}“ gespeichert.", $"Template “{name}” saved."), InfoBarSeverity.Success);
+        Show(L.T($"Vorlage „{name}“ gespeichert.", $"Template “{name}” saved."), UiTone.Ok);
     }
 
     [RelayCommand]
@@ -139,7 +141,7 @@ public sealed partial class MainViewModel
         Settings.RenameTemplates.Add(new RenameTemplate(name, RenamePattern));
         SaveSettings();
         LoadTemplates(name);
-        Show(L.T($"Vorlage „{name}“ gespeichert.", $"Template “{name}” saved."), InfoBarSeverity.Success);
+        Show(L.T($"Vorlage „{name}“ gespeichert.", $"Template “{name}” saved."), UiTone.Ok);
     }
 
     [RelayCommand]
@@ -162,11 +164,11 @@ public sealed partial class MainViewModel
         var t = CurrentTemplate!;
         if (!await Ask.YesAsync(L.T($"Vorlage „{t.Name}“ löschen?", $"Delete template “{t.Name}”?"),
                 L.T($"Muster: {t.Pattern}\nDas Muster im Feld bleibt, bis du es änderst.", $"Pattern: {t.Pattern}\nThe pattern in the field stays until you change it."),
-                L.T("Löschen", "Delete"))) return;
+                L.T("Löschen", "Delete"), danger: true)) return;
         Settings.RenameTemplates.Remove(t);
         SaveSettings();
         LoadTemplates();
-        Show(L.T($"Vorlage „{t.Name}“ gelöscht.", $"Template “{t.Name}” deleted."), InfoBarSeverity.Success);
+        Show(L.T($"Vorlage „{t.Name}“ gelöscht.", $"Template “{t.Name}” deleted."), UiTone.Ok);
     }
 
     /// <summary>Namen der mitgelieferten sind tabu; eine andere eigene mit dem Namen wird nach Rückfrage ersetzt.</summary>
@@ -174,7 +176,7 @@ public sealed partial class MainViewModel
     {
         if (Renamer.BuiltInTemplates.Any(t => t.Name == name))
         {
-            Show(L.T($"„{name}“ heißt schon eine mitgelieferte Vorlage. Bitte einen anderen Namen.", $"A built-in template is already called “{name}”. Please pick another name."), InfoBarSeverity.Warning);
+            Show(L.T($"„{name}“ heißt schon eine mitgelieferte Vorlage. Bitte einen anderen Namen.", $"A built-in template is already called “{name}”. Please pick another name."), UiTone.Warn);
             return false;
         }
         return Settings.RenameTemplates.FirstOrDefault(t => t.Name == name) is not { } other || other == self
@@ -347,10 +349,11 @@ public sealed partial class MainViewModel
         RefreshRename();
         RefreshConvert();
         var n = moves.Count(m => Codecs.IsAudio(m.To));
-        Show(errors.Count == 0
+        Finished(errors.Count == 0 ? L.T($"{verb} fertig", $"{verb}: done") : L.T($"{verb}: nicht alles ging", $"{verb}: not everything worked"),
+            errors.Count == 0
                 ? L.T($"{n} Dateien {done}", $"{n} files {done}") + (target is null ? "." : L.T($" nach {target}.", $" to {target}."))
                 : L.T($"Nur teilweise {done}: ", $"Only partly {done}: ") + string.Join("; ", errors.Take(3)),
-            errors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+            errors.Count == 0 ? UiTone.Ok : UiTone.Warn, OpenButton("Rename", errors.Count == 0 ? null : L.T("Ansehen", "View")));
     }
 
     /// <summary>Für „Rückgängig“ merken. Geht das nicht, darf das alte Protokoll nicht bleiben: es gehört zu einem früheren Lauf.</summary>
@@ -383,7 +386,7 @@ public sealed partial class MainViewModel
         if (!await Ask.YesAsync(L.T("Letztes Umbenennen rückgängig machen?", "Undo the last rename?"),
                 j.Copy ? L.T($"Die {files} Kopien in {j.Target} werden gelöscht, die Quellen bleiben.", $"The {files} copies in {j.Target} are deleted, the sources stay.")
                        : L.T($"{files} Dateien bekommen ihre alten Namen und Ordner zurück.", $"{files} files get their old names and folders back."),
-                L.T("Rückgängig machen", "Undo"))) return;
+                L.T("Rückgängig machen", "Undo"), danger: j.Copy)) return;
         var errors = new List<string>();
         var job = StartJob(L.T("Mache das Umbenennen rückgängig", "Undoing the rename"), SymbolRegular.ArrowUndo24);
         List<RenameMove> left;
@@ -398,7 +401,7 @@ public sealed partial class MainViewModel
         RefreshConvert();
         Show(errors.Count == 0 ? L.T($"Rückgängig: {n} Dateien zurück.", $"Undone: {n} files back.")
                 : L.T($"{n} zurück, nicht alles: ", $"{n} back, not all: ") + string.Join("; ", errors.Take(3)),
-            errors.Count == 0 ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
+            errors.Count == 0 ? UiTone.Ok : UiTone.Warn);
     }
 
     public ObservableCollection<ConvertRow> ConvertRows { get; } = [];
@@ -423,6 +426,13 @@ public sealed partial class MainViewModel
         _ => L.T("WAV: unkomprimiert, für Schnittprogramme.", "WAV: uncompressed, for editing software."),
     };
 
+    // kurz für die Formatkacheln
+    public string OpusHint => $"{Settings.OpusKbps} kbit/s · " + L.T("am kleinsten, ideal fürs Handy", "smallest, ideal for phones");
+    public string AacHint => $"{Settings.AacKbps} kbit/s · " + L.T(".m4a, auch für Apple-Geräte", ".m4a, for Apple devices too");
+    public string Mp3Hint => (Settings.Mp3Kbps > 0 ? $"{Settings.Mp3Kbps} kbit/s" : $"V{Settings.Mp3Vbr}") + L.T(" · spielt praktisch überall", " · plays almost everywhere");
+    public string FlacHint => L.T("verlustfrei · etwa halb so groß wie WAV", "lossless · about half the size of WAV");
+    public string WavHint => L.T("unkomprimiert · für Schnitt und CD", "uncompressed · for editing and CD");
+
     public string OutputText => Settings.OutputMode switch
     {
         OutputMode.SameFolder => L.T("Neben der Quelle, die Quelle bleibt erhalten.", "Next to the source, the source is kept."),
@@ -443,6 +453,8 @@ public sealed partial class MainViewModel
 
     private int _convertPlan;
     private bool _convertPlanned;
+    /// <summary>Die Liste zeigt, was beim letzten Lauf herauskam.</summary>
+    public bool ConvertRan { get; private set; }
     /// <summary>Während des Umwandelns wurde die Auswahl neu geladen: danach neu planen.</summary>
     private bool _convertAgain;
     private (OutputMode, string, bool, bool) _plannedFor;
@@ -453,6 +465,7 @@ public sealed partial class MainViewModel
     public async void RefreshConvert()
     {
         if (Converting) return;
+        ConvertRan = false;
         var my = ++_convertPlan;
         _convertPlanned = false;
         StartConvertCommand.NotifyCanExecuteChanged();
@@ -505,7 +518,7 @@ public sealed partial class MainViewModel
         var replace = Settings.OutputMode == OutputMode.Replace;
         if (Settings.OutputMode == OutputMode.Folder && Settings.OutputFolder.Length == 0)
         {
-            Show(L.T("Erst einen Zielordner wählen.", "Choose a target folder first."), InfoBarSeverity.Warning);
+            Show(L.T("Erst einen Zielordner wählen.", "Choose a target folder first."), UiTone.Warn);
             return;
         }
         // USB-Sticks und Netzlaufwerke haben keinen Papierkorb: Windows löscht dort endgültig, das muss vorher klar sein
@@ -515,8 +528,9 @@ public sealed partial class MainViewModel
                 + (noBin > 0 ? L.T($"\n\nAchtung: {noBin} Quellen liegen auf einem Laufwerk ohne Papierkorb (USB-Stick, Netzlaufwerk). Sie werden nach dem Umwandeln ENDGÜLTIG gelöscht.",
                                    $"\n\nCaution: {noBin} sources are on a drive without a recycle bin (USB stick, network drive). They are deleted PERMANENTLY after converting.") : ""),
                 noBin > 0 ? L.T("Umwandeln und endgültig löschen", "Convert and delete permanently")
-                : replace ? L.T("Umwandeln und ersetzen", "Convert and replace") : L.T("Umwandeln", "Convert"))) return;
+                : replace ? L.T("Umwandeln und ersetzen", "Convert and replace") : L.T("Umwandeln", "Convert"), danger: noBin > 0)) return;
         _convertCts = new CancellationTokenSource();
+        ConvertRan = true;
         var ct = _convertCts.Token;
         Converting = true;
         StartConvertCommand.NotifyCanExecuteChanged();
@@ -535,7 +549,8 @@ public sealed partial class MainViewModel
         void Tick()
         {
             var secs = (DateTime.Now - eta.Start).TotalSeconds;
-            job.SetExtra(L.T("Tempo", "Speed"), secs > 1 && doneSec > 0 ? L.T($"{doneSec / secs:0.#}× Echtzeit", $"{doneSec / secs:0.#}× real time") : "…");
+            if (before > after && after > 0) job.SetExtra(L.T("Gespart", "Saved"), Fmt(before - after));
+            else job.SetExtra(L.T("Tempo", "Speed"), secs > 1 && doneSec > 0 ? L.T($"{doneSec / secs:0.#}× Echtzeit", $"{doneSec / secs:0.#}× real time") : "…");
             job.Update(doneSec / total, L.T($"{done} von {jobs.Count}", $"{done} of {jobs.Count}") + (failed > 0 ? L.T($" · {failed} Fehler", $" · {failed} errors") : ""),
                 string.Join(", ", running.Keys.Select(r => r.Name)));
         }
@@ -581,13 +596,16 @@ public sealed partial class MainViewModel
                 }
             }));
             var gone = await ReplaceAsync(replaced);
-            Show(L.T($"Fertig: {done - failed} umgewandelt", $"Done: {done - failed} converted")
+            Finished(failed == 0 ? L.T("Umwandeln fertig", "Converting done") : L.T($"{failed} von {jobs.Count} Dateien fehlgeschlagen", $"{failed} of {jobs.Count} files failed"),
+                 L.T($"Fertig: {done - failed} umgewandelt", $"Done: {done - failed} converted")
                  + (failed > 0 ? L.T($", {failed} Fehler", $", {failed} errors") : "")
                  + (before > 0 ? $", {Fmt(before)} → {Fmt(after)}" : "")
                  + (before > after && after > 0 ? L.T($" ({Fmt(before - after)} gespart)", $" ({Fmt(before - after)} saved)") : "")
                  + L.T($" in {Eta.Clock(DateTime.Now - eta.Start)}", $" in {Eta.Clock(DateTime.Now - eta.Start)}")
                  + (replace ? L.T($". {gone} alte Dateien entfernt", $". {gone} old files removed") + (noBin > 0 ? L.T($" ({noBin} davon endgültig).", $" ({noBin} of them permanently).") : L.T(" (Papierkorb).", " (recycle bin).")) : "."),
-                failed > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
+                failed > 0 ? UiTone.Error : UiTone.Ok,
+                failed > 0 ? [OpenButton("Convert", L.T("Ansehen", "View"))]
+                : [new HintButton(L.T("Ordner zeigen", "Show folder"), () => ShowInFolder(jobs[0].Plan.Target)), OpenButton("Convert")]);
         }
         catch (OperationCanceledException)
         {
@@ -597,7 +615,7 @@ public sealed partial class MainViewModel
                 row.Tone = "Neutral";
             }
             var gone = await ReplaceAsync(replaced);
-            Show(L.T($"Abgebrochen nach {done} Dateien.", $"Cancelled after {done} files.") + (replace ? L.T($" {gone} alte Dateien entfernt.", $" {gone} old files removed.") : ""), InfoBarSeverity.Warning);
+            Show(L.T($"Abgebrochen nach {done} Dateien.", $"Cancelled after {done} files.") + (replace ? L.T($" {gone} alte Dateien entfernt.", $" {gone} old files removed.") : ""), UiTone.Warn);
         }
         finally
         {
@@ -615,6 +633,11 @@ public sealed partial class MainViewModel
 
     [RelayCommand]
     private void CancelConvert() => _convertCts?.Cancel();
+
+    private static void ShowInFolder(string file)
+    {
+        if (Path.GetDirectoryName(file) is { } dir && Directory.Exists(dir)) Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+    }
 
     /// <summary>Nur feste Laufwerke haben einen Papierkorb; Wechseldatenträger, Netzlaufwerke und UNC-Pfade nicht.</summary>
     internal static bool HasRecycleBin(string path)

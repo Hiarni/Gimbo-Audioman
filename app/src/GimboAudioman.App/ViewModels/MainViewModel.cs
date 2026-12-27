@@ -8,7 +8,7 @@ using GimboAudioman.Core.Audio;
 using GimboAudioman.Core.Rename;
 using GimboAudioman.Core.Settings;
 using GimboAudioman.Core.Util;
-using Wpf.Ui.Controls;
+using GimboAudioman.App.Controls;
 
 namespace GimboAudioman.App.ViewModels;
 
@@ -42,7 +42,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (Idle) return false;
         Show(Jobs.FirstOrDefault() is { } j ? L.T($"Bitte warten, bis „{j.Title}“ fertig ist.", $"Please wait until “{j.Title}” is done.")
              : Online ? L.T("Bitte warten, bis die Online-Suche fertig ist.", "Please wait until the online search is done.")
-             : L.T("Bitte warten, bis die Dateien eingelesen sind.", "Please wait until the files have been read."), InfoBarSeverity.Warning);
+             : L.T("Bitte warten, bis die Dateien eingelesen sind.", "Please wait until the files have been read."), UiTone.Warn);
         return true;
     }
 
@@ -68,7 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
     private string _notice = "";
 
     [ObservableProperty]
-    private InfoBarSeverity _noticeSeverity = InfoBarSeverity.Informational;
+    private UiTone _noticeTone = UiTone.Info;
 
     [ObservableProperty]
     private bool _noticeOpen;
@@ -101,11 +101,17 @@ public sealed partial class MainViewModel : ObservableObject
                 j.PropertyChanged += (_, p) => { if (p.PropertyName == nameof(Job.Value)) OnPropertyChanged(nameof(TaskbarValue)); };
             OnPropertyChanged(nameof(TaskbarState));
             OnPropertyChanged(nameof(TaskbarValue));
+            OnPropertyChanged(nameof(MainJob));
+            OnPropertyChanged(nameof(HasJob));
+            OnPropertyChanged(nameof(ShowHome));
+            OnPropertyChanged(nameof(ShowEmpty));
         };
         Tracks.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Summary));
             OnPropertyChanged(nameof(HasTracks));
+            OnPropertyChanged(nameof(ShowHome));
+            OnPropertyChanged(nameof(ShowEmpty));
             CountsLater();
         };
         _noticeTimer.Tick += (_, _) =>
@@ -137,26 +143,26 @@ public sealed partial class MainViewModel : ObservableObject
     public string Summary => Busy ? L.T("Lädt …", "Loading …")
         : Tracks.Count == 0 ? L.T("Ordner oder Dateien laden oder hierher ziehen.", "Load or drop a folder or files.")
         : $"{(Root.Length > 0 ? Root + " · " : "")}{L.T($"{Tracks.Count} Titel", $"{Tracks.Count} tracks")}"
-          + (Tracks.Count(t => t.Untagged) is > 0 and var n ? L.T($" · {n} ohne Tags", $" · {n} untagged") : "");
+          + (UntaggedCount > 0 ? L.T($" · {UntaggedCount} unvollständig", $" · {UntaggedCount} incomplete") : "");
 
     partial void OnSearchChanged(string value) => TracksView.Refresh();
 
-    /// <summary>Hinweisleiste: schließt sich nach 10 s, Fehler nach 20 s.</summary>
+    /// <summary>Meldung unten im Fenster: schließt sich nach 10 s, Fehler nach 20 s.</summary>
     /// <param name="sticky">Bleibt stehen, bis die nächste Meldung kommt (Fortschritt).</param>
-    public void Show(string text, InfoBarSeverity severity = InfoBarSeverity.Informational, bool sticky = false)
+    public void Show(string text, UiTone severity = UiTone.Info, bool sticky = false)
     {
         Notice = text;
-        NoticeSeverity = severity;
+        NoticeTone = severity;
         NoticeOpen = true;
         _noticeTimer.Stop();
         if (sticky) return;
-        _noticeTimer.Interval = TimeSpan.FromSeconds(severity == InfoBarSeverity.Error ? 20 : 10);
+        _noticeTimer.Interval = TimeSpan.FromSeconds(severity == UiTone.Error ? 20 : 10);
         _noticeTimer.Start();
     }
 
     public void SaveSettings()
     {
-        if (!Store.TrySave(Settings)) Show(L.T("Einstellungen nicht gespeichert: ", "Settings not saved: ") + Store.LastSaveError, InfoBarSeverity.Error);
+        if (!Store.TrySave(Settings)) Show(L.T("Einstellungen nicht gespeichert: ", "Settings not saved: ") + Store.LastSaveError, UiTone.Error);
     }
 
     [RelayCommand]
@@ -195,6 +201,8 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task LoadAsync(IReadOnlyList<string> paths, bool replace, bool restoring = false)
     {
         if (Busy || Writing && Waiting()) return;
+        // beim Aktualisieren bleiben die Eingaben stehen (KeepSelection), sonst wären sie weg
+        if (replace && !restoring && !paths.SequenceEqual(LoadedPaths, StringComparer.OrdinalIgnoreCase) && !await MayDiscardAsync() || Busy) return;
         Busy = true;
         TrackRow[] added = [];
         try
@@ -247,8 +255,8 @@ public sealed partial class MainViewModel : ObservableObject
         var rows = Tracks.ToDictionary(t => t.Info.Path, StringComparer.OrdinalIgnoreCase);
         var now = marked.Select(r => rows.GetValueOrDefault(r.Info.Path)).OfType<TrackRow>().ToList();
         SetSelection(now);
-        // dieselben Titel: getippte, noch nicht gespeicherte Eingaben bleiben
-        if (now.Count == marked.Count)
+        // getippte, noch nicht gespeicherte Eingaben bleiben, auch wenn einer der Titel inzwischen fehlt
+        if (now.Count > 0)
             foreach (var (field, text) in typed) field.Text = text;
         SelectionKept?.Invoke();
     }
@@ -275,8 +283,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void ReportRead(int rows, int unreadable)
     {
-        if (rows == 0) Show(L.T("Keine Musikdateien gefunden.", "No music files found."), InfoBarSeverity.Warning);
-        else if (unreadable > 0) Show(L.T($"{unreadable} Dateien ließen sich nicht lesen (beschädigt oder unbekanntes Format).", $"{unreadable} files could not be read (damaged or unknown format)."), InfoBarSeverity.Warning);
+        if (rows == 0) Show(L.T("Keine Musikdateien gefunden.", "No music files found."), UiTone.Warn);
+        else if (unreadable > 0) Show(L.T($"{unreadable} Dateien ließen sich nicht lesen (beschädigt oder unbekanntes Format).", $"{unreadable} files could not be read (damaged or unknown format)."), UiTone.Warn);
     }
 
     private static IEnumerable<string> SafeEnumerate(string dir)

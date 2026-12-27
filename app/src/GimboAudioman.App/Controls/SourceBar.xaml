@@ -5,21 +5,19 @@
     xmlns:l="clr-namespace:GimboAudioman.App"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
     <!-- DataContext: FileSource -->
-    <Border Padding="16,12" Style="{StaticResource Card}">
+    <Border Margin="0" Padding="18,12" Style="{StaticResource Panel}">
         <DockPanel>
             <WrapPanel Margin="12,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Right" IsEnabled="{Binding Busy, Converter={StaticResource Not}}">
-                <ui:Button Margin="0,2,8,2" Appearance="Primary" Command="{Binding AddFolderCommand}" Content="{l:T 'Ordner …', 'Folder …'}" Icon="{ui:SymbolIcon FolderAdd24}" ToolTip="{l:T 'Ordner wählen (ersetzt die Auswahl; mit Strg beim Hineinziehen kommen weitere dazu)', 'Choose folders (replaces the selection; hold Ctrl while dropping to add more)'}" />
+                <ui:Button Margin="0,2,8,2" Command="{Binding AddFolderCommand}" Content="{l:T 'Ordner …', 'Folder …'}" Icon="{ui:SymbolIcon FolderAdd24}" ToolTip="{l:T 'Ordner wählen (ersetzt die Auswahl; mit Strg beim Hineinziehen kommen weitere dazu)', 'Choose folders (replaces the selection; hold Ctrl while dropping to add more)'}" />
                 <ui:Button Margin="0,2,8,2" Command="{Binding AddFilesCommand}" Content="{l:T 'Dateien …', 'Files …'}" Icon="{ui:SymbolIcon DocumentAdd24}" ToolTip="{l:T 'Einzelne Dateien dazunehmen', 'Add individual files'}" />
                 <ui:Button Margin="0,2,8,2" Command="{Binding RefreshCommand}" Content="{l:T 'Aktualisieren', 'Refresh'}" Icon="{ui:SymbolIcon ArrowClockwise24}" ToolTip="{l:T 'Die gewählten Ordner und Dateien neu einlesen (F5)', 'Read the chosen folders and files again (F5)'}" />
                 <ui:Button Margin="0,2,8,2" Command="{Binding FromLibraryCommand}" Content="{l:T 'Aus Bibliothek', 'From library'}" Icon="{ui:SymbolIcon Library24}" ToolTip="{l:T 'Die Auswahl der Bibliothek übernehmen, ohne Auswahl den ganzen geladenen Ordner', 'Take the library selection, without a selection the whole loaded folder'}" />
                 <ui:Button Margin="0,2,0,2" AutomationProperties.Name="{l:T 'Auswahl leeren', 'Clear selection'}" Command="{Binding ClearCommand}" Icon="{ui:SymbolIcon Eraser24}" ToolTip="{l:T 'Auswahl leeren', 'Clear selection'}" />
             </WrapPanel>
-            <Border Width="34" Height="34" Margin="0,0,12,0" VerticalAlignment="Center" Background="{DynamicResource Ui.Accent.Fill}" CornerRadius="8" DockPanel.Dock="Left">
-                <ui:SymbolIcon FontSize="18" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="Folder24" />
-            </Border>
+            <ui:SymbolIcon Margin="0,0,14,0" VerticalAlignment="Center" DockPanel.Dock="Left" FontSize="22" Foreground="{DynamicResource Text2}" Symbol="Folder24" />
             <StackPanel VerticalAlignment="Center">
-                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
-                <TextBlock Margin="0,2,0,0" FontSize="12" Style="{StaticResource Muted}" Text="{Binding Details}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Details}" />
+                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Text1}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                <TextBlock Margin="0,2,0,0" Style="{StaticResource Faint}" TextWrapping="NoWrap" Text="{Binding Details}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Details}" />
             </StackPanel>
         </DockPanel>
     </Border>

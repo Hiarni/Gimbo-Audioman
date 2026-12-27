@@ -4,7 +4,7 @@ using GimboAudioman.App.Controls;
 
 namespace GimboAudioman.App.Pages;
 
-public partial class ConvertPage : Page
+public partial class ConvertPage : UserControl
 {
     public ConvertPage()
     {
@@ -12,7 +12,8 @@ public partial class ConvertPage : Page
         DataContext = App.Vm;
         Loaded += async (_, _) =>
         {
-            App.Vm.RefreshConvert();
+            // die Ergebnisse des letzten Laufs bleiben stehen
+            if (!App.Vm.ConvertRan) App.Vm.RefreshConvert();
             await App.Vm.ConvertSource.FillOnceAsync();
         };
     }

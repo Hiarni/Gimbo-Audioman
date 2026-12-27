@@ -1,16 +1,16 @@
 using System.Windows;
 using System.Windows.Controls;
+using GimboAudioman.App.Behaviors;
 using GimboAudioman.App.ViewModels;
 
 namespace GimboAudioman.App.Pages;
 
-public partial class LibraryPage : Page
+public partial class LibraryPage : UserControl
 {
     public LibraryPage()
     {
         InitializeComponent();
         DataContext = App.Vm;
-        // Auswahl beim Zurückkommen wiederherstellen (die Seite wird bei jedem Besuch neu gebaut).
         PaneColumn.Width = new GridLength(App.Vm.Settings.TagPaneWidth);
         _sortKey = new()
         {
@@ -27,22 +27,33 @@ public partial class LibraryPage : Page
         {
             App.Vm.RefreshRecent();
             MarkSelected();
-            App.Vm.SelectionKept -= MarkSelected;
-            App.Vm.SelectionKept += MarkSelected;
         };
-        Unloaded += (_, _) => App.Vm.SelectionKept -= MarkSelected;
+        // die Seite bleibt bestehen und folgt der Bibliothek auch, während eine andere offen ist
+        App.Vm.SelectionKept += MarkSelected;
+        App.Vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(App.Vm.SortColumn)) ShowSort();
+            // wieder eingeblendete Titel sind noch ausgewählt, solange Eingaben warten
+            if (e.PropertyName is nameof(App.Vm.Search) or nameof(App.Vm.LibFilter) && App.Vm.HasChanges) MarkSelected();
+        };
     }
 
     /// <summary>Ohne SetSelection je Zeile (das las jedes Mal das Cover und setzte ungespeicherte Eingaben zurück).</summary>
     private void MarkSelected()
     {
         _restoring = true;
-        foreach (var r in App.Vm.Selected) List.SelectedItems.Add(r);
+        List.SelectedItems.Clear();
+        var marked = App.Vm.Selected.ToHashSet();
+        var rows = List.Items.Cast<TrackRow>().Where(marked.Contains).ToList();
+        if (rows.Count > 0 && rows.Count == List.Items.Count) List.SelectAll();
+        else foreach (var r in rows) List.SelectedItems.Add(r);
         _restoring = false;
+        // ein Filter hat markierte Titel ausgeblendet, während die Seite zu war; getippte Eingaben halten sie fest
+        if (IsLoaded && rows.Count < marked.Count && !App.Vm.HasChanges) App.Vm.SetSelection(rows);
         AllBox.IsChecked = List.SelectedItems.Count == 0 ? false : List.SelectedItems.Count == List.Items.Count ? true : null;
     }
 
-    private bool _restoring;
+    private bool _restoring, _asking;
     private readonly Dictionary<GridViewColumn, string> _sortKey;
     private readonly Dictionary<GridViewColumn, string> _header = [];
     private readonly (GridViewColumn Col, MenuItem Item, Func<bool> Get, Action<bool> Set)[] _optional;
@@ -72,6 +83,7 @@ public partial class LibraryPage : Page
             var at = view.Columns.TakeWhile(c => !_sortKey.ContainsKey(c) || order.IndexOf(c) < order.IndexOf(col)).Count();
             view.Columns.Insert(at, col);
         }
+        StarColumns.Fit(List);
     }
 
     /// <summary>Klick auf einen Spaltenkopf: aufsteigend, absteigend, wieder Lade-Reihenfolge.</summary>
@@ -80,7 +92,6 @@ public partial class LibraryPage : Page
         if (e.OriginalSource is not GridViewColumnHeader { Column: { } col } || !_sortKey.TryGetValue(col, out var key)) return;
         if (App.Vm.LibFilter == "Duplicates") App.Vm.LibFilter = "All";
         App.Vm.SortBy(key);
-        ShowSort();
     }
 
     /// <summary>Pfeil am sortierten Spaltenkopf.</summary>
@@ -101,8 +112,34 @@ public partial class LibraryPage : Page
     {
         var n = List.SelectedItems.Count;
         AllBox.IsChecked = n == 0 ? false : n == List.Items.Count ? true : null;
-        if (!IsLoaded || _restoring) return;
-        App.Vm.SetSelection(List.SelectedItems.Cast<TrackRow>());
+        if (_restoring || !IsLoaded) return;
+        var wanted = List.SelectedItems.Cast<TrackRow>().ToList();
+        // getippte Tags gingen mit der Auswahl verloren; verschwundene Zeilen (neu geladen) überträgt KeepSelection
+        if (App.Vm.HasChanges && App.Demo is null && App.Vm.Selected.ToHashSet().IsSubsetOf(App.Vm.Tracks))
+        {
+            if (App.Vm.Selected.ToHashSet().SetEquals(wanted)) return;
+            // Suche oder Filter haben den Titel nur ausgeblendet: Auswahl und Eingaben bleiben
+            if (e.AddedItems.Count == 0 && !e.RemovedItems.Cast<object>().Any(List.Items.Contains)) return;
+            _ = AskFirstAsync(wanted);
+            return;
+        }
+        App.Vm.SetSelection(wanted);
+    }
+
+    /// <summary>Erst die alte Auswahl zurück, dann fragen; bei „Verwerfen“ oder nach dem Speichern gilt die neue.</summary>
+    private async Task AskFirstAsync(List<TrackRow> wanted)
+    {
+        MarkSelected();
+        if (_asking) return;
+        _asking = true;
+        try
+        {
+            if (!await App.Vm.MayDiscardAsync()) return;
+            var paths = wanted.Select(r => r.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            App.Vm.SetSelection(App.Vm.Tracks.Where(t => paths.Contains(t.Info.Path)));
+            MarkSelected();
+        }
+        finally { _asking = false; }
     }
 
     private void OnAllClick(object sender, RoutedEventArgs e)
@@ -111,7 +148,10 @@ public partial class LibraryPage : Page
         else List.SelectAll();
     }
 
-    private async void OnDrop(object sender, DragEventArgs e)
+    private async void OnDrop(object sender, DragEventArgs e) => await DropOn(e);
+
+    /// <summary>Ein einzelner Ordner ersetzt die Bibliothek, alles andere kommt dazu.</summary>
+    internal static async Task DropOn(DragEventArgs e)
     {
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths) return;
         e.Handled = true;
@@ -124,7 +164,11 @@ public partial class LibraryPage : Page
         foreach (var r in App.Vm.Tracks.Where(t => t.Info.Path == path)) List.SelectedItems.Add(r);
     }
 
-    public void ShowTools() => Pane.ScrollToEnd();
+    public void ShowTools(bool show)
+    {
+        if (show) Pane.ScrollToEnd();
+        else Pane.ScrollToHome();
+    }
 
     /// <summary>Für den Bildschirmfoto-Modus.</summary>
     public void Select(int from, int count)

@@ -4,7 +4,7 @@ using GimboAudioman.App.Controls;
 
 namespace GimboAudioman.App.Pages;
 
-public partial class RenamePage : Page
+public partial class RenamePage : UserControl
 {
     public RenamePage()
     {

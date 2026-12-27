@@ -2,7 +2,7 @@ using System.Windows.Controls;
 
 namespace GimboAudioman.App.Pages;
 
-public partial class SettingsPage : Page
+public partial class SettingsPage : UserControl
 {
     public SettingsPage()
     {

@@ -31,6 +31,8 @@ public sealed partial class Job : ObservableObject
     public SymbolRegular Icon { get; }
     public bool CanCancel => _cancel is not null;
     public string Percent => $"{Math.Clamp(Value, 0, 1) * 100:0} %";
+    /// <summary>0 bis 100 für den Ring der Startseite.</summary>
+    public double Hundred => Math.Clamp(Value, 0, 1) * 100;
     public bool HasExtra => Extra.Length > 0;
     public bool HasNow => Now.Length > 0;
 
@@ -78,7 +80,12 @@ public sealed partial class Job : ObservableObject
         _cancel?.Invoke();
     }
 
-    partial void OnValueChanged(double value) => OnPropertyChanged(nameof(Percent));
+    partial void OnValueChanged(double value)
+    {
+        OnPropertyChanged(nameof(Percent));
+        OnPropertyChanged(nameof(Hundred));
+    }
+
     partial void OnNowChanged(string value) => OnPropertyChanged(nameof(HasNow));
     partial void OnExtraChanged(string value) => OnPropertyChanged(nameof(HasExtra));
 
