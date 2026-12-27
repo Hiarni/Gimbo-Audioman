@@ -139,7 +139,10 @@ public static class Converter
     /// <summary>ffmpeg-Argumente: nur die erste Tonspur, keine Tags (die kopiert danach TagLib samt Cover in jedes Format).</summary>
     public static List<string> Args(ConvertPlan plan, ConvertTarget target, AppSettings s, string output)
     {
-        var a = new List<string> { "-hide_banner", "-nostdin", "-y", "-i", plan.Source.Path, "-map", "0:a:0", "-map_metadata", "-1", "-vn" };
+        var a = new List<string> { "-hide_banner", "-nostdin", "-y" };
+        // FLAC trägt Prüfsummen, ffmpeg vergleicht sie nur auf Wunsch (nicht bei MP3: alte Encoder schrieben falsche)
+        if (plan.Source.Codec == Codec.Flac) a.AddRange(["-err_detect", "crccheck"]);
+        a.AddRange(["-i", plan.Source.Path, "-map", "0:a:0", "-map_metadata", "-1", "-vn"]);
         if (plan.Action == ConvertAction.Remux && !s.NormalizeOnConvert)
         {
             a.AddRange(["-c:a", "copy"]);
@@ -194,7 +197,11 @@ public static class Converter
             var r = await Ffmpeg.RunAsync(exe, Args(plan, target, s, temp), ct).ConfigureAwait(false);
             if (r.ExitCode != 0 || !File.Exists(temp))
                 return new(false, before, 0, LastLine(r.StdErr));
-            var cut = Cut(plan.Source, temp, r.StdErr);
+            var log = r.StdErr;
+            // nur umgepackt: ob der Ton heil ist, zeigt erst das Dekodieren
+            if (plan.Action == ConvertAction.Remux && !s.NormalizeOnConvert)
+                log += (await Ffmpeg.RunAsync(exe, ["-hide_banner", "-nostdin", "-i", plan.Source.Path, "-map", "0:a:0", "-f", "null", "-"], ct).ConfigureAwait(false)).StdErr;
+            var cut = Cut(plan.Source, temp, log);
             try
             {
                 TagIo.CopyAll(plan.Source.Path, temp, s.CoverSize, gain: !s.NormalizeOnConvert);
@@ -232,7 +239,8 @@ public static class Converter
         return ReadErrors.Any(e => log.Contains(e, StringComparison.OrdinalIgnoreCase)) ? L.T("Lesefehler in der Quelle, Ton evtl. unvollständig", "read error in the source, sound may be incomplete") : null;
     }
 
-    private static readonly string[] ReadErrors = ["Error during demuxing", "Invalid data found when processing input", "Error while decoding"];
+    private static readonly string[] ReadErrors = ["Error during demuxing", "Invalid data found when processing input", "Error while decoding",
+        "CRC mismatch", "CRC error", "filesize and duration do not match"];
 
     // ungefähre Durchschnitts-Bitrate von LAME je VBR-Stufe V0 … V9 (kbit/s)
     private static readonly int[] Mp3VbrKbps = [245, 225, 190, 175, 165, 130, 115, 100, 85, 65];

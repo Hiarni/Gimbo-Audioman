@@ -138,12 +138,12 @@ public sealed class ConvertTests : IDisposable
 
     private Task<string> MakeFlacAsync() => MakeAsync("flac");
 
-    private async Task<string> MakeAsync(string ext, int seconds = 1)
+    private async Task<string> MakeAsync(string ext, int seconds = 1, bool noise = false)
     {
         var exe = Ffmpeg.Find();
         Skip.If(exe is null, "ffmpeg nicht gefunden (FFMPEG_DIR setzen)");
         var file = Path.Combine(_dir, $"ton-{Guid.NewGuid().ToString("N")[..4]}.{ext}");
-        var r = await Ffmpeg.RunAsync(exe!, ["-hide_banner", "-nostdin", "-y", "-f", "lavfi", "-i", $"sine=frequency=440:duration={seconds}", "-ac", "2", file]);
+        var r = await Ffmpeg.RunAsync(exe!, ["-hide_banner", "-nostdin", "-y", "-f", "lavfi", "-i", noise ? $"anoisesrc=duration={seconds}:amplitude=0.3:seed=7" : $"sine=frequency=440:duration={seconds}", "-ac", "2", file]);
         Assert.True(r.ExitCode == 0, r.StdErr);
         return file;
     }
@@ -207,6 +207,39 @@ public sealed class ConvertTests : IDisposable
         var r = await Converter.RunAsync(plan, target, new AppSettings());
         Assert.True(r.Ok, r.Error);
         Assert.NotNull(r.Error);
+    }
+
+    [SkippableTheory]
+    [InlineData("ogg", ConvertTarget.Aac, 64)]
+    [InlineData("opus", ConvertTarget.Aac, 64)]
+    [InlineData("flac", ConvertTarget.Opus, 64)]
+    [InlineData("aac", ConvertTarget.Aac, 64)]
+    [InlineData("aac", ConvertTarget.Aac, -1)]
+    [InlineData("mp3", ConvertTarget.Opus, -1)]
+    [InlineData("ogg", ConvertTarget.Aac, 0)]
+    [InlineData("opus", ConvertTarget.Aac, 0)]
+    [InlineData("flac", ConvertTarget.Opus, 0)]
+    [InlineData("aac", ConvertTarget.Aac, 0)]
+    [InlineData("mp3", ConvertTarget.Opus, 0)]
+    public async Task Small_damage_is_reported_and_healthy_files_are_not(string ext, ConvertTarget target, int damage)
+    {
+        var src = await MakeAsync(ext, seconds: 20, noise: true);
+        // großes Cover: Größe und Dauer dürfen trotzdem als passend gelten
+        if (ext is "mp3" or "flac") TagIo.SetCover(src, new byte[300_000]);
+        using (var f = File.OpenWrite(src))
+        {
+            // 0 = heil, -1 = halbiert, sonst so viele Bytes zerstört
+            if (damage < 0) f.SetLength(f.Length / 2);
+            else
+            {
+                f.Position = f.Length * 3 / 5;
+                f.Write(new byte[damage]);
+            }
+        }
+        var s = new AppSettings { ConvertLossy = true };
+        var r = await Converter.RunAsync(Converter.Plan(TagIo.Read(src), target, s, null), target, s);
+        Assert.True(r.Ok, r.Error);
+        Assert.Equal(damage != 0, r.Error is not null);
     }
 
     [SkippableTheory]
