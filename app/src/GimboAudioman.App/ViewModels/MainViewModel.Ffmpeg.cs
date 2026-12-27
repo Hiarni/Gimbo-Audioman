@@ -118,12 +118,8 @@ public sealed partial class MainViewModel
         if (announce && active is not null) Show(L.T($"ffmpeg {active.Version} ist jetzt aktiv.", $"ffmpeg {active.Version} is now active."), InfoBarSeverity.Success);
     }
 
-    private bool FfmpegBusy()
-    {
-        if (!Converting) return false;
-        Show(L.T("Gerade wird umgewandelt. Bitte danach ffmpeg wechseln.", "Converting right now. Please switch ffmpeg afterwards."), InfoBarSeverity.Warning);
-        return true;
-    }
+    /// <summary>Nicht, solange etwas läuft: Umwandeln und Lautheitsmessung benutzen ffmpeg gerade.</summary>
+    private bool FfmpegBusy() => Waiting();
 
     [RelayCommand]
     private async Task BrowseFfmpeg()

@@ -25,6 +25,7 @@ public partial class LibraryPage : Page
         ShowSort();
         Loaded += (_, _) =>
         {
+            App.Vm.RefreshRecent();
             // ohne SetSelection je Zeile (das las jedes Mal das Cover und setzte ungespeicherte Eingaben zurück)
             _restoring = true;
             foreach (var r in App.Vm.Selected) List.SelectedItems.Add(r);

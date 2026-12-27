@@ -33,11 +33,17 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Ein Vorgang nach dem anderen, da alle auf dieselben Dateien zugreifen; läuft schon etwas: Hinweis und true.</summary>
     public bool Waiting()
     {
-        if (Jobs.Count == 0 && !Online) return false;
+        if (Idle) return false;
         Show(Jobs.FirstOrDefault() is { } j ? L.T($"Bitte warten, bis „{j.Title}“ fertig ist.", $"Please wait until “{j.Title}” is done.")
-                                           : L.T("Bitte warten, bis die Online-Suche fertig ist.", "Please wait until the online search is done."), InfoBarSeverity.Warning);
+             : Online ? L.T("Bitte warten, bis die Online-Suche fertig ist.", "Please wait until the online search is done.")
+             : L.T("Bitte warten, bis die Dateien eingelesen sind.", "Please wait until the files have been read."), InfoBarSeverity.Warning);
         return true;
     }
+
+    private bool Idle => Jobs.Count == 0 && !Online && !Busy && !RenameSource.Busy && !ConvertSource.Busy;
+
+    /// <summary>Gerade werden Dateien geschrieben oder verschoben (nicht abbrechbar): Einlesen fände gesperrte Dateien und alte Pfade.</summary>
+    public bool Writing => Jobs.Any(j => !j.CanCancel);
     public ICollectionView TracksView { get; }
 
     /// <summary>Zuletzt geladener Ordner: Grundlage für Umbenennen und die Ordnerstruktur beim Konvertieren.</summary>
@@ -104,12 +110,17 @@ public sealed partial class MainViewModel : ObservableObject
         RenameSource = new FileSource(this, p => Settings.RenamePaths = p);
         ConvertSource = new FileSource(this, p => Settings.ConvertPaths = p);
         RenameSource.Changed += RefreshRename;
-        ConvertSource.Changed += RefreshConvert;
+        ConvertSource.Changed += () =>
+        {
+            _convertAgain = Converting;
+            RefreshConvert();
+        };
         RenameSource.CheckedChanged += UpdateRenameSummary;
         ConvertSource.CheckedChanged += UpdateConvertSummary;
         _target = settings.Target;
         _renamePattern = settings.RenamePattern == Renamer.DefaultPattern ? Renamer.Localize(Renamer.DefaultPattern) : settings.RenamePattern;
         LoadTemplates();
+        RefreshRecent();
         CanUndoRename = Core.Rename.Renamer.LoadJournal(store.RenameJournal) is not null;
     }
 
@@ -166,26 +177,32 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task Reload()
     {
-        if (Root.Length > 0) await LoadAsync([Root], replace: true);
-        else await LoadAsync(Tracks.Select(t => t.Info.Path).ToList(), replace: true);
+        if (LoadedPaths.Count > 0) await LoadAsync(LoadedPaths, replace: true);
     }
+
+    /// <summary>Was in der Bibliothek geladen wurde: gewählte Ordner und einzelne Dateien.</summary>
+    public IReadOnlyList<string> LoadedPaths { get; private set; } = [];
 
     /// <summary>Lädt Ordner (mit Unterordnern) und Dateien. Ein einzelner Ordner wird zur Grundlage fürs Umbenennen.</summary>
     public async Task LoadAsync(IReadOnlyList<string> paths, bool replace, bool restoring = false)
     {
-        if (Busy) return;
+        if (Busy || Writing && Waiting()) return;
         Busy = true;
+        TrackRow[] added = [];
         try
         {
-            var folders = paths.Where(Directory.Exists).ToList();
+            var folders = await Task.Run(() => paths.Where(Directory.Exists).ToList());
             var (rows, unreadable) = await ReadAsync(paths);
             if (replace) Tracks.Clear();
             var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
+            if (replace) KeepSelection();
             // beim Wiederherstellen nicht speichern: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
-            if (!restoring)
+            if (restoring) LoadedPaths = Settings.LibraryPaths.Count > 0 ? [.. Settings.LibraryPaths] : [.. paths];
+            else
             {
-                Settings.LibraryPaths = replace ? [.. paths] : [.. Settings.LibraryPaths.Union(paths, StringComparer.OrdinalIgnoreCase)];
+                Settings.LibraryPaths = replace ? [.. paths] : [.. LoadedPaths.Union(paths, StringComparer.OrdinalIgnoreCase)];
+                LoadedPaths = [.. Settings.LibraryPaths];
                 SaveSettings();
             }
             if (folders.Count == 1 && (replace || Root.Length == 0))
@@ -200,13 +217,24 @@ public sealed partial class MainViewModel : ObservableObject
                 Root = Tracks.Count > 0 ? CommonFolder(Tracks.Select(t => t.Info.Path)) : "";
             }
             ReportRead(rows.Length, unreadable);
-            if (rows.Length > 0 && Settings.AutoTagOnLoad && !restoring && App.Demo is null) _ = AutoTagAsync(rows);
+            added = rows;
         }
         finally
         {
             Busy = false;
             OnPropertyChanged(nameof(Summary));
         }
+        if (added.Length > 0 && Settings.AutoTagOnLoad && !restoring && App.Demo is null) _ = AutoTagAsync(added);
+    }
+
+    /// <summary>Nach dem Neuladen: die Auswahl auf die neuen Zeilen übertragen; was nicht mehr geladen ist, fällt heraus.</summary>
+    private void KeepSelection()
+    {
+        if (Selected.Count == 0) return;
+        var rows = Tracks.ToDictionary(t => t.Info.Path, StringComparer.OrdinalIgnoreCase);
+        var now = Selected.Select(r => rows.GetValueOrDefault(r.Info.Path)).OfType<TrackRow>().ToList();
+        // dieselben Titel: getippte, noch nicht gespeicherte Eingaben bleiben
+        SetSelection(now, keep: now.Count == Selected.Count ? _ => true : null);
     }
 
     /// <summary>Ordner (mit Unterordnern) und Dateien einlesen, sortiert nach Pfad; Zahl der unlesbaren Dateien dazu.</summary>

@@ -37,6 +37,8 @@ public sealed partial class TagField(string label, Func<TrackInfo, string> get) 
         Mixed = values.Count > 1;
         _original = values.Count == 1 ? values[0] : "";
         Text = _original;
+        // blieb der Text gleich (eben gespeichert), meldet der Setter nichts
+        OnPropertyChanged(nameof(Changed));
     }
 
     public string? Value => Changed ? Text.Trim() : null;
@@ -95,8 +97,10 @@ public sealed partial class MainViewModel
     [ObservableProperty]
     private bool _online;
 
-    public void SetSelection(IEnumerable<TrackRow> rows)
+    /// <param name="keep">Geänderte Felder, deren Eingabe stehen bleibt; ohne Angabe zeigen alle wieder die Tags der Dateien.</param>
+    public void SetSelection(IEnumerable<TrackRow> rows, Func<TagField, bool>? keep = null)
     {
+        var typed = keep is null ? [] : Fields.Where(f => f.Changed && keep(f)).Select(f => (Field: f, f.Text)).ToList();
         Selected = rows.ToList();
         if (Playing) StopPlay();
         var infos = Selected.Select(r => r.Info).ToList();
@@ -111,6 +115,7 @@ public sealed partial class MainViewModel
             _watching = true;
         }
         foreach (var f in Fields) f.Load(infos);
+        foreach (var (field, text) in typed) field.Text = text;
         FileInfoText = Describe(infos);
         SelectionText = Selected.Count switch
         {
@@ -203,11 +208,19 @@ public sealed partial class MainViewModel
         };
     }
 
+    private bool _reviewing;
+
     /// <summary>Prüffenster zeigen (bisher → neu, abwählbar) und nur das Angehakte schreiben.</summary>
-    private async Task ReviewAndWriteAsync(string heading, string detail, IReadOnlyList<Proposal> proposals, string ok, string? note = null)
+    private async Task ReviewAndWriteAsync(string heading, string detail, IReadOnlyList<Proposal> proposals, string ok, string? note = null, bool wait = false, bool fromFields = false)
     {
-        if (Waiting()) return;
-        var accepted = ReviewWindow.Show(heading, detail, proposals, ok, note);
+        // nach langer Suche: läuft gerade etwas anderes, auf dessen Ende warten statt die Funde zu verwerfen
+        if (wait && (_reviewing || Waiting()))
+            while (_reviewing || !Idle) await Task.Delay(300);
+        else if (Waiting()) return;
+        List<Accepted>? accepted;
+        _reviewing = true;
+        try { accepted = ReviewWindow.Show(heading, detail, proposals, ok, note); }
+        finally { _reviewing = false; }
         if (accepted is null)
         {
             Show(L.T("Abgebrochen, nichts geändert.", "Cancelled, nothing changed."));
@@ -218,12 +231,14 @@ public sealed partial class MainViewModel
             Show(L.T("Nichts zu ändern: die Dateien haben diese Werte schon.", "Nothing to change: the files already have these values."), InfoBarSeverity.Success);
             return;
         }
-        await WriteAcceptedAsync(accepted);
+        await WriteAcceptedAsync(accepted, fromFields);
     }
 
     /// <summary>Schreibt Tags und Cover; Fehler je Datei werden gesammelt gemeldet, alle Listen lesen die Dateien neu.</summary>
-    private async Task WriteAcceptedAsync(List<Accepted> list)
+    /// <param name="fromFields">Geschrieben werden die Eingaben aus dem Tag-Bereich: nach Erfolg sind sie erledigt, sonst bleiben sie stehen.</param>
+    private async Task WriteAcceptedAsync(List<Accepted> list, bool fromFields)
     {
+        var (rows, texts) = (Selected, Fields.ToDictionary(f => f, f => f.Text));
         var changes = list.Sum(a => TagDiff.Changes(a.Row.Info, a.Edit).Count + (a.Cover is not null || a.RemoveCover ? 1 : 0));
         var errors = new List<string>();
         var job = StartJob(L.T($"Speichert {list.Count} Dateien", $"Saving {list.Count} files"), SymbolRegular.Save24);
@@ -254,7 +269,7 @@ public sealed partial class MainViewModel
             job.End();
         }
         await RefreshAsync([.. list.Select(a => a.Row)]);
-        SetSelection(Selected);
+        SetSelection(Selected, keep: f => !fromFields || errors.Count > 0 || !ReferenceEquals(rows, Selected) || f.Text != texts[f]);
         OnPropertyChanged(nameof(Summary));
         RefreshRename();
         RefreshConvert();
@@ -285,7 +300,7 @@ public sealed partial class MainViewModel
         if (App.Demo is not null) return;
         await ReviewAndWriteAsync(L.T("Tags speichern", "Save tags"),
             L.T($"Deine Eingaben im Tag-Bereich für {Selected.Count} Titel.", $"Your entries in the tag pane for {Selected.Count} tracks."),
-            Selected.Select(r => new Proposal(r, edit)).ToList(), L.T("Speichern", "Save"));
+            Selected.Select(r => new Proposal(r, edit)).ToList(), L.T("Speichern", "Save"), fromFields: true);
     }
 
     [RelayCommand]
@@ -385,7 +400,7 @@ public sealed partial class MainViewModel
         await ReviewAndWriteAsync(L.T("Gefundene Cover", "Covers found"),
             stopped + L.T($"Deezer oder iTunes · {images.Count} von {groups.Count} Alben bzw. Titeln gefunden · als Standard-JPEG bis {Settings.CoverSize} px", $"Deezer or iTunes · {images.Count} of {groups.Count} albums or tracks found · as standard JPEG up to {Settings.CoverSize} px"),
             rows.Where(r => images.ContainsKey(AlbumKey(r.Info))).Select(r => new Proposal(r, new TagEdit(), images[AlbumKey(r.Info)])).ToList(), L.T("Einbetten", "Embed"),
-            images.Count < groups.Count ? L.T($"Für {groups.Count - images.Count} Alben bzw. Titel gab es kein Bild; sie bleiben, wie sie sind.", $"There was no image for {groups.Count - images.Count} albums or tracks; they stay as they are.") + problems : null);
+            images.Count < groups.Count ? L.T($"Für {groups.Count - images.Count} Alben bzw. Titel gab es kein Bild; sie bleiben, wie sie sind.", $"There was no image for {groups.Count - images.Count} albums or tracks; they stay as they are.") + problems : null, wait: true);
     }
 
     /// <summary>Suchfenster öffnen; mit dem gewählten Album und der Zuordnung weiter ins Prüffenster.</summary>
@@ -429,6 +444,6 @@ public sealed partial class MainViewModel
         await ReviewAndWriteAsync(L.T($"„{release.Title}“ übernehmen", $"Apply “{release.Title}”"), details,
             pairs.Select(r => new Proposal(r.Row, AlbumMatch.Edit(release, r.Choice!.Track!), cover, Source: $"{release.Source} · {L.T("Titel", "track")} {r.Choice!.Track!.Number}")).ToList(),
             L.T("Übernehmen", "Apply"),
-            rest.Count > 0 ? L.T($"Nicht zugeordnet, bleiben unverändert: {string.Join(", ", rest.Take(4))}{(rest.Count > 4 ? " …" : "")}", $"Not assigned, stay unchanged: {string.Join(", ", rest.Take(4))}{(rest.Count > 4 ? " …" : "")}") : null);
+            rest.Count > 0 ? L.T($"Nicht zugeordnet, bleiben unverändert: {string.Join(", ", rest.Take(4))}{(rest.Count > 4 ? " …" : "")}", $"Not assigned, stay unchanged: {string.Join(", ", rest.Take(4))}{(rest.Count > 4 ? " …" : "")}") : null, wait: true);
     }
 }

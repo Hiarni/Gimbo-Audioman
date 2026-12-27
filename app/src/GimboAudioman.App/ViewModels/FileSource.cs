@@ -114,19 +114,19 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
         Done();
     }
 
-    /// <summary>Die Auswahl der Bibliothek übernehmen, ohne Auswahl den ganzen geladenen Ordner.</summary>
+    /// <summary>Die Auswahl der Bibliothek übernehmen, ohne Auswahl alles Geladene.</summary>
     [RelayCommand]
     public async Task FromLibrary()
     {
         if (vm.Selected.Count > 0) await LoadAsync(vm.Selected.Select(r => r.Info.Path).ToList(), add: false);
-        else if (vm.Root.Length > 0) await LoadAsync([vm.Root], add: false);
+        else if (vm.LoadedPaths.Count > 0) await LoadAsync(vm.LoadedPaths, add: false);
         else if (vm.Tracks.Count > 0) await LoadAsync(vm.Tracks.Select(r => r.Info.Path).ToList(), add: false);
     }
 
     /// <summary>Beim ersten Öffnen der Seite: leer, aber die Bibliothek hat etwas, dann das nehmen.</summary>
     public async Task FillOnceAsync()
     {
-        if (_filledOnce || !IsEmpty) return;
+        if (_filledOnce || !IsEmpty || vm.Writing) return;
         _filledOnce = true;
         if (vm.Tracks.Count > 0) await FromLibrary();
     }
@@ -146,7 +146,7 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
     public async Task LoadAsync(IReadOnlyList<string> paths, bool add, bool restoring = false)
     {
         TrackRow[] added = [];
-        if (Busy || paths.Count == 0) return;
+        if (Busy || paths.Count == 0 || vm.Writing && vm.Waiting()) return;
         _filledOnce = true;
         Busy = true;
         try
@@ -162,8 +162,7 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
             var known = Rows.Select(r => r.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             added = [.. rows.Where(r => r.Error is null && known.Add(r.Info.Path))];
             foreach (var r in added) Add(r);
-            var folders = _paths.Where(Directory.Exists).ToList();
-            Root = folders.Count == 1 && _paths.Count == 1 ? folders[0] : Rows.Count > 0 ? MainViewModel.CommonFolder(Rows.Select(r => r.Info.Path)) : "";
+            Root = _paths.Count == 1 && await Task.Run(() => Directory.Exists(paths[0])) ? _paths[0] : Rows.Count > 0 ? MainViewModel.CommonFolder(Rows.Select(r => r.Info.Path)) : "";
             vm.ReportRead(rows.Length, unreadable);
             // beim Wiederherstellen nicht merken: abgesteckte Laufwerke fehlen in paths und blieben sonst für immer weg
             if (App.Demo is null && !restoring)
@@ -184,6 +183,7 @@ public sealed partial class FileSource(MainViewModel vm, Action<List<string>> re
     /// <summary>Nach Umbenennen oder Rückgängig: Pfade nachziehen, ausgewählte Pfade ebenso.</summary>
     public void Moved(IReadOnlyDictionary<string, string> map)
     {
+        MainViewModel.DropOverwritten(Rows, map);
         foreach (var r in Rows)
             if (map.TryGetValue(r.Info.Path, out var to)) r.Info = r.Info with { Path = to };
         for (var i = 0; i < _paths.Count; i++)

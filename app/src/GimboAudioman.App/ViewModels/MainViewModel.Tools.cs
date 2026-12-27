@@ -165,7 +165,7 @@ public sealed partial class MainViewModel
         await ReviewAndWriteAsync(L.T("Liedtexte einbetten", "Embed lyrics"),
             L.T($"{proposals.Count} von {rows.Count} Titeln gefunden (LRCLIB). ", $"{proposals.Count} of {rows.Count} tracks found (LRCLIB). ")
             + (Settings.LyricsSynced ? L.T("Zeitgenau, wo vorhanden.", "Time-synced where available.") : L.T("Als reiner Text.", "As plain text.")),
-            proposals, L.T("Einbetten", "Embed"), note);
+            proposals, L.T("Einbetten", "Embed"), note, wait: true);
     }
 
     [RelayCommand]

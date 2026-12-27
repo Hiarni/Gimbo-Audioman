@@ -148,6 +148,18 @@ public sealed class ConvertTests : IDisposable
         return file;
     }
 
+    [Fact]
+    public async Task Existing_target_is_refused_before_converting()
+    {
+        var src = Path.Combine(_dir, "a.flac");
+        var dst = Path.Combine(_dir, "a.opus");
+        File.WriteAllText(src, "kein Ton, ffmpeg würde scheitern");
+        File.WriteAllText(dst, "alt");
+        var r = await Converter.RunAsync(new ConvertPlan(T(src, Codec.Flac), dst, ConvertAction.Encode), ConvertTarget.Opus, new AppSettings());
+        Assert.Equal((false, Converter.ReasonText(SkipReason.TargetExists)), (r.Ok, r.Error));
+        Assert.Equal("alt", File.ReadAllText(dst));
+    }
+
     [SkippableFact]
     public async Task Music_video_is_never_replaced_by_its_sound()
     {

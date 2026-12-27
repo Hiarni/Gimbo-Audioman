@@ -187,6 +187,9 @@ public sealed partial class ConvertRow(ConvertPlan plan, TrackRow track) : Obser
     public ConvertPlan Plan { get; } = plan;
     /// <summary>Die Datei dahinter; ihr Haken entscheidet, ob sie umgewandelt wird.</summary>
     public TrackRow Track { get; } = track;
+    /// <summary>In diesem Durchgang schon umgewandelt: ein zweiter Klick auf „Umwandeln“ nimmt nur den Rest.</summary>
+    public bool Done { get; set; }
+    public bool Todo => Track.IsChecked && !Done && Plan.Action != ConvertAction.Skip;
     public string Name { get; } = Path.GetFileName(plan.Source.Path);
     public string Source { get; } = Codecs.Name(plan.Source.Codec) + (plan.Source.Lossless ? "" : plan.Source.Bitrate > 0 ? $" · {plan.Source.Bitrate} kbit/s" : "");
 

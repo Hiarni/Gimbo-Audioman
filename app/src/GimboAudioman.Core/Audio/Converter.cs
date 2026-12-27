@@ -182,6 +182,8 @@ public static class Converter
         // Quelle inzwischen weg: als Fehler dieser Datei melden, nicht den Lauf abbrechen
         if (!File.Exists(plan.Source.Path)) return new(false, 0, 0, L.T("Quelle nicht mehr da.", "Source no longer there."));
         var before = new FileInfo(plan.Source.Path).Length;
+        // seit dem Planen entstanden: nicht erst nach dem Umwandeln merken
+        if (File.Exists(plan.Target)) return new(false, before, 0, ReasonText(SkipReason.TargetExists));
         if (Ffmpeg.Find() is not { } exe) return new(false, before, 0, L.T("ffmpeg fehlt.", "ffmpeg is missing."));
         var dir = Path.GetDirectoryName(plan.Target)!;
         // eigene Zwischendatei je Lauf: zwei Quellen mit gleichem Ziel (Song.flac, Song.wav) schreiben nie in dieselbe Datei

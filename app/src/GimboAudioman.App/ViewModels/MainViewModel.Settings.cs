@@ -255,7 +255,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Der Neustart verwürfe ungespeicherte Tag-Eingaben und was in einem offenen Dialog wartet (Prüffenster, Rückfrage, Suche).</summary>
-    private bool MayRestart => !HasChanges && !Online
+    private bool MayRestart => !HasChanges && !Online && !Busy && !_reviewing
         && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible);
 
     private bool _installing;

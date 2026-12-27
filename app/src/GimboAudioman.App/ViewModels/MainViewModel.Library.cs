@@ -87,21 +87,32 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(SortColumn));
     }
 
-    public IReadOnlyList<RecentFolder> RecentFolders =>
-        Settings.RecentFolders.Where(Directory.Exists).Select(p => new RecentFolder(p)).ToList();
+    public IReadOnlyList<RecentFolder> RecentFolders { get; private set; } = [];
 
-    public bool HasRecent => Settings.RecentFolders.Any(Directory.Exists);
+    public bool HasRecent => RecentFolders.Count > 0;
 
-    private void Remember(string folder)
+    /// <summary>Nur erreichbare Ordner, im Hintergrund gesucht: ein ausgeschaltetes NAS antwortet erst nach vielen Sekunden.</summary>
+    public async void RefreshRecent()
     {
-        Settings.RecentFolders = [folder, .. Settings.RecentFolders.Where(p => !string.Equals(p, folder, StringComparison.OrdinalIgnoreCase)).Take(5)];
+        var all = Settings.RecentFolders;
+        var there = await Task.Run(() => all.Where(Directory.Exists).Select(p => new RecentFolder(p)).ToList());
+        if (!ReferenceEquals(all, Settings.RecentFolders)) return;
+        RecentFolders = there;
         OnPropertyChanged(nameof(RecentFolders));
         OnPropertyChanged(nameof(HasRecent));
     }
 
+    private void Remember(string folder)
+    {
+        Settings.RecentFolders = [folder, .. Settings.RecentFolders.Where(p => !string.Equals(p, folder, StringComparison.OrdinalIgnoreCase)).Take(5)];
+        RefreshRecent();
+    }
+
     [RelayCommand]
-    private Task OpenRecent(string? folder) =>
-        folder is not null && Directory.Exists(folder) ? LoadAsync([folder], replace: true) : Task.CompletedTask;
+    private async Task OpenRecent(string? folder)
+    {
+        if (folder is not null && await Task.Run(() => Directory.Exists(folder))) await LoadAsync([folder], replace: true);
+    }
 
     /// <summary>M3U für Stick und Autoradio: die markierten Titel, ohne Markierung alle sichtbaren, in der angezeigten Reihenfolge.</summary>
     [RelayCommand]

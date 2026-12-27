@@ -131,11 +131,11 @@ public partial class App : Application
         if (settings.ReopenLast)
         {
             // Was zuletzt offen war, wieder laden; verschwundene Ordner und Dateien (abgesteckte Laufwerke) fallen still weg.
-            static List<string> Still(List<string> p) => p.Where(x => Directory.Exists(x) || File.Exists(x)).ToList();
-            var lib = Still(settings.LibraryPaths.Count > 0 ? settings.LibraryPaths : [settings.LastFolder]);
+            static Task<List<string>> Still(List<string> p) => Task.Run(() => p.Where(x => Directory.Exists(x) || File.Exists(x)).ToList());
+            var lib = await Still(settings.LibraryPaths.Count > 0 ? settings.LibraryPaths : [settings.LastFolder]);
             if (lib.Count > 0) await Vm.LoadAsync(lib, replace: true, restoring: true);
-            if (Still(settings.RenamePaths) is { Count: > 0 } rp) await Vm.RenameSource.LoadAsync(rp, add: false, restoring: true);
-            if (Still(settings.ConvertPaths) is { Count: > 0 } cp) await Vm.ConvertSource.LoadAsync(cp, add: false, restoring: true);
+            if (await Still(settings.RenamePaths) is { Count: > 0 } rp) await Vm.RenameSource.LoadAsync(rp, add: false, restoring: true);
+            if (await Still(settings.ConvertPaths) is { Count: > 0 } cp) await Vm.ConvertSource.LoadAsync(cp, add: false, restoring: true);
         }
         await Vm.CheckUpdateAutoAsync();
     }

@@ -106,7 +106,7 @@ public sealed partial class MainViewModel
         }
         await ReviewAndWriteAsync(L.T("Automatisch gefunden", "Found automatically"), stopped + Report(n), n.Found, L.T("Übernehmen", "Apply"),
             n.NotFound > 0 ? L.T($"Nicht eindeutig gefunden, bleiben unverändert (von Hand mit „Online suchen“): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}",
-                                 $"Not found clearly, stay unchanged (by hand with “Search online”): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}") : null);
+                                 $"Not found clearly, stay unchanged (by hand with “Search online”): {string.Join(", ", n.Missing.Take(5))}{(n.NotFound > 5 ? " …" : "")}") : null, wait: true);
     }
 
     private static string Src(Release r) => r.Source;
