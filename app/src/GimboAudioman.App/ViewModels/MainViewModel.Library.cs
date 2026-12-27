@@ -45,6 +45,8 @@ public sealed partial class MainViewModel
                 TracksView.SortDescriptions.Clear();
             }
         }
+        // DeferRefresh filtert nur neu, wenn sich die Sortierung geändert hat
+        TracksView.Refresh();
         OnPropertyChanged(nameof(SortColumn));
     }
 
