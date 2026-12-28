@@ -119,7 +119,11 @@
                                 <TextBlock Style="{StaticResource Caps}" Text="{local:T 'STAND', 'PROGRESS'}" />
                                 <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Count}" />
                             </StackPanel>
-                            <StackPanel Style="{StaticResource JobStat}" ToolTip="{Binding Elapsed, StringFormat={local:T 'Läuft seit {0}', 'Running for {0}'}}">
+                            <StackPanel Style="{StaticResource JobStat}">
+                                <!-- als Text, an ToolTip selbst wirkt StringFormat nicht -->
+                                <StackPanel.ToolTip>
+                                    <TextBlock Text="{Binding Elapsed, StringFormat={local:T 'Läuft seit {0}', 'Running for {0}'}}" />
+                                </StackPanel.ToolTip>
                                 <TextBlock Style="{StaticResource Caps}" Text="{local:T 'REST', 'LEFT'}" />
                                 <TextBlock Style="{StaticResource JobStatValue}" Text="{Binding Remaining}" />
                             </StackPanel>

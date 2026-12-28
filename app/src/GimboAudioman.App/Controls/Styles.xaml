@@ -474,34 +474,7 @@
                                 </LinearGradientBrush>
                             </Border.OpacityMask>
                         </Border>
-                        <Border x:Name="Run" Width="90" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="3" Visibility="Collapsed">
-                            <Border.RenderTransform>
-                                <TranslateTransform x:Name="Slide" X="-90" />
-                            </Border.RenderTransform>
-                        </Border>
                     </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsIndeterminate" Value="True">
-                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" />
-                            <Setter TargetName="Run" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions>
-                                <Condition Property="IsIndeterminate" Value="True" />
-                                <Condition Property="IsVisible" Value="True" />
-                            </MultiTrigger.Conditions>
-                            <MultiTrigger.EnterActions>
-                                <BeginStoryboard x:Name="Go">
-                                    <Storyboard RepeatBehavior="Forever">
-                                        <DoubleAnimation Storyboard.TargetName="Slide" Storyboard.TargetProperty="X" From="-90" To="900" Duration="0:0:2.4" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </MultiTrigger.EnterActions>
-                            <MultiTrigger.ExitActions>
-                                <StopStoryboard BeginStoryboardName="Go" />
-                            </MultiTrigger.ExitActions>
-                        </MultiTrigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -590,19 +563,24 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Margin="8" Padding="11,8" Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Stroke2}" BorderThickness="1" CornerRadius="8">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="14" Opacity="0.4" ShadowDepth="2" Color="Black" />
-                        </Border.Effect>
-                        <ContentPresenter>
-                            <ContentPresenter.Resources>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="TextWrapping" Value="Wrap" />
-                                    <Setter Property="LineHeight" Value="18" />
-                                </Style>
-                            </ContentPresenter.Resources>
-                        </ContentPresenter>
-                    </Border>
+                    <Grid Margin="8">
+                        <!-- Schatten unter dem Text statt um ihn, sonst verliert die Schrift ihre Kantenglättung -->
+                        <Border Background="{DynamicResource Bg3}" CornerRadius="8">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="14" Opacity="0.4" ShadowDepth="2" Color="Black" />
+                            </Border.Effect>
+                        </Border>
+                        <Border Padding="11,8" RenderOptions.ClearTypeHint="Enabled" Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Stroke2}" BorderThickness="1" CornerRadius="8">
+                            <ContentPresenter>
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                        <Setter Property="LineHeight" Value="18" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Border>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -610,11 +588,15 @@
 
     <!-- Menüs -->
     <Style x:Key="MenuBox" TargetType="Border">
-        <Setter Property="Margin" Value="10" />
         <Setter Property="Padding" Value="5" />
         <Setter Property="Background" Value="{DynamicResource Bg2}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Stroke2}" />
         <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled" />
+    </Style>
+    <Style x:Key="MenuShade" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Bg2}" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Effect">
             <Setter.Value>
@@ -632,11 +614,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Style="{StaticResource MenuBox}">
-                        <ScrollViewer CanContentScroll="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
-                        </ScrollViewer>
-                    </Border>
+                    <Grid Margin="10">
+                        <Border Style="{StaticResource MenuShade}" />
+                        <Border Style="{StaticResource MenuBox}">
+                            <ScrollViewer CanContentScroll="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -673,11 +658,14 @@
                             <TextBlock Grid.Column="2" Margin="24,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Text3}" Text="{TemplateBinding InputGestureText}" />
                             <TextBlock x:Name="Arrow" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource Text2}" Text="&#xE76C;" Visibility="Collapsed" />
                             <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" HorizontalOffset="-6" IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" Placement="Right" PopupAnimation="Fade" VerticalOffset="-16">
-                                <Border MinWidth="200" Style="{StaticResource MenuBox}">
-                                    <ScrollViewer CanContentScroll="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
-                                    </ScrollViewer>
-                                </Border>
+                                <Grid MinWidth="200" Margin="10">
+                                    <Border Style="{StaticResource MenuShade}" />
+                                    <Border Style="{StaticResource MenuBox}">
+                                        <ScrollViewer CanContentScroll="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
                             </Popup>
                         </Grid>
                     </Border>

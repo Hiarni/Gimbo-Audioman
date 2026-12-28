@@ -71,7 +71,7 @@ public sealed class Tray : IDisposable
     private void ToggleCard()
     {
         var cursor = Forms.Cursor.Position;
-        // der erste Klick eines Doppelklicks soll die Karte nicht kurz aufblitzen lassen
+        // der erste Klick eines Doppelklicks soll die Karte nicht kurz aufblitzen lassen; volle Wartezeit machte jeden einfachen Klick träge
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Forms.SystemInformation.DoubleClickTime * 0.6) };
         timer.Tick += (_, _) =>
         {
