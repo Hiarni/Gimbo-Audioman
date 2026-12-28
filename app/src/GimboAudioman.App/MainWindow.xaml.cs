@@ -65,7 +65,7 @@ public partial class MainWindow : Window
     {
         _reallyClose = true;
         // gleich kommt eine Rückfrage: die muss man sehen
-        if (App.Vm.HasChanges || App.Vm.HasJob) ((App)Application.Current).ShowMainWindow();
+        if (App.Vm.HasChanges || App.Vm.HasJob || App.Vm.ReviewOpen) ((App)Application.Current).ShowMainWindow();
         else if (!IsVisible) Show();
         Close();
     }
@@ -108,7 +108,7 @@ public partial class MainWindow : Window
             ToTray();
             return;
         }
-        if (!_closeConfirmed && (App.Vm.HasJob || App.Vm.HasChanges && App.Demo is null))
+        if (!_closeConfirmed && (App.Vm.HasJob || (App.Vm.HasChanges || App.Vm.ReviewOpen) && App.Demo is null))
         {
             e.Cancel = true;
             if (!await AskToClose(MayCloseAsync()))
@@ -128,17 +128,23 @@ public partial class MainWindow : Window
     /// <summary>Erst nach dem laufenden Vorgang fragen, dann nach den Tags: „Verwerfen“ gilt nur, wenn danach wirklich beendet wird.</summary>
     private static async Task<bool> MayCloseAsync()
     {
-        // Speichern, Umbenennen und Updates lassen sich nicht abbrechen: mittendrin beenden könnte Dateien beschädigen
-        if (App.Vm.Writing)
-        {
-            var job = App.Vm.Jobs.First(j => !j.CanCancel);
-            App.Vm.Show(L.T($"Bitte kurz warten, bis „{job.Title}“ fertig ist, dann beenden.", $"Please wait a moment until “{job.Title}” is done, then exit."), UiTone.Warn);
-            return false;
-        }
+        if (MustWait()) return false;
         if (App.Vm.MainJob is { } running && !await Ask.YesAsync(L.T("Beenden?", "Exit?"),
                 L.T($"Es läuft noch: {running.Title}. Abbrechen und beenden? Fertige Dateien bleiben.", $"Still running: {running.Title}. Cancel and exit? Finished files are kept."),
                 L.T("Beenden", "Exit"), L.T("Weiterlaufen lassen", "Keep running"), danger: true)) return false;
-        return await App.Vm.MayDiscardAsync();
+        if (App.Vm.ReviewOpen && !await Ask.YesAsync(L.T("Beenden, ohne zu schreiben?", "Exit without writing?"),
+                L.T("Gefundene Änderungen warten noch auf deine Prüfung und sind nicht geschrieben.", "Changes that were found still wait for your review and are not written."),
+                L.T("Beenden", "Exit"), L.T("Zurück", "Back"), danger: true)) return false;
+        // während der Fragen kann ein Schreibvorgang begonnen haben; „Speichern“ bricht den Vorgang ab, das ist schon bestätigt
+        return !MustWait() && await App.Vm.MayDiscardAsync(App.Vm.CancelJobsAsync) && !MustWait();
+    }
+
+    /// <summary>Speichern, Umbenennen und Updates lassen sich nicht abbrechen: mittendrin beenden könnte Dateien beschädigen.</summary>
+    private static bool MustWait()
+    {
+        if (App.Vm.Jobs.FirstOrDefault(j => !j.CanCancel) is not { } job) return false;
+        App.Vm.Show(L.T($"Bitte kurz warten, bis „{job.Title}“ fertig ist, dann beenden.", $"Please wait a moment until “{job.Title}” is done, then exit."), UiTone.Warn);
+        return true;
     }
 
     private WindowPlace CurrentPlace()

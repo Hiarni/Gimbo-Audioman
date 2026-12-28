@@ -201,24 +201,28 @@ public sealed partial class MainViewModel
         if (Waiting()) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Einstellungen wiederherstellen", "Restore settings"), Filter = "JSON|*.json" };
         if (dlg.ShowDialog() != true) return;
-        try
-        {
-            Store.PrepareRestore(dlg.FileName);
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
-        {
-            Show(ex.Message, UiTone.Error);
-            return;
-        }
+        // erst nur prüfen: läge die Sicherung während der Fragen bereit, gälte sie auch, wenn man dabei beendet
+        if (!Prepare()) return;
+        Store.CancelRestore();
         if (!await Ask.YesAsync(L.T("Einstellungen wiederherstellen?", "Restore settings?"),
                 L.T("Gimbo Audioman startet dafür neu. Der bisherige Stand bleibt als settings.vor-wiederherstellung.json erhalten.",
                     "Gimbo Audioman restarts for this. The current state is kept as settings.vor-wiederherstellung.json."),
-                L.T("Neu starten", "Restart")) || !await MayDiscardAsync())
-        {
-            Store.CancelRestore();
-            return;
-        }
+                L.T("Neu starten", "Restart")) || !await MayDiscardAsync() || !Prepare()) return;
         App.Restart(saveSettings: false);
+
+        bool Prepare()
+        {
+            try
+            {
+                Store.PrepareRestore(dlg.FileName);
+                return true;
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                Show(ex.Message, UiTone.Error);
+                return false;
+            }
+        }
     }
 
     [RelayCommand]
@@ -277,7 +281,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Der Neustart verwürfe ungespeicherte Tag-Eingaben und was in einem offenen Dialog wartet (Prüffenster, Rückfrage, Suche).</summary>
-    private bool MayRestart => !HasChanges && !Online && !Busy && !_reviewing && _waitingToReview == 0
+    private bool MayRestart => !HasChanges && !Online && !Busy && !ReviewOpen
         && !DialogOpen;
 
     private static bool DialogOpen => System.Windows.Application.Current.Windows.OfType<System.Windows.Window>()

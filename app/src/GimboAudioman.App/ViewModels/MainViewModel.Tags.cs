@@ -226,6 +226,9 @@ public sealed partial class MainViewModel
     private bool _reviewing;
     private int _waitingToReview;
 
+    /// <summary>Ein Prüffenster ist offen oder Funde warten darauf: noch nichts davon ist geschrieben.</summary>
+    public bool ReviewOpen => _reviewing || _waitingToReview > 0;
+
     private static bool WindowOpen => System.Windows.Application.Current.MainWindow is { IsVisible: true } w && w.WindowState != System.Windows.WindowState.Minimized;
 
     /// <summary>Prüffenster zeigen (bisher → neu, abwählbar) und nur das Angehakte schreiben.</summary>
@@ -334,7 +337,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>Getippte, noch nicht gespeicherte Tags gingen gleich verloren: zurück, verwerfen oder erst speichern. false = der Schritt unterbleibt.</summary>
-    public async Task<bool> MayDiscardAsync()
+    /// <param name="beforeSave">Macht vor „Speichern“ den Weg frei (beim Beenden: laufende Vorgänge abbrechen).</param>
+    public async Task<bool> MayDiscardAsync(Func<Task>? beforeSave = null)
     {
         if (!HasChanges || App.Demo is not null) return true;
         // sie werden gerade gespeichert oder die Dateien verschoben: „Verwerfen“ hielte das nicht mehr auf
@@ -350,6 +354,7 @@ public sealed partial class MainViewModel
                 SetSelection(Selected);
                 return true;
             case 2:
+                if (beforeSave is not null) await beforeSave();
                 await SaveTags();
                 return !HasChanges;
             default:

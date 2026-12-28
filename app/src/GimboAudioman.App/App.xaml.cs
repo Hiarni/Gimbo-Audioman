@@ -185,11 +185,11 @@ public partial class App : Application
         if (Autostart.IsOn != s.StartWithWindows || s.StartWithWindows) Autostart.Set(s.StartWithWindows, s.StartMinimized && s.ShowTrayIcon);
     }
 
-    /// <summary>Abmelden, Herunterfahren: WPF beendet sonst sofort, ohne auf eine Rückfrage zu warten. Aufhalten, solange Eingaben offen sind oder geschrieben wird.</summary>
+    /// <summary>Abmelden, Herunterfahren: WPF beendet sonst sofort, ohne auf eine Rückfrage zu warten. Aufhalten, solange Eingaben oder Funde offen sind oder geschrieben wird.</summary>
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         base.OnSessionEnding(e);
-        if (Demo is not null || Vm is null || !Vm.HasChanges && !Vm.Writing) return;
+        if (Demo is not null || Vm is null || !Vm.HasChanges && !Vm.Writing && !Vm.ReviewOpen) return;
         e.Cancel = true;
         // sichtbar, sonst beendet Windows das Programm trotzdem; gefragt wird danach, Windows wartet auf diese Antwort
         ShowMainWindow();

@@ -46,6 +46,13 @@ public sealed partial class MainViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>Alles Abbrechbare abbrechen und kurz auf das Ende warten.</summary>
+    public async Task CancelJobsAsync()
+    {
+        foreach (var j in Jobs.Where(j => j.CanCancel).ToList()) j.CancelCommand.Execute(null);
+        for (var i = 0; i < 100 && !Idle; i++) await Task.Delay(100);
+    }
+
     private bool Idle => Jobs.Count == 0 && !Online && !Busy && !RenameSource.Busy && !ConvertSource.Busy;
 
     /// <summary>Gerade werden Dateien geschrieben oder verschoben (nicht abbrechbar): Einlesen fände gesperrte Dateien und alte Pfade.</summary>
@@ -217,7 +224,9 @@ public sealed partial class MainViewModel : ObservableObject
                 var found = rows.Select(r => r.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 if (!marked.Any(r => found.Contains(r.Info.Path)))
                 {
-                    Show(L.T("Nicht neu geladen: Die markierten Titel sind gerade nicht erreichbar, deine Eingaben wären weg. Laufwerk wieder verbinden oder die Eingaben verwerfen.",
+                    Show(!paths.SequenceEqual(LoadedPaths, StringComparer.OrdinalIgnoreCase)
+                        ? L.T("Nicht geladen: Du hast inzwischen Tags geändert. Erst speichern oder verwerfen.", "Not loaded: you have changed tags in the meantime. Save or discard them first.")
+                        : L.T("Nicht neu geladen: Die markierten Titel sind gerade nicht erreichbar, deine Eingaben wären weg. Laufwerk wieder verbinden oder die Eingaben verwerfen.",
                         "Not reloaded: the marked tracks cannot be reached right now and your entries would be lost. Reconnect the drive or discard the entries."), UiTone.Warn);
                     return;
                 }
