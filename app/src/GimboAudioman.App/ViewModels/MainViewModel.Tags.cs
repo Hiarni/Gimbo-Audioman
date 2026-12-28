@@ -360,7 +360,11 @@ public sealed partial class MainViewModel
         {
             case 1:
                 // während der Frage kann das Schreiben begonnen haben
-                if (Writing) goto default;
+                if (Writing)
+                {
+                    Waiting();
+                    return false;
+                }
                 SetSelection(Selected);
                 return true;
             case 2:
