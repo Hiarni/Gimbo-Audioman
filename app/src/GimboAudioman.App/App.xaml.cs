@@ -110,9 +110,12 @@ public partial class App : Application
         {
             ThemeHelper.Watch();
             _tray = new Tray(Vm, Open, window.Exit);
-            Vm.Hinted += hint =>
+            Vm.ShowHint = hint =>
             {
-                if (window is not { IsVisible: true, IsActive: true } || window.WindowState == WindowState.Minimized) Toast.Show(hint, ShowMainWindow);
+                // vorn ist auch, wenn gerade ein eigener Dialog den Fokus hat
+                if (window.IsVisible && window.WindowState != WindowState.Minimized && Windows.OfType<Window>().Any(w => w.IsActive)) return false;
+                Toast.Show(hint, ShowMainWindow);
+                return true;
             };
             window.Activated += (_, _) => Toast.CloseAll();
             ApplyShellSettings();
@@ -180,6 +183,17 @@ public partial class App : Application
         var s = Vm.Settings;
         if (_tray is not null) _tray.Visible = s.ShowTrayIcon;
         if (Autostart.IsOn != s.StartWithWindows || s.StartWithWindows) Autostart.Set(s.StartWithWindows, s.StartMinimized && s.ShowTrayIcon);
+    }
+
+    /// <summary>Abmelden, Herunterfahren: WPF beendet sonst sofort, ohne auf eine Rückfrage zu warten. Aufhalten, solange Eingaben offen sind oder geschrieben wird.</summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (Demo is not null || Vm is null || !Vm.HasChanges && !Vm.Writing) return;
+        e.Cancel = true;
+        // sichtbar, sonst beendet Windows das Programm trotzdem; gefragt wird danach, Windows wartet auf diese Antwort
+        ShowMainWindow();
+        Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.Exit());
     }
 
     protected override void OnExit(ExitEventArgs e)

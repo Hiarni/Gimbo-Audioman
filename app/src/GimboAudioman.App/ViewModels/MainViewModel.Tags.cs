@@ -239,7 +239,7 @@ public sealed partial class MainViewModel
             try
             {
                 if (!_reviewing) Waiting();
-                while (_reviewing || !Idle || !WindowOpen) await Task.Delay(300);
+                while (_reviewing || !Idle || !WindowOpen || DialogOpen) await Task.Delay(300);
             }
             finally { _waitingToReview--; }
         }
@@ -337,6 +337,12 @@ public sealed partial class MainViewModel
     public async Task<bool> MayDiscardAsync()
     {
         if (!HasChanges || App.Demo is not null) return true;
+        // sie werden gerade gespeichert oder die Dateien verschoben: „Verwerfen“ hielte das nicht mehr auf
+        if (Writing)
+        {
+            Waiting();
+            return false;
+        }
         switch (await Ask.ChooseAsync(L.T("Änderungen an den Tags speichern?", "Save the changes to the tags?"),
                     ChangedText + L.T(", aber noch nicht gespeichert.", " but not saved yet."), L.T("Zurück", "Back"), L.T("Verwerfen", "Discard"), L.T("Speichern …", "Save …")))
         {

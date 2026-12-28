@@ -21,6 +21,10 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private Task AutoTag() => AutoTagAsync(Selected.Count > 0 ? Selected : Tracks.ToList());
 
+    /// <summary>Startseite: alle, sie zeigt keine Auswahl.</summary>
+    [RelayCommand]
+    private Task AutoTagAll() => AutoTagAsync(Tracks.ToList());
+
     /// <summary>Umbenennen und Konvertieren: die markierten Dateien der Seite; danach plant die Seite mit den neuen Tags neu.</summary>
     [RelayCommand]
     private Task AutoTagSource(FileSource source) => AutoTagAsync(source.Rows.Where(r => r.IsChecked).ToList());

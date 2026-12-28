@@ -132,7 +132,7 @@
                         </c:SettingGroup>
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:T 'Benachrichtigungen', 'Notifications'}" />
                         <c:SettingGroup>
-                            <c:SettingCard Header="{l:T 'Hinweise unten rechts', 'Notices at the bottom right'}" Description="{l:T 'Eigene Karten statt Windows-Sprechblasen, nur wenn das Fenster nicht zu sehen ist. Nehmen nie den Fokus.', 'Own cards instead of Windows balloons, only while the window is out of sight. They never take the focus.'}" Icon="Alert24">
+                            <c:SettingCard Header="{l:T 'Hinweise unten rechts', 'Notices at the bottom right'}" Description="{l:T 'Eigene Karten statt Windows-Sprechblasen, nur wenn das Fenster nicht vorn ist. Nehmen nie den Fokus.', 'Own cards instead of Windows balloons, only while the window is not in front. They never take the focus.'}" Icon="Alert24">
                                 <ui:ToggleSwitch IsChecked="{Binding Hints}" />
                             </c:SettingCard>
                             <c:SettingCard Sub="True" Header="{l:T 'Lauf fertig oder fehlgeschlagen', 'Run finished or failed'}" Description="{l:T 'Umwandeln, Umbenennen, automatisches Taggen.', 'Converting, renaming, automatic tagging.'}" IsEnabled="{Binding Hints}">

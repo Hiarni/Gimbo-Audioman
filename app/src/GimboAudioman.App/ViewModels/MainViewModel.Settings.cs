@@ -198,7 +198,7 @@ public sealed partial class MainViewModel
     private async Task RestoreSettings()
     {
         // der Neustart danach bräche laufendes Speichern oder Umbenennen mittendrin ab
-        if (Waiting() || !await MayDiscardAsync()) return;
+        if (Waiting()) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Einstellungen wiederherstellen", "Restore settings"), Filter = "JSON|*.json" };
         if (dlg.ShowDialog() != true) return;
         try
@@ -213,7 +213,7 @@ public sealed partial class MainViewModel
         if (!await Ask.YesAsync(L.T("Einstellungen wiederherstellen?", "Restore settings?"),
                 L.T("Gimbo Audioman startet dafür neu. Der bisherige Stand bleibt als settings.vor-wiederherstellung.json erhalten.",
                     "Gimbo Audioman restarts for this. The current state is kept as settings.vor-wiederherstellung.json."),
-                L.T("Neu starten", "Restart")))
+                L.T("Neu starten", "Restart")) || !await MayDiscardAsync())
         {
             Store.CancelRestore();
             return;
@@ -278,7 +278,10 @@ public sealed partial class MainViewModel
 
     /// <summary>Der Neustart verwürfe ungespeicherte Tag-Eingaben und was in einem offenen Dialog wartet (Prüffenster, Rückfrage, Suche).</summary>
     private bool MayRestart => !HasChanges && !Online && !Busy && !_reviewing && _waitingToReview == 0
-        && System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().All(w => w == System.Windows.Application.Current.MainWindow || !w.IsVisible || w is Views.Toast or Views.TrayFlyout);
+        && !DialogOpen;
+
+    private static bool DialogOpen => System.Windows.Application.Current.Windows.OfType<System.Windows.Window>()
+        .Any(w => w != System.Windows.Application.Current.MainWindow && w.IsVisible && w is not (Views.Toast or Views.TrayFlyout));
 
     private bool _installing;
     private string _hinted = "";
@@ -303,16 +306,16 @@ public sealed partial class MainViewModel
             if (_release is not null && Settings.Updates != UpdateMode.Automatic) 
             {
                 Show(UpdateText + L.T(" Einstellungen → Allgemein → Updates.", " Settings → General → Updates."));
-                // je Version nur einmal, gesucht wird alle 6 Stunden
-                if (_hinted != _release.VersionText)
-                    Notify(new Hint(UiTone.Info, UpdateText.TrimEnd('.'), L.T($"Installiert ist {App.VersionText}.", $"Installed is {App.VersionText}."),
+                // je Version nur einmal (gezeigt, nicht nur gefunden), gesucht wird alle 6 Stunden
+                if (_hinted != _release.VersionText
+                    && Notify(new Hint(UiTone.Info, UpdateText.TrimEnd('.'), L.T($"Installiert ist {App.VersionText}.", $"Installed is {App.VersionText}."),
                         new HintButton(L.T("Später", "Later"), () => { }), new HintButton(L.T("Aktualisieren", "Update"), () =>
                         {
                             // muss es noch warten, steht der Grund im Fenster
                             App.Open("Settings");
                             InstallUpdateCommand.Execute(null);
-                        }, Primary: true)), run: false);
-                _hinted = _release.VersionText;
+                        }, Primary: true)), run: false))
+                    _hinted = _release.VersionText;
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException)

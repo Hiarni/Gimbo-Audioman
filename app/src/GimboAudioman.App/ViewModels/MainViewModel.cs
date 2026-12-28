@@ -211,6 +211,17 @@ public sealed partial class MainViewModel : ObservableObject
             var (rows, unreadable) = await ReadAsync(paths);
             // vorher merken: beim Leeren meldet die Liste „nichts markiert“ und die Eingaben sind weg
             var (marked, typed) = (Selected, Fields.Where(f => f.Changed).Select(f => (Field: f, f.Text)).ToList());
+            // Laufwerk weg oder Dateien verschoben: „leer“ heißt nicht gelöscht, die Eingaben hätten kein Ziel mehr
+            if (replace && marked.Count > 0 && typed.Count > 0)
+            {
+                var found = rows.Select(r => r.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (!marked.Any(r => found.Contains(r.Info.Path)))
+                {
+                    Show(L.T("Nicht neu geladen: Die markierten Titel sind gerade nicht erreichbar, deine Eingaben wären weg. Laufwerk wieder verbinden oder die Eingaben verwerfen.",
+                        "Not reloaded: the marked tracks cannot be reached right now and your entries would be lost. Reconnect the drive or discard the entries."), UiTone.Warn);
+                    return;
+                }
+            }
             if (replace) Tracks.Clear();
             var known = Tracks.Select(t => t.Info.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var r in rows.Where(r => known.Add(r.Info.Path))) Tracks.Add(r);
@@ -258,6 +269,12 @@ public sealed partial class MainViewModel : ObservableObject
         // getippte, noch nicht gespeicherte Eingaben bleiben, auch wenn einer der Titel inzwischen fehlt
         if (now.Count > 0)
             foreach (var (field, text) in typed) field.Text = text;
+        // sonst blendet der Filter die neuen Zeilen noch aus und die Auswahl wäre weg
+        if (LibFilter == "Duplicates")
+        {
+            MarkDuplicates();
+            TracksView.Refresh();
+        }
         SelectionKept?.Invoke();
     }
 

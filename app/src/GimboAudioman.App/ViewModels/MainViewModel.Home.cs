@@ -68,6 +68,8 @@ public sealed partial class MainViewModel
     [RelayCommand]
     private void ShowFiltered(string filter)
     {
+        // die Kennzahl zählt alle Titel, eine alte Suche blendete welche aus
+        Search = "";
         LibFilter = filter;
         GoTo("Library");
     }
@@ -88,14 +90,11 @@ public sealed partial class MainViewModel
 
     public string JobPage => Converting ? "Convert" : "Library";
 
-    /// <summary>Hinweiskarte unten rechts; die App zeigt sie nur, wenn das Fenster nicht zu sehen ist.</summary>
-    public event Action<Hint>? Hinted;
+    /// <summary>Hinweiskarte unten rechts; die App zeigt sie nur, wenn das Fenster nicht vorn ist, und meldet, ob sie zu sehen war.</summary>
+    public Func<Hint, bool>? ShowHint { get; set; }
 
     /// <param name="run">Ergebnis eines Laufs (eigener Schalter), sonst ein Update.</param>
-    private void Notify(Hint hint, bool run)
-    {
-        if (Settings.Hints && (run ? Settings.HintRuns : Settings.HintUpdates)) Hinted?.Invoke(hint);
-    }
+    private bool Notify(Hint hint, bool run) => Settings.Hints && (run ? Settings.HintRuns : Settings.HintUpdates) && ShowHint?.Invoke(hint) == true;
 
     /// <summary>Lauf fertig: Meldung im Fenster und Karte unten rechts.</summary>
     private void Finished(string title, string text, UiTone tone, params HintButton[] buttons)

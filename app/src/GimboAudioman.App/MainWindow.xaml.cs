@@ -108,26 +108,10 @@ public partial class MainWindow : Window
             ToTray();
             return;
         }
-        if (!_closeConfirmed && App.Vm.HasChanges && App.Demo is null)
+        if (!_closeConfirmed && (App.Vm.HasJob || App.Vm.HasChanges && App.Demo is null))
         {
             e.Cancel = true;
-            if (await AskToClose(App.Vm.MayDiscardAsync())) Close();
-            else _reallyClose = false;
-            return;
-        }
-        if (!_closeConfirmed && App.Vm.Jobs.FirstOrDefault() is { } job)
-        {
-            e.Cancel = true;
-            // Speichern, Umbenennen und Updates lassen sich nicht abbrechen: mittendrin beenden könnte Dateien beschädigen
-            if (App.Vm.Jobs.Any(j => !j.CanCancel))
-            {
-                App.Vm.Show(L.T($"Bitte kurz warten, bis „{job.Title}“ fertig ist, dann beenden.", $"Please wait a moment until “{job.Title}” is done, then exit."), UiTone.Warn);
-                _reallyClose = false;
-                return;
-            }
-            if (!await AskToClose(Ask.YesAsync(L.T("Beenden?", "Exit?"),
-                    L.T($"Es läuft noch: {job.Title}. Abbrechen und beenden? Fertige Dateien bleiben.", $"Still running: {job.Title}. Cancel and exit? Finished files are kept."),
-                    L.T("Beenden", "Exit"), L.T("Weiterlaufen lassen", "Keep running"), danger: true)))
+            if (!await AskToClose(MayCloseAsync()))
             {
                 _reallyClose = false;
                 return;
@@ -139,6 +123,22 @@ public partial class MainWindow : Window
         }
         // nie gezeigt (Start im Infobereich): Left/Top sind NaN, das ließe sich nicht als JSON speichern
         if (App.Demo is null && IsLoaded) App.Vm.Settings.Window = CurrentPlace();
+    }
+
+    /// <summary>Erst nach dem laufenden Vorgang fragen, dann nach den Tags: „Verwerfen“ gilt nur, wenn danach wirklich beendet wird.</summary>
+    private static async Task<bool> MayCloseAsync()
+    {
+        // Speichern, Umbenennen und Updates lassen sich nicht abbrechen: mittendrin beenden könnte Dateien beschädigen
+        if (App.Vm.Writing)
+        {
+            var job = App.Vm.Jobs.First(j => !j.CanCancel);
+            App.Vm.Show(L.T($"Bitte kurz warten, bis „{job.Title}“ fertig ist, dann beenden.", $"Please wait a moment until “{job.Title}” is done, then exit."), UiTone.Warn);
+            return false;
+        }
+        if (App.Vm.MainJob is { } running && !await Ask.YesAsync(L.T("Beenden?", "Exit?"),
+                L.T($"Es läuft noch: {running.Title}. Abbrechen und beenden? Fertige Dateien bleiben.", $"Still running: {running.Title}. Cancel and exit? Finished files are kept."),
+                L.T("Beenden", "Exit"), L.T("Weiterlaufen lassen", "Keep running"), danger: true)) return false;
+        return await App.Vm.MayDiscardAsync();
     }
 
     private WindowPlace CurrentPlace()

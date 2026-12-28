@@ -95,7 +95,7 @@
                         <TextBlock Style="{StaticResource HeroText}" Text="{Binding HomeText}" />
                         <TextBlock Margin="0,4,0,0" Style="{StaticResource Faint}" Text="{l:T 'Automatisch taggen sucht bei iTunes und Deezer und übernimmt nur eindeutige Treffer.', 'Automatic tagging looks on iTunes and Deezer and applies only clear matches.'}" />
                         <WrapPanel Margin="0,22,0,0">
-                            <ui:Button Appearance="Primary" Command="{Binding AutoTagCommand}" Content="{l:T 'Automatisch taggen', 'Tag automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" Style="{StaticResource HeroButton}" />
+                            <ui:Button Appearance="Primary" Command="{Binding AutoTagAllCommand}" Content="{l:T 'Automatisch taggen', 'Tag automatically'}" Icon="{ui:SymbolIcon Wand24}" IsEnabled="{Binding Online, Converter={StaticResource Not}}" Style="{StaticResource HeroButton}" />
                             <ui:Button Command="{Binding OpenFolderCommand}" Content="{l:T 'Ordner öffnen', 'Open folder'}" Icon="{ui:SymbolIcon FolderOpen24}" Style="{StaticResource HeroButton}" />
                         </WrapPanel>
                     </StackPanel>
