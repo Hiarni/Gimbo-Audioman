@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.5.0
+
+- Neues Design „Warm“: heller Grund in Leinen und Braun, auch für Dialoge, Hinweise und die Karte im Infobereich
+- Das Design wählst du jetzt aus Automatisch, Hell, Warm und Dunkel; „Automatisch“ hieß vorher „Wie Windows“
+
 ## 1.4.1
 
 - Getippte Tags gehen auch beim Abmelden von Windows und beim Neuladen ohne Laufwerk nicht mehr verloren

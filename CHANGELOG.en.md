@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.5.0
+
+- New “Warm” theme: light background in linen and brown, also for dialogs, notices and the notification area card
+- Themes are now Automatic, Light, Warm and Dark; “Automatic” used to be “Like Windows”
+
 ## 1.4.1
 
 - Typed tags are no longer lost when signing out of Windows or reloading without the drive

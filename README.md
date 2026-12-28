@@ -45,7 +45,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von iTunes und Dee
 | **Umbenennen** | Nach Muster oder Vorlage, mit Vorschau und Rückgängig; Bilder ziehen mit um |
 | **Konvertieren** | Nach Opus, AAC, MP3, FLAC oder WAV, mit Tags und Cover; Ziel frei wählbar |
 | **Infobereich** | Läuft auf Wunsch im Hintergrund, mit Karte zum Stand und Hinweis, wenn etwas fertig ist |
-| **Design** | Hell, warm, dunkel oder wie Windows; Seitenleiste mit Namen oder nur mit Symbolen |
+| **Design** | Hell, warm, dunkel oder automatisch wie Windows; Seitenleiste mit Namen oder nur mit Symbolen |
 | **Updates** | Signiert und geprüft, auf Wunsch automatisch; Changelog eingebaut |
 
 ## Was geht, was nicht
