@@ -64,6 +64,7 @@ public sealed partial class MainViewModel
             Settings.Theme = (ThemeMode)value;
             SaveSettings();
             ThemeHelper.Apply(Settings.Theme);
+            OnPropertyChanged();
         }
     }
 

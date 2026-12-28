@@ -41,7 +41,6 @@ public static class Screenshots
             foreach (var (theme, suffix) in new[] { (Core.Settings.ThemeMode.Light, "-hell"), (Core.Settings.ThemeMode.Warm, "-warm"), (Core.Settings.ThemeMode.Dark, "") })
             {
                 vm.ThemeValue = (int)theme;
-                ThemeHelper.Apply(theme);
                 window.ShowPage(typeof(StartPage));
                 await Save(window, folder, "start" + suffix);
                 // Seitenleiste nur mit Symbolen (nur zum Prüfen)
