@@ -42,11 +42,10 @@ public partial class LibraryPage : UserControl
     private void MarkSelected()
     {
         _restoring = true;
-        List.SelectedItems.Clear();
         var marked = App.Vm.Selected.ToHashSet();
         var rows = List.Items.Cast<TrackRow>().Where(marked.Contains).ToList();
         if (rows.Count > 0 && rows.Count == List.Items.Count) List.SelectAll();
-        else foreach (var r in rows) List.SelectedItems.Add(r);
+        else List.Mark(rows);
         _restoring = false;
         // ein Filter hat markierte Titel ausgeblendet, während die Seite zu war; getippte Eingaben halten sie fest
         if (IsLoaded && rows.Count < marked.Count && !App.Vm.HasChanges) App.Vm.SetSelection(rows);

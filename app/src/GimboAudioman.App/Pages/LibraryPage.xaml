@@ -123,8 +123,9 @@
                         </RadioButton>
                     </WrapPanel>
                 </DockPanel>
-                <ui:ListView
+                <c:TrackList
                     x:Name="List"
+                    Style="{StaticResource {x:Type ui:ListView}}"
                     b:StarColumns.Enabled="True"
                     BorderThickness="0"
                     ItemsSource="{Binding TracksView}"
@@ -133,12 +134,12 @@
                     SelectionMode="Extended"
                     VirtualizingPanel.IsVirtualizing="True"
                     VirtualizingPanel.ScrollUnit="Pixel">
-                    <ui:ListView.Resources>
+                    <c:TrackList.Resources>
                         <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
                             <Setter Property="b:Wheel.ScrollPage" Value="True" />
                         </Style>
-                    </ui:ListView.Resources>
-                    <ui:ListView.View>
+                    </c:TrackList.Resources>
+                    <c:TrackList.View>
                         <ui:GridView>
                             <!-- Markieren = Auswahl: der Haken fügt hinzu oder nimmt weg, ohne die anderen abzuwählen -->
                             <ui:GridViewColumn Width="44">
@@ -212,8 +213,8 @@
                                 </ui:GridViewColumn.CellTemplate>
                             </ui:GridViewColumn>
                         </ui:GridView>
-                    </ui:ListView.View>
-                </ui:ListView>
+                    </c:TrackList.View>
+                </c:TrackList>
                 </DockPanel>
             </Border>
 
