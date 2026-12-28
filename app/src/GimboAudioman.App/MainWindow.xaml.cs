@@ -82,9 +82,9 @@ public partial class MainWindow : Window
     /// <summary>Solange gefragt wird, öffnet ein weiteres „Beenden“ aus dem Infobereich keine zweite Rückfrage.</summary>
     private async Task<bool> AskToClose(Task<bool> question)
     {
-        _askingToClose = true;
+        _askingToClose = App.Vm.HoldReviews = true;
         try { return await question; }
-        finally { _askingToClose = false; }
+        finally { _askingToClose = App.Vm.HoldReviews = false; }
     }
 
     private void ToTray()
@@ -133,7 +133,7 @@ public partial class MainWindow : Window
                 L.T($"Es läuft noch: {running.Title}. Abbrechen und beenden? Fertige Dateien bleiben.", $"Still running: {running.Title}. Cancel and exit? Finished files are kept."),
                 L.T("Beenden", "Exit"), L.T("Weiterlaufen lassen", "Keep running"), danger: true)) return false;
         if (App.Vm.ReviewOpen && !await Ask.YesAsync(L.T("Beenden, ohne zu schreiben?", "Exit without writing?"),
-                L.T("Gefundene Änderungen warten noch auf deine Prüfung und sind nicht geschrieben.", "Changes that were found still wait for your review and are not written."),
+                L.T("Änderungen warten noch auf deine Bestätigung und sind nicht geschrieben.", "Changes still wait for your confirmation and are not written."),
                 L.T("Beenden", "Exit"), L.T("Zurück", "Back"), danger: true)) return false;
         // während der Fragen kann ein Schreibvorgang begonnen haben; „Speichern“ bricht den Vorgang ab, das ist schon bestätigt
         return !MustWait() && await App.Vm.MayDiscardAsync(App.Vm.CancelJobsAsync) && !MustWait();

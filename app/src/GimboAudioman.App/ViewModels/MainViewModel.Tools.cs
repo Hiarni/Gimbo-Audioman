@@ -220,7 +220,10 @@ public sealed partial class MainViewModel
         if (skipped > 0) text += L.T($"\n\n{skipped} Titel (WAV, AIFF, WMA, APE, WavPack) können kein ReplayGain tragen und wurden nicht gemessen.", $"\n\n{skipped} tracks (WAV, AIFF, WMA, APE, WavPack) cannot carry ReplayGain and were not measured.");
         if (silent > 0) text += L.T($"\n\n{silent} Titel sind still und bleiben ohne ReplayGain.", $"\n\n{silent} tracks are silent and get no ReplayGain.");
         if (results.Length > ok.Count + silent) text += L.T($"\n\n{results.Length - ok.Count - silent} Titel ließen sich nicht messen.", $"\n\n{results.Length - ok.Count - silent} tracks could not be measured.");
-        if (!await Ask.YesAsync(L.T("Lautstärke angleichen", "Even out volume"), text, L.T("Schreiben", "Write"))) return;
+        // zählt wie ein Prüffenster: Beenden fragt, bevor die lange Messung verloren ist
+        _waitingToReview++;
+        try { if (!await Ask.YesAsync(L.T("Lautstärke angleichen", "Even out volume"), text, L.T("Schreiben", "Write"))) return; }
+        finally { _waitingToReview--; }
 
         var errors = new List<string>();
         var wjob = StartJob(L.T($"Schreibt ReplayGain in {ok.Count} Dateien", $"Writing ReplayGain to {ok.Count} files"), SymbolRegular.Save24);

@@ -229,6 +229,9 @@ public sealed partial class MainViewModel
     /// <summary>Ein Prüffenster ist offen oder Funde warten darauf: noch nichts davon ist geschrieben.</summary>
     public bool ReviewOpen => _reviewing || _waitingToReview > 0;
 
+    /// <summary>Beim Beenden: der Abbruch einer Suche soll ihr Prüffenster nicht über „Speichern“ legen.</summary>
+    public bool HoldReviews { get; set; }
+
     private static bool WindowOpen => System.Windows.Application.Current.MainWindow is { IsVisible: true } w && w.WindowState != System.Windows.WindowState.Minimized;
 
     /// <summary>Prüffenster zeigen (bisher → neu, abwählbar) und nur das Angehakte schreiben.</summary>
@@ -242,11 +245,16 @@ public sealed partial class MainViewModel
             try
             {
                 if (!_reviewing) Waiting();
-                while (_reviewing || !Idle || !WindowOpen || DialogOpen) await Task.Delay(300);
+                while (_reviewing || HoldReviews || !Idle || !WindowOpen || DialogOpen) await Task.Delay(300);
             }
             finally { _waitingToReview--; }
         }
         else if (Waiting()) return;
+        else if (_reviewing)
+        {
+            Show(L.T("Erst das offene Prüffenster abschließen.", "Finish the open review window first."), UiTone.Warn);
+            return;
+        }
         List<Accepted>? accepted;
         _reviewing = true;
         try { accepted = ReviewWindow.Show(heading, detail, proposals, ok, note); }
@@ -351,6 +359,8 @@ public sealed partial class MainViewModel
                     ChangedText + L.T(", aber noch nicht gespeichert.", " but not saved yet."), L.T("Zurück", "Back"), L.T("Verwerfen", "Discard"), L.T("Speichern …", "Save …")))
         {
             case 1:
+                // während der Frage kann das Schreiben begonnen haben
+                if (Writing) goto default;
                 SetSelection(Selected);
                 return true;
             case 2:
