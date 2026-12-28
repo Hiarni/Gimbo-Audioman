@@ -99,7 +99,7 @@
                             <c:SettingCard Header="{l:T 'Sprache', 'Language'}" Description="{l:T 'Wechselt beim nächsten Start.', 'Changes on the next start.'}" Icon="LocalLanguage24">
                                 <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedValue="{Binding LanguageValue}" />
                             </c:SettingCard>
-                            <c:SettingCard Header="{l:T 'Design', 'Theme'}" Icon="DarkTheme24">
+                            <c:SettingCard Header="{l:T 'Design', 'Theme'}" Description="{l:T 'Hell, warm, dunkel oder automatisch hell und dunkel wie Windows.', 'Light, warm, dark or automatically light and dark like Windows.'}" Icon="DarkTheme24">
                                 <ListBox AutomationProperties.Name="{l:T 'Design', 'Theme'}" DisplayMemberPath="Label" ItemsSource="{Binding ThemeChoices}" SelectedValue="{Binding ThemeValue}" SelectedValuePath="Value" Style="{StaticResource SegmentList}" />
                             </c:SettingCard>
                             <c:SettingCard Header="{l:T 'Seitenleiste', 'Sidebar'}" Description="{l:T 'Namen unter den Symbolen oder nur Symbole; die Breite passt sich an. Geht auch mit dem kleinen Knopf in der Leiste.', 'Names below the icons or icons only; the width adapts. Also with the small button in the bar.'}" Icon="PanelLeft24">

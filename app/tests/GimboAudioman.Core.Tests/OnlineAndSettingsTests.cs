@@ -60,6 +60,22 @@ public sealed class OnlineAndSettingsTests : IDisposable
         Assert.Equal(("Abendrot", "Band A & Gast", 2u, 2u, 1u, 2019u, "Indie Rock"), (e.Title, e.AlbumArtist, e.Disc, e.DiscCount, e.TrackCount, e.Year, e.Genre));
     }
 
+    /// <summary>„Warm“ steht hinten: als Zahl gespeicherte ältere Auswahlen behalten ihre Bedeutung, Unbekanntes wird „Automatisch“.</summary>
+    [Theory]
+    [InlineData("1", ThemeMode.Light)]
+    [InlineData("2", ThemeMode.Dark)]
+    [InlineData("\"Warm\"", ThemeMode.Warm)]
+    [InlineData("99", ThemeMode.System)]
+    public void Stored_theme_loads(string stored, ThemeMode expected)
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(Path.Combine(_dir, "settings.json"), $$"""{"Theme":{{stored}},"Parallel":3}""");
+        var s = new SettingsStore(_dir).Load();
+        Assert.Equal((expected, 3), (s.Theme, s.Parallel));
+        Assert.True(new SettingsStore(_dir).TrySave(s));
+        Assert.Equal(expected, new SettingsStore(_dir).Load().Theme);
+    }
+
     [Fact]
     public void Settings_backup_restores_on_next_load_and_rejects_foreign_files()
     {

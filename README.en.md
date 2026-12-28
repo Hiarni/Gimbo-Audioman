@@ -45,6 +45,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG and more · tags and covers from iTunes and D
 | **Rename** | By pattern or template, with preview and undo; images move along |
 | **Convert** | To Opus, AAC, MP3, FLAC or WAV, with tags and covers; free choice of target |
 | **Notification area** | Runs in the background on request, with a status card and a notice when something is done |
+| **Theme** | Light, warm, dark or like Windows; sidebar with names or icons only |
 | **Updates** | Signed and verified, automatic on request; changelog built in |
 
 ## What works, what doesn’t
@@ -79,8 +80,8 @@ Gimbo Audioman writes nothing you have not seen first.
 <td width="50%"><img src="docs/screenshots/en/einstellungen.png" alt="Settings"><br><sub><b>Settings</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/en/start-schmal.png" alt="Narrow sidebar"><br><sub><b>Sidebar with icons only</b></sub></td>
 <td width="50%"><img src="docs/screenshots/en/bibliothek-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/bibliothek-warm.png" alt="Warm theme"><br><sub><b>Warm theme</b></sub></td>
 </tr>
 </table>
 

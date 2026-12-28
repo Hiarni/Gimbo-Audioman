@@ -219,7 +219,7 @@ public partial class App : Application
     }
 }
 
-/// <summary>Dunkel, hell oder wie Windows. Bei „System“ zieht das Programm mit, wenn Windows umschaltet.</summary>
+/// <summary>Dunkel, hell, warm oder wie Windows (hell/dunkel). Bei „System“ zieht das Programm mit, wenn Windows umschaltet.</summary>
 public static class ThemeHelper
 {
     private static ThemeMode _mode;
@@ -227,8 +227,13 @@ public static class ThemeHelper
     public static void Apply(ThemeMode mode)
     {
         _mode = mode;
-        var light = mode == ThemeMode.Light || mode == ThemeMode.System && WindowsIsLight;
-        Design.Apply(light);
+        Design.Apply(mode switch
+        {
+            ThemeMode.Light => Look.Light,
+            ThemeMode.Warm => Look.Warm,
+            ThemeMode.Dark => Look.Dark,
+            _ => WindowsIsLight ? Look.Light : Look.Dark,
+        });
     }
 
     public static void Watch() => SystemEvents.UserPreferenceChanged += OnWindowsChanged;

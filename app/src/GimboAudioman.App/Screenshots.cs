@@ -38,8 +38,9 @@ public static class Screenshots
             if (Environment.GetEnvironmentVariable("GIMBO_SHOT_SIZE")?.Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh))
                 (window.Width, window.Height) = (ww, hh);
 
-            foreach (var (theme, suffix) in new[] { (Core.Settings.ThemeMode.Light, "-hell"), (Core.Settings.ThemeMode.Dark, "") })
+            foreach (var (theme, suffix) in new[] { (Core.Settings.ThemeMode.Light, "-hell"), (Core.Settings.ThemeMode.Warm, "-warm"), (Core.Settings.ThemeMode.Dark, "") })
             {
+                vm.ThemeValue = (int)theme;
                 ThemeHelper.Apply(theme);
                 window.ShowPage(typeof(StartPage));
                 await Save(window, folder, "start" + suffix);

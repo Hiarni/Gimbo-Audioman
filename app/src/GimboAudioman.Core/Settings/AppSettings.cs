@@ -11,6 +11,8 @@ public enum ThemeMode
     System,
     Light,
     Dark,
+    /// <summary>Zweites helles Design in Leinen und Braun.</summary>
+    Warm,
 }
 
 public enum UpdateMode
@@ -129,6 +131,7 @@ public sealed class AppSettings
         TagPaneWidth = double.IsFinite(TagPaneWidth) ? Math.Clamp(TagPaneWidth, 380, 760) : 440;
         if (!Audio.CoverImage.Sizes.Contains(CoverSize)) CoverSize = Audio.CoverImage.SafeSize;
         if (string.IsNullOrWhiteSpace(RenamePattern)) RenamePattern = Renamer.DefaultPattern;
+        if (!Enum.IsDefined(Theme)) Theme = ThemeMode.System;
         if (!Enum.IsDefined(Target)) Target = ConvertTarget.Opus;
         if (!Enum.IsDefined(OutputMode)) OutputMode = OutputMode.SubFolder;
         if (!Enum.IsDefined(RenameMode)) RenameMode = RenameMode.InPlace;

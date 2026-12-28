@@ -45,6 +45,7 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von iTunes und Dee
 | **Umbenennen** | Nach Muster oder Vorlage, mit Vorschau und Rückgängig; Bilder ziehen mit um |
 | **Konvertieren** | Nach Opus, AAC, MP3, FLAC oder WAV, mit Tags und Cover; Ziel frei wählbar |
 | **Infobereich** | Läuft auf Wunsch im Hintergrund, mit Karte zum Stand und Hinweis, wenn etwas fertig ist |
+| **Design** | Hell, warm, dunkel oder wie Windows; Seitenleiste mit Namen oder nur mit Symbolen |
 | **Updates** | Signiert und geprüft, auf Wunsch automatisch; Changelog eingebaut |
 
 ## Was geht, was nicht
@@ -79,8 +80,8 @@ Gimbo Audioman schreibt nichts, was du nicht vorher gesehen hast.
 <td width="50%"><img src="docs/screenshots/einstellungen.png" alt="Einstellungen"><br><sub><b>Einstellungen</b></sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/start-schmal.png" alt="Schmale Seitenleiste"><br><sub><b>Seitenleiste nur mit Symbolen</b></sub></td>
 <td width="50%"><img src="docs/screenshots/bibliothek-hell.png" alt="Helles Design"><br><sub><b>Helles Design</b></sub></td>
+<td width="50%"><img src="docs/screenshots/bibliothek-warm.png" alt="Warmes Design"><br><sub><b>Warmes Design</b></sub></td>
 </tr>
 </table>
 

@@ -22,7 +22,7 @@ public sealed partial class MainViewModel
         [new(L.T("Wie Windows", "Like Windows"), (int)UiLanguage.Auto), new("Deutsch", (int)UiLanguage.German), new("English", (int)UiLanguage.English)];
 
     public static List<Choice> ThemeChoices { get; } =
-        [new(L.T("Wie Windows", "Like Windows"), (int)ThemeMode.System), new(L.T("Hell", "Light"), (int)ThemeMode.Light), new(L.T("Dunkel", "Dark"), (int)ThemeMode.Dark)];
+        [new(L.T("Automatisch", "Automatic"), (int)ThemeMode.System), new(L.T("Hell", "Light"), (int)ThemeMode.Light), new("Warm", (int)ThemeMode.Warm), new(L.T("Dunkel", "Dark"), (int)ThemeMode.Dark)];
 
     public static List<Choice> OpusChoices { get; } = new[] { 96, 128, 160, 192, 256 }.Select(k => new Choice($"{k} kbit/s", k)).ToList();
     public static List<Choice> AacChoices { get; } = new[] { 128, 192, 256, 320 }.Select(k => new Choice($"{k} kbit/s", k)).ToList();
