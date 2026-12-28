@@ -12,6 +12,36 @@
 
 </div>
 
+## 1.4.1
+
+- Typed tags are no longer lost when signing out of Windows or reloading without the drive
+- Exiting asks when something still waits for you and never stops in the middle of writing
+- Search and filters stay fast even with thousands of tracks selected
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-14.svg" alt="14 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | When signing out of or shutting down Windows, the app asks about typed tags |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Reloading with F5 keeps typed tags when the drive cannot be reached |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | “Discard” only takes effect once the next step really happens |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | Exiting asks first when found tags or a measured loudness have not been written yet |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | Exiting also waits when writing only starts while the question is open |
+| <picture><img src="https://img.shields.io/badge/Program-64748B?style=flat-square" alt="Program"></picture> | “Save” on exit also works while a job is still running |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | Search and filters no longer take several seconds with thousands of tracks selected |
+| <picture><img src="https://img.shields.io/badge/Library-10B981?style=flat-square" alt="Library"></picture> | F5 in the “Duplicates” filter keeps the selection |
+| <picture><img src="https://img.shields.io/badge/Start-8B5CF6?style=flat-square" alt="Start"></picture> | The figures show all matching tracks, even after an earlier search |
+| <picture><img src="https://img.shields.io/badge/Start-8B5CF6?style=flat-square" alt="Start"></picture> | “Tag automatically” takes all tracks, not just previously selected ones |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A cancelled restore is no longer applied at the next start |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The update notice is no longer lost when it could not be seen |
+| <picture><img src="https://img.shields.io/badge/Interface-F59E0B?style=flat-square" alt="Interface"></picture> | Tooltips and menus have crisp text |
+| <picture><img src="https://img.shields.io/badge/Interface-F59E0B?style=flat-square" alt="Interface"></picture> | The progress tooltip says “Running for …” again instead of just a time |
+
+</details>
+
 ## 1.4.0
 
 - New interface in the style of Gimbo Bench, dark and light

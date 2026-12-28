@@ -12,6 +12,36 @@
 
 </div>
 
+## 1.4.1
+
+- Getippte Tags gehen auch beim Abmelden von Windows und beim Neuladen ohne Laufwerk nicht mehr verloren
+- Beenden fragt nach, wenn noch etwas auf dich wartet, und endet nie mitten im Schreiben
+- Suche und Filter bleiben schnell, auch wenn Tausende Titel markiert sind
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-14.svg" alt="14 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Beim Abmelden oder Herunterfahren von Windows fragt das Programm nach getippten Tags |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | Neu laden mit F5 behält getippte Tags, wenn das Laufwerk gerade nicht erreichbar ist |
+| <picture><img src="https://img.shields.io/badge/Tags-22C55E?style=flat-square" alt="Tags"></picture> | „Verwerfen“ gilt erst, wenn der Schritt danach wirklich stattfindet |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Beenden fragt nach, wenn gefundene Tags oder eine gemessene Lautheit noch nicht geschrieben sind |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | Beenden wartet auch dann, wenn das Schreiben erst während der Rückfrage beginnt |
+| <picture><img src="https://img.shields.io/badge/Programm-64748B?style=flat-square" alt="Programm"></picture> | „Speichern“ beim Beenden klappt auch, wenn gerade noch ein Vorgang läuft |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | Suche und Filter dauern bei Tausenden markierten Titeln nicht mehr mehrere Sekunden |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-10B981?style=flat-square" alt="Bibliothek"></picture> | F5 im Filter „Doppelte“ behält die Auswahl |
+| <picture><img src="https://img.shields.io/badge/Start-8B5CF6?style=flat-square" alt="Start"></picture> | Die Kennzahlen zeigen alle passenden Titel, auch wenn vorher gesucht wurde |
+| <picture><img src="https://img.shields.io/badge/Start-8B5CF6?style=flat-square" alt="Start"></picture> | „Automatisch taggen“ nimmt alle Titel, nicht nur zuvor markierte |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Eine abgebrochene Wiederherstellung wird beim nächsten Start nicht mehr angewendet |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Der Hinweis auf ein Update geht nicht mehr verloren, wenn er gerade nicht zu sehen war |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-F59E0B?style=flat-square" alt="Oberfläche"></picture> | Tooltips und Menüs haben scharfe Schrift |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-F59E0B?style=flat-square" alt="Oberfläche"></picture> | Der Tooltip am Fortschritt sagt wieder „Läuft seit …“ statt nur einer Zeit |
+
+</details>
+
 ## 1.4.0
 
 - Neue Oberfläche im Stil von Gimbo Bench, dunkel und hell
