@@ -66,6 +66,8 @@ public sealed class OnlineAndSettingsTests : IDisposable
     [InlineData("2", ThemeMode.Dark)]
     [InlineData("\"Warm\"", ThemeMode.Warm)]
     [InlineData("99", ThemeMode.System)]
+    [InlineData("\"Sepia\"", ThemeMode.System)]
+    [InlineData("null", ThemeMode.System)]
     public void Stored_theme_loads(string stored, ThemeMode expected)
     {
         Directory.CreateDirectory(_dir);

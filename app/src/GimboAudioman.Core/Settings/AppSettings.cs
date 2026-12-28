@@ -40,6 +40,7 @@ public sealed class AppSettings
     public string App { get; set; } = "Gimbo Audioman";
 
     public UiLanguage Language { get; set; } = UiLanguage.Auto;
+    [JsonConverter(typeof(ThemeModeConverter))]
     public ThemeMode Theme { get; set; } = ThemeMode.System;
     public UpdateMode Updates { get; set; } = UpdateMode.Notify;
     public DateTime LastUpdateCheck { get; set; }
@@ -146,6 +147,22 @@ public sealed class AppSettings
         if (!Enum.IsDefined(Updates)) Updates = UpdateMode.Notify;
         Dialogs ??= [];
     }
+}
+
+/// <summary>Ein unbekanntes Design (etwa aus einer neueren Version) wird „Automatisch“, statt alle Einstellungen zu verwerfen.</summary>
+public sealed class ThemeModeConverter : JsonConverter<ThemeMode>
+{
+    public override bool HandleNull => true;
+
+    public override ThemeMode Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String && Enum.TryParse<ThemeMode>(reader.GetString(), true, out var named)) return named;
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number)) return (ThemeMode)number;
+        reader.Skip();
+        return ThemeMode.System;
+    }
+
+    public override void Write(Utf8JsonWriter writer, ThemeMode value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
 }
 
 public sealed class SettingsStore
