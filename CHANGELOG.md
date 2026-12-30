@@ -49,7 +49,7 @@
 
 ## 1.4.0
 
-- Neue Oberfläche im Stil von Gimbo Bench, dunkel und hell
+- Neue Oberfläche, dunkel und hell
 - Startseite: wie vollständig die Bibliothek ist, was fehlt, zuletzt geöffnete Ordner
 - Seitenleiste mit Beschriftung oder nur mit Symbolen
 - Infobereich: Klick zeigt eine Karte mit dem Stand, Doppelklick öffnet das Fenster

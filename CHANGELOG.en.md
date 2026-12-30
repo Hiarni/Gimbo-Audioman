@@ -49,7 +49,7 @@
 
 ## 1.4.0
 
-- New interface in the style of Gimbo Bench, dark and light
+- New interface, dark and light
 - Start page: how complete the library is, what is missing, recently opened folders
 - Sidebar with labels or icons only
 - Notification area: a click shows a card with the status, a double click opens the window
