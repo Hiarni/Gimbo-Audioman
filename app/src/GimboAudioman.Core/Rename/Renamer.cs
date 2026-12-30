@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using GimboAudioman.Core.Audio;
@@ -14,7 +15,8 @@ public enum RenameState
 
 public sealed record RenameItem(string Old, string New, RenameState State);
 
-public sealed record RenameMove(string From, string To);
+/// <param name="Stamp">Nur bei der ersten Datei eines Tausches: Größe, Zeit und Anfang der Datei vorher. Daran sieht Rückgängig, ob er überhaupt begonnen hat.</param>
+public sealed record RenameMove(string From, string To, string? Stamp = null);
 
 /// <summary>Eigene liegen in den Einstellungen.</summary>
 public sealed record RenameTemplate(string Name, string Pattern);
@@ -140,10 +142,13 @@ public static class Renamer
 
     /// <param name="folders">An: Ordner nach dem Muster unter <paramref name="root"/>. Aus: nur der letzte Teil des Musters als Dateiname, die Datei bleibt in ihrem Ordner.</param>
     /// <param name="targetDir">Zielordner statt des Quellordners: Ordner nach dem Muster darunter, sonst alle Dateien direkt hinein.</param>
-    public static List<RenameItem> Plan(IEnumerable<TrackInfo> tracks, string root, string pattern, Func<string, bool>? exists = null, bool folders = true, string? targetDir = null)
+    /// <param name="copy">Die Quellen bleiben: ihre Namen werden nicht frei.</param>
+    public static List<RenameItem> Plan(IEnumerable<TrackInfo> tracks, string root, string pattern, Func<string, bool>? exists = null, bool folders = true, string? targetDir = null, bool copy = false)
     {
         if (string.IsNullOrWhiteSpace(targetDir)) targetDir = null;
         exists ??= File.Exists;
+        tracks = tracks.ToList();
+        var leaving = copy ? [] : tracks.Select(t => Path.GetFullPath(t.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var items = new List<RenameItem>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var t in tracks)
@@ -155,39 +160,141 @@ public static class Renamer
             if (string.Equals(old, target, StringComparison.Ordinal)) state = RenameState.Unchanged;
             else if (!taken.Add(target)) state = RenameState.Conflict;
             // nur Groß/Kleinschreibung anders: dieselbe Datei, kein Konflikt
-            else if (exists(target) && !string.Equals(old, target, StringComparison.OrdinalIgnoreCase)) state = RenameState.Conflict;
+            // belegt von einer Datei, die selbst umbenannt wird: vorerst frei, Settle prüft es
+            else if (!SamePath(old, target) && !leaving.Contains(target) && exists(target)) state = RenameState.Conflict;
             else state = RenameState.Ok;
             items.Add(new RenameItem(old, target, state));
         }
         // zwei Zeilen mit demselben Ziel: beide Konflikt
         var dupes = items.GroupBy(i => i.New, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).SelectMany(g => g).ToHashSet();
-        return items.Select(i => dupes.Contains(i) && i.State == RenameState.Ok ? i with { State = RenameState.Conflict } : i).ToList();
+        return Settle(items.Select(i => dupes.Contains(i) && i.State == RenameState.Ok ? i with { State = RenameState.Conflict } : i).ToList());
+    }
+
+    /// <summary>Konflikt, wo das Ziel einer Datei gehört, die doch bleibt (Konflikt, unverändert, nicht markiert), samt allem, was darauf wartet.</summary>
+    public static List<RenameItem> Settle(IReadOnlyList<RenameItem> items, Func<int, bool>? marked = null)
+    {
+        var result = items.ToList();
+        bool Moves(int i) => result[i].State == RenameState.Ok && marked?.Invoke(i) != false;
+        var all = Enumerable.Range(0, result.Count).ToList();
+        var byTarget = all.Where(Moves).ToDictionary(i => result[i].New, StringComparer.OrdinalIgnoreCase);
+        var stay = new Queue<int>(all.Where(i => !Moves(i)));
+        while (stay.TryDequeue(out var s))
+        {
+            if (!byTarget.TryGetValue(result[s].Old, out var i) || !Moves(i)) continue;
+            result[i] = result[i] with { State = RenameState.Conflict };
+            stay.Enqueue(i);
+        }
+        return result;
     }
 
     /// <summary>Was <see cref="Apply"/> vorhat, fürs Protokoll vor dem ersten Verschieben.</summary>
     public static List<RenameMove> Planned(IEnumerable<RenameItem> items, bool copy = false) =>
-        items.Where(i => i.State == RenameState.Ok && !(copy && SamePath(i.Old, i.New))).Select(i => new RenameMove(i.Old, i.New)).ToList();
+        copy ? items.Where(i => i.State == RenameState.Ok && !SamePath(i.Old, i.New)).Select(i => new RenameMove(i.Old, i.New)).ToList()
+             : Units(items.Where(i => i.State == RenameState.Ok).Select(i => new RenameMove(i.Old, i.New))).SelectMany(u => u).ToList();
+
+    /// <summary>
+    /// Reihenfolge, in der jedes Ziel frei ist: bei Ketten (01→02, 02→03) die letzte Datei zuerst. Ein Tausch im Kreis (01→02, 02→01) bleibt
+    /// als Gruppe beisammen, darin ist das Ziel jeder Datei der alte Name der nächsten.
+    /// </summary>
+    private static List<List<RenameMove>> Units(IEnumerable<RenameMove> moves)
+    {
+        var list = moves.ToList();
+        var byFrom = new Dictionary<string, RenameMove>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in list) byFrom.TryAdd(m.From, m);
+        var units = new List<List<RenameMove>>();
+        var seen = new HashSet<RenameMove>();
+        foreach (var start in list)
+        {
+            var chain = new List<RenameMove>();
+            for (var m = start; m is not null && seen.Add(m); m = byFrom.GetValueOrDefault(m.To)) chain.Add(m);
+            if (chain.Count > 1 && SamePath(chain[^1].To, start.From)) units.Add([chain[0].Stamp is null ? chain[0] with { Stamp = StampOf(start.From) } : chain[0], .. chain.Skip(1)]);
+            else units.AddRange(chain.AsEnumerable().Reverse().Select(m => new List<RenameMove> { m }));
+        }
+        return units;
+    }
+
+    private static string StampOf(string file)
+    {
+        try
+        {
+            // der Anfang gehört dazu: Größe und Zeit sind bei zwei zugleich erzeugten Dateien oft gleich, die Tags darin nicht
+            using var f = File.OpenRead(file);
+            var head = new byte[64 * 1024];
+            var n = f.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+            return $"{f.Length}/{File.GetLastWriteTimeUtc(file).Ticks}/{Convert.ToHexString(SHA256.HashData(head.AsSpan(0, n)), 0, 8)}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>Hier wartet die erste Datei eines Tausches, bis ihr neuer Name frei ist.</summary>
+    private static string Parked(List<RenameMove> cycle) => cycle[0].From + ".gimbo-tmp";
+
+    /// <summary>Alles oder nichts: scheitert ein Schritt, gehen die vorigen zurück.</summary>
+    private static void MoveAll(IEnumerable<(string From, string To)> steps)
+    {
+        var done = new Stack<(string From, string To)>();
+        try
+        {
+            foreach (var s in steps)
+            {
+                Move(s.From, s.To);
+                done.Push(s);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            while (done.TryPop(out var s)) Move(s.To, s.From);
+            throw;
+        }
+    }
+
+    private static void Swap(List<RenameMove> cycle) =>
+        MoveAll([(cycle[0].From, Parked(cycle)), .. cycle.Skip(1).Reverse().Select(m => (m.From, m.To)), (Parked(cycle), cycle[0].To)]);
+
+    /// <summary>Nimmt einen Tausch zurück, auch einen mittendrin abgebrochenen. Rückgabe: die Dateien, die dafür zurückzogen.</summary>
+    private static List<RenameMove> SwapBack(List<RenameMove> cycle)
+    {
+        var parked = Parked(cycle);
+        var broken = File.Exists(parked);
+        // nie begonnen: die erste Datei liegt unverändert am alten Platz
+        if (!broken && cycle[0].Stamp is { Length: > 0 } && File.Exists(cycle[0].From) && StampOf(cycle[0].From) == cycle[0].Stamp) return [];
+        if (!broken && cycle.Find(m => !File.Exists(m.To)) is { } gone)
+            throw new FileNotFoundException(L.T($"Datei nicht mehr da: {Path.GetFileName(gone.To)}", $"File no longer there: {Path.GetFileName(gone.To)}"));
+        // abgebrochen: was noch am alten Platz liegt, ist nicht umgezogen; frei ist genau ein Name
+        var back = broken ? cycle.Skip(1).SkipWhile(m => File.Exists(m.From)).ToList() : cycle.Skip(1).ToList();
+        MoveAll([.. broken ? [] : new[] { (cycle[0].To, parked) }, .. back.Select(m => (m.To, m.From)), (parked, cycle[0].From)]);
+        return broken ? back : cycle;
+    }
 
     /// <summary>Nur Ok-Zeilen; übrige Bilder (cover.jpg …) ziehen mit, leere alte Ordner fallen weg; Rückgabe in Reihenfolge für Rückgängig.</summary>
     public static List<RenameMove> Apply(IEnumerable<RenameItem> items, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
     {
         var done = new List<RenameMove>();
         var lastTargetDir = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var todo = items.Where(i => i.State == RenameState.Ok).ToList();
-        for (var n = 0; n < todo.Count; n++)
+        var todo = items.Where(i => i.State == RenameState.Ok).Select(i => new RenameMove(i.Old, i.New)).ToList();
+        var n = 0;
+        foreach (var unit in copy ? todo.Select(m => new List<RenameMove> { m }) : Units(todo))
         {
-            var it = todo[n];
-            progress?.Report((n, todo.Count, Path.GetFileName(it.Old)));
+            progress?.Report((n, todo.Count, Path.GetFileName(unit[0].From)));
+            n += unit.Count;
+            // Hilfsdatei eines früheren Laufs: der Tausch scheitert dann schon am ersten Schritt
+            var stale = unit.Count > 1 && File.Exists(Parked(unit));
             try
             {
-                if (copy) Copy(it.Old, it.New);
-                else Move(it.Old, it.New);
-                done.Add(new RenameMove(it.Old, it.New));
-                lastTargetDir[Path.GetDirectoryName(it.Old)!] = Path.GetDirectoryName(it.New)!;
+                if (copy) Copy(unit[0].From, unit[0].To);
+                else if (unit.Count > 1) Swap(unit);
+                else Move(unit[0].From, unit[0].To);
+                done.AddRange(unit);
+                foreach (var m in unit) lastTargetDir[Path.GetDirectoryName(m.From)!] = Path.GetDirectoryName(m.To)!;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                errors.Add($"{Path.GetFileName(it.Old)}: {ex.Message}");
+                errors.Add($"{string.Join(", ", unit.Select(m => Path.GetFileName(m.From)))}: {ex.Message}");
+                // auch das Zurücknehmen scheiterte: im Protokoll lassen, damit Rückgängig die Datei findet
+                if (unit.Count > 1 && !stale && File.Exists(Parked(unit))) done.AddRange(unit);
             }
         }
         foreach (var (oldDir, newDir) in lastTargetDir)
@@ -227,7 +334,8 @@ public static class Renamer
     /// Rückwärts, Kopien werden gelöscht (nur wenn die Quelle noch da ist). Rückgabe: was scheiterte, aber nachholbar ist:
     /// Datei noch da, Laufwerk abgesteckt oder gar nichts gefunden (falscher Stick unter demselben Buchstaben).
     /// </summary>
-    public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null)
+    /// <param name="back">Bekommt, was jetzt wieder am alten Platz liegt, ohne die Dateien, die ein abgebrochener Lauf nie bewegt hat.</param>
+    public static List<RenameMove> Undo(IReadOnlyList<RenameMove> moves, string root, List<string> errors, bool copy = false, IProgress<(int Done, int Total, string Name)>? progress = null, List<RenameMove>? back = null)
     {
         var left = new HashSet<RenameMove>();
         var missing = new List<RenameMove>();
@@ -237,21 +345,56 @@ public static class Renamer
         var offline = moves.SelectMany(m => new[] { Drive(m.From), Drive(m.To) }).Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(d => d.Length > 0 && !Directory.Exists(d)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         errors.AddRange(offline.Select(d => L.T($"Laufwerk {d} ist nicht da.", $"Drive {d} is not there.")));
-        for (var i = moves.Count - 1; i >= 0; i--)
+        bool Offline(RenameMove m) => offline.Contains(Drive(m.From)) || offline.Contains(Drive(m.To));
+        var units = copy ? moves.Select(m => new List<RenameMove> { m }).ToList() : Units(moves);
+        // Ketten nach einem Abbruch: liegt die nächste Datei noch auf ihrem alten Platz, ist auch diese nie umgezogen
+        var never = new HashSet<RenameMove>();
+        var next = new Dictionary<string, RenameMove>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in moves) next.TryAdd(m.From, m);
+        var targets = moves.Select(m => m.To).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in units.Where(u => u.Count == 1).Select(u => u[0]))
         {
-            var m = moves[i];
-            if (offline.Contains(Drive(m.From)) || offline.Contains(Drive(m.To)))
+            var after = next.GetValueOrDefault(m.To);
+            if (copy || Offline(m) || SamePath(m.From, m.To) || (after is null && !targets.Contains(m.From))) continue;
+            if (File.Exists(m.From) && (!File.Exists(m.To) || after is not null && never.Contains(after))) never.Add(m);
+        }
+        var n = 0;
+        foreach (var unit in units.AsEnumerable().Reverse())
+        {
+            var m = unit[0];
+            if (unit.Any(Offline))
             {
-                left.Add(m);
+                left.UnionWith(unit);
                 continue;
             }
-            progress?.Report((moves.Count - 1 - i, moves.Count, Path.GetFileName(m.To)));
+            progress?.Report((n, moves.Count, Path.GetFileName(m.To)));
+            n += unit.Count;
+            if (unit.Count > 1)
+            {
+                try
+                {
+                    var swapped = SwapBack(unit);
+                    found = true;
+                    back?.AddRange(swapped);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    errors.Add($"{string.Join(", ", unit.Select(x => Path.GetFileName(x.To)))}: {ex.Message}");
+                    left.UnionWith(unit);
+                }
+                continue;
+            }
+            if (never.Contains(m)) continue;
             try
             {
                 if (!File.Exists(m.To))
                 {
                     // nie verschoben (der Lauf brach vorher ab) oder schon von Hand zurück
-                    if (File.Exists(m.From)) continue;
+                    if (File.Exists(m.From))
+                    {
+                        back?.Add(m);
+                        continue;
+                    }
                     missing.Add(m);
                     throw new FileNotFoundException(L.T("Datei nicht mehr da.", "File no longer there."));
                 }
@@ -264,11 +407,13 @@ public static class Renamer
                     // seither ersetzt oder bearbeitet, oder der Lauf brach mittendrin ab
                     if (!SameContent(m.From, m.To)) throw new IOException(L.T("Nicht mehr gleich wie die Quelle, bleibt liegen.", "No longer the same as the source, it stays."));
                     File.Delete(m.To);
+                    back?.Add(m);
                     continue;
                 }
                 if (File.Exists(m.From) && !string.Equals(m.From, m.To, StringComparison.OrdinalIgnoreCase))
                     throw new IOException(L.T("Der alte Name ist schon wieder belegt.", "The old name is already taken again."));
                 Move(m.To, m.From);
+                back?.Add(m);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

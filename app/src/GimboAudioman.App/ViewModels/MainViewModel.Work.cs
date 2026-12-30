@@ -282,12 +282,12 @@ public sealed partial class MainViewModel
         }
         OnPropertyChanged(nameof(CanRename));
         var rowOf = RenameSource.Rows.ToDictionary(r => r.Info.Path, StringComparer.OrdinalIgnoreCase);
-        var (infos, target, pattern, folders) = (rowOf.Values.Select(r => r.Info).ToList(), RenameTargetDir, RenamePattern, Settings.RenameFolders);
+        var (infos, target, pattern, folders, copy) = (rowOf.Values.Select(r => r.Info).ToList(), RenameTargetDir, RenamePattern, Settings.RenameFolders, Settings.RenameMode == RenameMode.Copy);
         List<RenameItem> plan = [];
         var error = "";
         try
         {
-            plan = App.Demo is null ? await Task.Run(() => Renamer.Plan(infos, root, pattern, null, folders, target)) : Renamer.Plan(infos, root, pattern, _ => false, folders, target);
+            plan = App.Demo is null ? await Task.Run(() => Renamer.Plan(infos, root, pattern, null, folders, target, copy)) : Renamer.Plan(infos, root, pattern, _ => false, folders, target, copy);
         }
         catch (FormatException ex)
         {
@@ -305,6 +305,9 @@ public sealed partial class MainViewModel
     private void UpdateRenameSummary()
     {
         if (RenameSource.IsEmpty) return;
+        // eine nicht markierte Datei bleibt liegen: ihr Name wird für keine andere frei
+        var settled = Renamer.Settle([.. RenameRows.Select(r => r.Planned)], i => RenameRows[i].Track.IsChecked);
+        for (var i = 0; i < settled.Count; i++) RenameRows[i].Item = settled[i];
         var on = RenameRows.Where(r => r.Track.IsChecked).ToList();
         int ok = on.Count(r => r.Item.State == RenameState.Ok), conflict = on.Count(r => r.Item.State == RenameState.Conflict), off = RenameRows.Count - on.Count;
         RenameSummary = L.T($"{ok} Änderungen · {conflict} Konflikte · {on.Count - ok - conflict} unverändert", $"{ok} changes · {conflict} conflicts · {on.Count - ok - conflict} unchanged")
@@ -389,11 +392,11 @@ public sealed partial class MainViewModel
                 L.T("Rückgängig machen", "Undo"), danger: j.Copy)) return;
         var errors = new List<string>();
         var job = StartJob(L.T("Mache das Umbenennen rückgängig", "Undoing the rename"), SymbolRegular.ArrowUndo24);
-        List<RenameMove> left;
-        try { left = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, JobProgress(job))); }
+        List<RenameMove> left, back = [];
+        try { left = await Task.Run(() => Renamer.Undo(j.Moves, j.CleanRoot, errors, j.Copy, JobProgress(job), back)); }
         finally { job.End(); }
-        var n = j.Moves.Count(m => Codecs.IsAudio(m.To)) - left.Count(m => Codecs.IsAudio(m.To));
-        if (!j.Copy) Moved([.. j.Moves.Except(left)], back: true);
+        var n = back.Count(m => Codecs.IsAudio(m.To));
+        if (!j.Copy) Moved(back, back: true);
         // was nicht zurückging (z. B. im Player offen), bleibt gemerkt und lässt sich nochmal rückgängig machen
         if (left.Count > 0) KeepJournal(j with { Moves = left }, errors);
         else DropJournal();

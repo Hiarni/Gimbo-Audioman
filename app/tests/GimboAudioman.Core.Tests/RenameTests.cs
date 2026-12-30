@@ -227,6 +227,168 @@ public sealed class RenameTests : IDisposable
         Assert.Equal(("a", "b"), (File.ReadAllText(a), File.ReadAllText(b)));
     }
 
+    private string At(string name) => Path.Combine(_dir, name + ".flac");
+
+    /// <summary>Legt Dateien an, deren Inhalt ihr alter Name ist, und plant sie auf den neuen Namen.</summary>
+    private List<RenameItem> PlanTitles(params (string Old, string New)[] files)
+    {
+        foreach (var (old, _) in files) File.WriteAllText(At(old), old);
+        return Renamer.Plan(files.Select(f => T(At(f.Old), f.New)), _dir, "{Titel}", folders: false);
+    }
+
+    /// <summary>„Name=Inhalt“ je Datei im Ordner.</summary>
+    private string Names() => string.Join(" ", Directory.GetFiles(_dir).Select(f => Path.GetFileNameWithoutExtension(f) + "=" + File.ReadAllText(f)).Order(StringComparer.Ordinal));
+
+    [Theory]
+    [InlineData("01>02 02>01", "01=02 02=01")]
+    [InlineData("01>02 02>03 03>01", "01=03 02=01 03=02")]
+    [InlineData("01>02 02>03 03>04", "02=01 03=02 04=03")]
+    [InlineData("03>04 01>02 02>03", "02=01 03=02 04=03")]
+    [InlineData("01>02 02>01 05>06 06>07", "01=02 02=01 06=05 07=06")]
+    public void Swapped_names_and_chains_are_renamed_and_undone(string wanted, string result)
+    {
+        var plan = PlanTitles([.. wanted.Split(' ').Select(x => (x[..2], x[3..]))]);
+        var before = Names();
+        Assert.All(plan, i => Assert.Equal(RenameState.Ok, i.State));
+        var errors = new List<string>();
+        var planned = Renamer.Planned(plan);
+
+        // Absturz vor dem ersten Schritt: Rückgängig rührt nichts an
+        List<RenameMove> back = [];
+        Assert.Empty(Renamer.Undo(planned, _dir, errors, back: back));
+        Assert.Empty(back);
+        Assert.Equal(before, Names());
+
+        var moves = Renamer.Apply(plan, _dir, errors);
+        Assert.Equal(result, Names());
+        Assert.Equal(planned, moves);
+
+        // das Protokoll übersteht den Neustart
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(_dir, "p")).FullName, "j.json");
+        Renamer.SaveJournal(file, new Renamer.Journal(_dir, moves));
+        Assert.Empty(Renamer.Undo(Renamer.LoadJournal(file)!.Moves, _dir, errors, back: back));
+        Assert.Empty(errors);
+        Assert.Equal(moves.Count, back.Count);
+        Assert.Equal(before, Names());
+    }
+
+    [Fact]
+    public void A_name_stays_taken_when_its_file_stays()
+    {
+        // 03 bleibt (unverändert), also auch 02 und 01
+        Assert.Equal([RenameState.Conflict, RenameState.Conflict, RenameState.Unchanged], PlanTitles(("01", "02"), ("02", "03"), ("03", "03")).Select(i => i.State));
+        // beim Kopieren wird kein Name frei
+        Assert.All(Renamer.Plan([T(At("01"), "02"), T(At("02"), "01")], _dir, "{Titel}", folders: false, targetDir: _dir, copy: true), i => Assert.Equal(RenameState.Conflict, i.State));
+        // Haken bei 02 weg: der Tausch geht nicht, 02 selbst zeigt weiter den Plan
+        var swap = PlanTitles(("01", "02"), ("02", "01"));
+        Assert.Equal([RenameState.Conflict, RenameState.Ok], Renamer.Settle(swap, i => i != 1).Select(i => i.State));
+        Assert.Equal(swap, Renamer.Settle(swap, _ => true));
+    }
+
+    [Fact]
+    public void A_swap_with_a_locked_file_changes_nothing_and_can_be_retried()
+    {
+        var plan = PlanTitles(("01", "02"), ("02", "03"), ("03", "01"));
+        var before = Names();
+        var errors = new List<string>();
+        using (File.Open(At("02"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Empty(Renamer.Apply(plan, _dir, errors));
+        Assert.Single(errors);
+        Assert.Equal(before, Names());
+
+        var moves = Renamer.Apply(plan, _dir, errors);
+        var after = Names();
+        List<RenameMove> left;
+        using (File.Open(At("02"), FileMode.Open, FileAccess.Read, FileShare.None))
+            left = Renamer.Undo(moves, _dir, errors);
+        Assert.Equal(moves, left);
+        Assert.Equal(after, Names());
+        // inzwischen bearbeitete Tags stören das Rückgängig nicht
+        File.AppendAllText(At("01"), "+");
+        Assert.Empty(Renamer.Undo(left, _dir, errors));
+        Assert.Equal("01=01 02=02 03=03+", Names());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Undo_repairs_a_swap_that_broke_off(int steps)
+    {
+        var plan = PlanTitles(("01", "02"), ("02", "03"), ("03", "01"));
+        var before = Names();
+        var planned = Renamer.Planned(plan);
+        var parked = At("01") + ".gimbo-tmp";
+        foreach (var (from, to) in new[] { (At("01"), parked), (At("03"), At("01")), (At("02"), At("03")) }.Take(steps)) File.Move(from, to);
+
+        var errors = new List<string>();
+        Assert.Empty(Renamer.Undo(planned, _dir, errors));
+        Assert.Empty(errors);
+        Assert.Equal(before, Names());
+    }
+
+    [Fact]
+    public void A_swap_stops_at_a_leftover_helper_file_and_undo_waits_for_the_right_stick()
+    {
+        var plan = PlanTitles(("01", "02"), ("02", "01"), ("05", "06"));
+        File.WriteAllText(At("01") + ".gimbo-tmp", "früher");
+        var before = Names();
+        var errors = new List<string>();
+        Assert.Equal(At("06"), Assert.Single(Renamer.Apply(plan, _dir, errors)).To);
+        Assert.Single(errors);
+        File.Move(At("06"), At("05"));
+        Assert.Equal(before, Names());
+
+        // nichts davon ist da: alles bleibt für später gemerkt
+        var planned = Renamer.Planned(plan);
+        foreach (var f in Directory.GetFiles(_dir)) File.Delete(f);
+        Assert.Equal(planned, Renamer.Undo(planned, _dir, errors));
+    }
+
+    [Fact]
+    public void Random_renames_never_lose_a_file_and_undo_restores_all()
+    {
+        var rnd = new Random(12);
+        for (var round = 0; round < 150; round++)
+        {
+            foreach (var f in Directory.GetFiles(_dir)) File.Delete(f);
+            var names = Enumerable.Range(10, 8).Select(i => i.ToString()).ToArray();
+            var plan = PlanTitles([.. names.Select(n => (n, rnd.Next(4) == 0 ? "neu" + rnd.Next(4) : names[rnd.Next(names.Length)]))]);
+            if (round % 2 == 0) plan = PlanTitles([.. names.Zip(names.OrderBy(_ => rnd.Next()).ToArray())]);
+            var skip = round % 5 == 0 ? rnd.Next(names.Length) : -1;
+            plan = Renamer.Settle(plan, i => i != skip);
+            if (skip >= 0) plan.RemoveAt(skip);
+            var before = Names();
+            var errors = new List<string>();
+            List<RenameMove> moves;
+            using (round % 3 == 0 ? File.Open(At(names[rnd.Next(names.Length)]), FileMode.Open, FileAccess.Read, FileShare.None) : null)
+                moves = Renamer.Apply(plan, _dir, errors);
+            if (round % 3 != 0) Assert.Empty(errors);
+            if (round % 3 != 0) Assert.Equal(plan.Count(i => i.State == RenameState.Ok), moves.Count);
+            Assert.All(moves, m => Assert.Equal(Path.GetFileNameWithoutExtension(m.From), File.ReadAllText(m.To)));
+            Assert.Equal(names, Directory.GetFiles(_dir).Select(File.ReadAllText).Order());
+            errors.Clear();
+            Assert.Empty(Renamer.Undo(moves, _dir, errors));
+            Assert.Empty(errors);
+            Assert.Equal(before, Names());
+        }
+    }
+
+    [Fact]
+    public void Undo_of_a_chain_that_broke_off_moves_only_what_had_moved()
+    {
+        var plan = PlanTitles(("01", "02"), ("02", "03"), ("03", "04"));
+        var before = Names();
+        var planned = Renamer.Planned(plan);
+        File.Move(At("03"), At("04"));
+        var errors = new List<string>();
+        List<RenameMove> back = [];
+        Assert.Empty(Renamer.Undo(planned, _dir, errors, back: back));
+        Assert.Empty(errors);
+        Assert.Equal(At("03"), Assert.Single(back).From);
+        Assert.Equal(before, Names());
+    }
+
     [Fact]
     public void Built_in_templates_are_valid_patterns()
     {

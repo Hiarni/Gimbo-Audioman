@@ -122,9 +122,23 @@ public sealed class TrackSort(TrackRow r)
 }
 
 /// <param name="newRoot">Wozu „Neu“ relativ gezeigt wird: der Zielordner, sonst der Quellordner.</param>
-public sealed class RenameRow(RenameItem item, string root, TrackRow track, string? newRoot = null)
+public sealed class RenameRow(RenameItem item, string root, TrackRow track, string? newRoot = null) : ObservableObject
 {
-    public RenameItem Item { get; } = item;
+    /// <summary>Wie geplant, wenn alle Dateien markiert sind.</summary>
+    public RenameItem Planned { get; } = item;
+
+    /// <summary>Mit den jetzigen Haken: Konflikt, wenn das Ziel einer nicht markierten Datei gehört.</summary>
+    public RenameItem Item
+    {
+        get => _item;
+        set
+        {
+            if (_item == value) return;
+            _item = value;
+            OnPropertyChanged(string.Empty);
+        }
+    }
+    private RenameItem _item = item;
     /// <summary>Die Datei dahinter; ihr Haken entscheidet, ob sie umbenannt wird.</summary>
     public TrackRow Track { get; } = track;
     public string Old { get; } = Rel(item.Old, root);
