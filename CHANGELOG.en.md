@@ -12,6 +12,22 @@
 
 </div>
 
+## 1.5.1
+
+- Renaming now also swaps mixed-up names, for example when 01 and 02 are reversed
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Rename-EC4899?style=flat-square" alt="Rename"></picture> | Swapped names (01 and 02) and name chains are renamed instead of being left as “target taken” |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Restoring works even if the stick with the backup is unplugged during the questions |
+
+</details>
+
 ## 1.5.0
 
 - New “Warm” theme: light background in linen and brown, also for dialogs, notices and the notification area card

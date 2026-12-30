@@ -12,6 +12,22 @@
 
 </div>
 
+## 1.5.1
+
+- Umbenennen tauscht jetzt auch vertauschte Namen, etwa wenn 01 und 02 verwechselt sind
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Audioman@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Umbenennen-EC4899?style=flat-square" alt="Umbenennen"></picture> | Vertauschte Namen (01 und 02) und Namensketten werden umbenannt, statt als „Ziel belegt“ liegen zu bleiben |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Wiederherstellen klappt auch, wenn der Stick mit der Sicherung während der Fragen gezogen wird |
+
+</details>
+
 ## 1.5.0
 
 - Neues Design „Warm“: heller Grund in Leinen und Braun, auch für Dialoge, Hinweise und die Karte im Infobereich
