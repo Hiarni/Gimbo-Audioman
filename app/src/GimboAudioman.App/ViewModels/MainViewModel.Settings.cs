@@ -202,6 +202,8 @@ public sealed partial class MainViewModel
         if (Waiting()) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = L.T("Einstellungen wiederherstellen", "Restore settings"), Filter = "JSON|*.json" };
         if (dlg.ShowDialog() != true) return;
+        // einmal lesen: nach „Verwerfen“ darf ein inzwischen gezogener Stick den Neustart nicht mehr aufhalten
+        string? text = null;
         // erst nur prüfen: läge die Sicherung während der Fragen bereit, gälte sie auch, wenn man dabei beendet
         if (!Prepare()) return;
         Store.CancelRestore();
@@ -215,7 +217,7 @@ public sealed partial class MainViewModel
         {
             try
             {
-                Store.PrepareRestore(dlg.FileName);
+                Store.PrepareRestore(text ??= File.ReadAllText(dlg.FileName));
                 return true;
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)

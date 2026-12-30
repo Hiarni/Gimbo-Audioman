@@ -234,10 +234,9 @@ public sealed class SettingsStore
 
     public static void Export(string file, AppSettings s) => File.WriteAllText(file, JsonSerializer.Serialize(s, Json));
 
-    /// <summary>Prüft eine Sicherung und legt sie für den nächsten Start bereit. Wirft InvalidDataException bei fremden Dateien.</summary>
-    public void PrepareRestore(string backup)
+    /// <summary>Prüft den Inhalt einer Sicherung und legt ihn für den nächsten Start bereit. Wirft InvalidDataException bei fremden Dateien.</summary>
+    public void PrepareRestore(string text)
     {
-        var text = File.ReadAllText(backup);
         AppSettings? s = null;
         try
         {

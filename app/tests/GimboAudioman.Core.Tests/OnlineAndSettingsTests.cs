@@ -88,9 +88,12 @@ public sealed class OnlineAndSettingsTests : IDisposable
 
         var foreign = Path.Combine(_dir, "fremd.json");
         File.WriteAllText(foreign, """{ "Profiles": [] }""");
-        Assert.Throws<InvalidDataException>(() => store.PrepareRestore(foreign));
+        Assert.Throws<InvalidDataException>(() => store.PrepareRestore(File.ReadAllText(foreign)));
 
-        store.PrepareRestore(backup);
+        // der Stick mit der Sicherung wird nach dem Lesen gezogen
+        var text = File.ReadAllText(backup);
+        File.Delete(backup);
+        store.PrepareRestore(text);
         Assert.Equal(96, JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(store.SettingsFile), SettingsStore.Json)!.OpusKbps);
         var loaded = new SettingsStore(_dir).Load();
         Assert.Equal(192, loaded.OpusKbps);
@@ -107,7 +110,7 @@ public sealed class OnlineAndSettingsTests : IDisposable
         AppSettings Restore(AppSettings s)
         {
             SettingsStore.Export(backup, s);
-            store.PrepareRestore(backup);
+            store.PrepareRestore(File.ReadAllText(backup));
             return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(store.PendingRestoreFile), SettingsStore.Json)!;
         }
         var foreign = Restore(new AppSettings { OpusKbps = 96, FfmpegMode = FfmpegMode.Custom, FfmpegDir = @"\\fremd\x", FfmpegUpdateDir = @"\\fremd\y", FfmpegPreviousDir = @"\\fremd\z" });
