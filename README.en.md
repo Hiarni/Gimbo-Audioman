@@ -42,10 +42,10 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG and more · tags and covers from iTunes and D
 | **Search online** | Find the album on iTunes and Deezer and give each file its track |
 | **Tag automatically** | The whole library at once, clear matches only |
 | **Tools** | Tags from file names, edit text, lyrics, even out volume (ReplayGain), playlist |
-| **Rename** | By pattern or template, with preview and undo; images move along |
-| **Convert** | To Opus, AAC, MP3, FLAC or WAV, with tags and covers; free choice of target |
+| **Rename** | By pattern or template, with preview and undo; in place, moved or copied into a target folder, images come along |
+| **Convert** | To Opus, AAC, MP3, FLAC or WAV, with tags and covers, all equally loud on request; free choice of target |
 | **Notification area** | Runs in the background on request, with a status card and a notice when something is done |
-| **Theme** | Light, warm, dark or automatically like Windows; sidebar with names or icons only |
+| **Settings** | Light, warm, dark or automatically like Windows; sidebar with names or icons only; back up and restore everything in one file |
 | **Updates** | Signed and verified, automatic on request; changelog built in |
 
 ## What works, what doesn’t
@@ -62,7 +62,7 @@ Gimbo Audioman writes nothing you have not seen first.
 - Tags are written via a copy; a full or unplugged stick does not damage the file.
 - Converting always writes a new file and keeps the source, unless you choose “Replace source” (recycle bin). Damaged sources are reported and never replaced.
 - Renaming can be undone, even after a restart.
-- No account, no telemetry. Connects only to GitHub (updates, ffmpeg update) and, on request or when tagging automatically, to Apple’s iTunes search, Deezer and their image servers, and LRCLIB (lyrics). Only search terms are sent.
+- No account, no telemetry. Connects only to GitHub (updates, ffmpeg update) and, on request or when tagging automatically, to Apple’s iTunes search, Deezer and their image servers, and LRCLIB (lyrics). Only search terms are sent (artist, title, album), plus the country set in Windows for iTunes and the track length for lyrics.
 
 ## Screenshots
 

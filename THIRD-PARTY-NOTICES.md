@@ -67,3 +67,6 @@ die folgende Software anderer Hersteller, jeweils unter deren eigener Lizenz.
   [Deezer API](https://developers.deezer.com/api) (no account, no key). Covers may be protected by copyright and are embedded
   only into the user's own files. Titel-, Albumdaten und Cover kommen auf Anfrage von der öffentlichen Deezer-Schnittstelle
   (ohne Konto und Schlüssel); Cover werden nur in die eigenen Dateien eingebettet.
+- **LRCLIB:** lyrics are fetched on request from the public [LRCLIB API](https://lrclib.net/docs) (no account, no key). Lyrics may be
+  protected by copyright and are embedded only into the user's own files. Liedtexte kommen auf Anfrage von der öffentlichen
+  LRCLIB-Schnittstelle (ohne Konto und Schlüssel); sie werden nur in die eigenen Dateien eingebettet.

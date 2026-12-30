@@ -42,10 +42,10 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von iTunes und Dee
 | **Online suchen** | Album bei iTunes und Deezer finden und jeder Datei ihren Titel zuordnen |
 | **Automatisch taggen** | Die ganze Bibliothek auf einmal, nur eindeutige Treffer |
 | **Werkzeuge** | Tags aus Dateinamen, Text bearbeiten, Liedtexte, Lautstärke angleichen (ReplayGain), Wiedergabeliste |
-| **Umbenennen** | Nach Muster oder Vorlage, mit Vorschau und Rückgängig; Bilder ziehen mit um |
-| **Konvertieren** | Nach Opus, AAC, MP3, FLAC oder WAV, mit Tags und Cover; Ziel frei wählbar |
+| **Umbenennen** | Nach Muster oder Vorlage, mit Vorschau und Rückgängig; an Ort und Stelle, in einen Zielordner verschoben oder kopiert, Bilder kommen mit |
+| **Konvertieren** | Nach Opus, AAC, MP3, FLAC oder WAV, mit Tags und Cover, auf Wunsch alles gleich laut; Ziel frei wählbar |
 | **Infobereich** | Läuft auf Wunsch im Hintergrund, mit Karte zum Stand und Hinweis, wenn etwas fertig ist |
-| **Design** | Hell, warm, dunkel oder automatisch wie Windows; Seitenleiste mit Namen oder nur mit Symbolen |
+| **Einstellungen** | Hell, warm, dunkel oder automatisch wie Windows; Seitenleiste mit Namen oder nur mit Symbolen; alles in einer Datei sichern und wiederherstellen |
 | **Updates** | Signiert und geprüft, auf Wunsch automatisch; Changelog eingebaut |
 
 ## Was geht, was nicht
@@ -62,7 +62,7 @@ Gimbo Audioman schreibt nichts, was du nicht vorher gesehen hast.
 - Tags werden über eine Kopie geschrieben; ein voller oder abgezogener Stick beschädigt die Datei nicht.
 - Konvertieren schreibt immer eine neue Datei, die Quelle bleibt, außer du wählst „Quelle ersetzen“ (Papierkorb). Beschädigte Quellen werden gemeldet und nie ersetzt.
 - Umbenennen lässt sich zurücknehmen, auch nach einem Neustart.
-- Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates, ffmpeg-Update) und auf Knopfdruck oder beim automatischen Taggen mit der iTunes-Suche von Apple, Deezer und deren Bildservern sowie mit LRCLIB (Liedtexte). Gesendet werden nur Suchbegriffe.
+- Kein Konto, keine Telemetrie. Verbindet sich nur mit GitHub (Updates, ffmpeg-Update) und auf Knopfdruck oder beim automatischen Taggen mit der iTunes-Suche von Apple, Deezer und deren Bildservern sowie mit LRCLIB (Liedtexte). Gesendet werden nur Suchbegriffe (Interpret, Titel, Album), bei iTunes das Land aus Windows und bei Liedtexten die Titellänge.
 
 ## Screenshots
 
