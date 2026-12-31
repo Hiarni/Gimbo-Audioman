@@ -48,6 +48,38 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG und mehr · Tags und Cover von iTunes und Dee
 | **Einstellungen** | Hell, warm, dunkel oder automatisch wie Windows; Seitenleiste mit Namen oder nur mit Symbolen; alles in einer Datei sichern und wiederherstellen |
 | **Updates** | Signiert und geprüft, auf Wunsch automatisch; Changelog eingebaut |
 
+### Im Einzelnen
+
+**Bibliothek**
+- Cover in jeder Zeile, Spalten für Jahr und Genre zuschaltbar; ein Klick auf den Spaltenkopf sortiert.
+- „Doppelte“ findet dasselbe Lied in mehreren Dateien und stellt die beste Qualität nach oben.
+- Tasten: `Strg+A` markiert alles, `F5` liest neu ein, `Strg+S` speichert die Tags.
+
+**Tags und Cover**
+- Titel, Interpret, Albuminterpret, Album, Jahr, Genre, Titel- und CD-Nummer, Komponist und Kommentar.
+- Cover online holen, ein eigenes Bild nehmen oder entfernen. Größe von 500 × 500 bis 1200 × 1200, voreingestellt sind 600 × 600.
+- Auf Wunsch werden neue Ordner gleich nach dem Laden automatisch getaggt.
+
+**Werkzeuge**
+- **Text bearbeiten:** Groß- und Kleinschreibung, Suchen und Ersetzen, Leerzeichen aufräumen, „feat.“ vereinheitlichen.
+- **Liedtexte** kommen von LRCLIB, auf Wunsch mit Zeitmarken zum Mitlaufen.
+- **Wiedergabelisten** als `.m3u8` oder als `.m3u` für Autoradio und ältere Geräte.
+
+**Umbenennen**
+- Sechs fertige Vorlagen, eigene lassen sich speichern. Geändertes ist in der Vorschau hervorgehoben.
+- Sind Namen vertauscht, etwa 01 und 02, tauscht Gimbo sie in einem Durchgang.
+- Zuerst ändern sich nur Dateinamen; Ordner legt Gimbo erst an, wenn du es einschaltest.
+
+**Konvertieren**
+- Die Größe wird vorab geschätzt, ein Lauf zeigt Restzeit, Ende und Ersparnis, den Fortschritt auch in der Taskleiste.
+- Mehrere Dateien gleichzeitig, Bitrate je Format einstellbar.
+- ffmpeg ist eingebaut und lässt sich aktualisieren; ein eigenes geht auch.
+
+**Programm**
+- Startet auf Wunsch mit Windows, nur im Infobereich und mit den zuletzt geladenen Ordnern.
+- Beenden und Abmelden fragen nach, solange Tags noch nicht gespeichert sind.
+- Updates automatisch, nur mit Hinweis oder von Hand; vorher siehst du, was neu ist.
+
 ## Was geht, was nicht
 
 - **Formate:** MP3, AAC/M4A, ALAC, FLAC, Opus, Ogg, WAV, AIFF, APE, WavPack und WMA. ReplayGain nur bei FLAC, Ogg, Opus, MP3, AAC und M4A.
@@ -82,6 +114,14 @@ Gimbo Audioman schreibt nichts, was du nicht vorher gesehen hast.
 <tr>
 <td width="50%"><img src="docs/screenshots/bibliothek-hell.png" alt="Helles Design"><br><sub><b>Helles Design</b></sub></td>
 <td width="50%"><img src="docs/screenshots/bibliothek-warm.png" alt="Warmes Design"><br><sub><b>Warmes Design</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/bibliothek-werkzeuge.png" alt="Werkzeuge"><br><sub><b>Doppelte Titel und Werkzeuge</b></sub></td>
+<td width="50%"><img src="docs/screenshots/konvertieren-laeuft.png" alt="Konvertieren läuft"><br><sub><b>Fortschritt mit Restzeit und Ersparnis</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/infobereich-laeuft.png" alt="Karte im Infobereich"><br><sub><b>Karte im Infobereich</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/hinweis-1.png" alt="Hinweis"><br><sub><b>Hinweis, wenn etwas fertig ist</b></sub></td>
 </tr>
 </table>
 

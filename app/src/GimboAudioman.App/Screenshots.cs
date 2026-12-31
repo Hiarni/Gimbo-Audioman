@@ -22,7 +22,11 @@ public static class Screenshots
             var demo = App.Demo!;
             vm.Root = DemoData.Root;
             foreach (var t in demo.Tracks) vm.Tracks.Add(new TrackRow(t));
-            vm.RenameSource.Set(vm.Tracks, DemoData.Root);
+            // 01 und 02 tragen den Namen des anderen: zeigt den Tausch beim Umbenennen
+            var mixed = vm.Tracks.ToList();
+            var (one, two) = (mixed[0].Info, mixed[1].Info);
+            (mixed[0], mixed[1]) = (new TrackRow(one with { Path = two.Path }), new TrackRow(two with { Path = one.Path }));
+            vm.RenameSource.Set(mixed, DemoData.Root);
             vm.ConvertSource.Set(vm.Tracks, DemoData.Root);
             // zeigt das Markieren: die drei Rohaufnahmen bleiben liegen
             foreach (var r in vm.ConvertSource.Rows.Where(r => r.Info.Path.Contains("Rip 2019"))) r.IsChecked = false;

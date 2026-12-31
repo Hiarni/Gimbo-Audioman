@@ -48,6 +48,38 @@ MP3, AAC/M4A, FLAC, WAV, Opus, OGG and more · tags and covers from iTunes and D
 | **Settings** | Light, warm, dark or automatically like Windows; sidebar with names or icons only; back up and restore everything in one file |
 | **Updates** | Signed and verified, automatic on request; changelog built in |
 
+### In detail
+
+**Library**
+- Cover in every row, columns for year and genre on request; a click on a column header sorts.
+- “Duplicates” finds the same song in several files and puts the best quality on top.
+- Keys: `Ctrl+A` marks everything, `F5` reloads, `Ctrl+S` saves the tags.
+
+**Tags and covers**
+- Title, artist, album artist, album, year, genre, track and disc number, composer and comment.
+- Fetch covers online, use your own image or remove them. Sizes from 500 × 500 to 1200 × 1200, 600 × 600 is the default.
+- On request, new folders are tagged automatically right after loading.
+
+**Tools**
+- **Edit text:** capitalisation, find and replace, tidy spaces, unify “feat.”.
+- **Lyrics** come from LRCLIB, on request with time stamps to follow along.
+- **Playlists** as `.m3u8`, or as `.m3u` for car stereos and older devices.
+
+**Rename**
+- Six ready-made templates, and you can save your own. Changes are highlighted in the preview.
+- If names are mixed up, such as 01 and 02, Gimbo swaps them in one go.
+- At first only file names change; Gimbo creates folders only once you switch it on.
+
+**Convert**
+- The size is estimated beforehand; a run shows time left, finish time and space saved, with progress in the taskbar too.
+- Several files at the same time, bitrate adjustable per format.
+- ffmpeg is built in and can be updated; your own works too.
+
+**Program**
+- Starts with Windows on request, only in the notification area and with the folders loaded last.
+- Exiting and signing out ask first as long as tags are not saved yet.
+- Updates automatically, with a notice only or by hand; you see what is new beforehand.
+
 ## What works, what doesn’t
 
 - **Formats:** MP3, AAC/M4A, ALAC, FLAC, Opus, Ogg, WAV, AIFF, APE, WavPack and WMA. ReplayGain only for FLAC, Ogg, Opus, MP3, AAC and M4A.
@@ -82,6 +114,14 @@ Gimbo Audioman writes nothing you have not seen first.
 <tr>
 <td width="50%"><img src="docs/screenshots/en/bibliothek-hell.png" alt="Light theme"><br><sub><b>Light theme</b></sub></td>
 <td width="50%"><img src="docs/screenshots/en/bibliothek-warm.png" alt="Warm theme"><br><sub><b>Warm theme</b></sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/bibliothek-werkzeuge.png" alt="Tools"><br><sub><b>Duplicates and tools</b></sub></td>
+<td width="50%"><img src="docs/screenshots/en/konvertieren-laeuft.png" alt="Converting"><br><sub><b>Progress with time left and space saved</b></sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshots/en/infobereich-laeuft.png" alt="Notification area card"><br><sub><b>Card in the notification area</b></sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/en/hinweis-1.png" alt="Notice"><br><sub><b>Notice when something is done</b></sub></td>
 </tr>
 </table>
 
